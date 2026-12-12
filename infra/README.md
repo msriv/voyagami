@@ -107,7 +107,7 @@ The Looker Studio report is made by hand (no Terraform for it): Looker Studio, C
 
 ## Booking import (Vertex AI)
 
-The booking import endpoint calls Gemini on Vertex with the API's own service account, so there is no key. `terraform apply` grants `roles/aiplatform.user` and sets `VERTEX_LOCATION` (`us-central1`; Gemini may not be offered in `asia-south1`). Pasted booking text and PDFs are sent to that region. Without the apply, the endpoint answers 503. Redeploy the API after the apply.
+Ask and the booking import endpoint call Gemini (`gemini-3.8-flash`, low thinking) on Vertex with the API's own service account, so there is no key. `terraform apply` grants `roles/aiplatform.user` and sets `VERTEX_LOCATION` to `global`, because no current Gemini model is on pay-as-you-go in `asia-south1`. The global endpoint (`aiplatform.googleapis.com`) can process requests in any region, so Ask requests and pasted booking text and PDFs (which hold names) may leave India. That is fine for dev; check it against DPDP and the privacy policy before P1. Set `VERTEX_MODEL` to try another model, such as `gemini-3.5-flash-lite`. Without the apply, the endpoints answer 503. Redeploy the API after the apply.
 
 ## RevenueCat webhook
 
