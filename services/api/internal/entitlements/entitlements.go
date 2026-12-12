@@ -146,6 +146,9 @@ type User struct {
 	Plus bool
 	// Sub says how Plus is running, and is nil without it. Dev mock accounts have none.
 	Sub *Subscription
+	// TrialEndedAt is when the person's trial ended, while they have had no Plus
+	// since. Zero otherwise.
+	TrialEndedAt time.Time
 	// Unlimited lifts every limit for the person. Only dev accounts that are not
 	// one of the plan mock accounts get it, so the owner can test without caps.
 	Unlimited bool

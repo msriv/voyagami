@@ -89,6 +89,6 @@ func RenderTrialEnding() Message {
 	return Message{
 		Title: "Your free trial ends soon",
 		Body:  "Your trial of Plus ends in 2 days. Tap to see what you keep and how to continue.",
-		Data:  map[string]string{"kind": string(KindTrialEnding), "route": "/plans"},
+		Data:  map[string]string{"kind": string(KindTrialEnding), "route": "/trial-end"},
 	}
 }

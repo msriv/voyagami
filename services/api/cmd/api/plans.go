@@ -45,7 +45,11 @@ func (p planSource) User(ctx context.Context, uid string) (entitlements.User, er
 		}
 		unlimited = dp == ""
 	}
-	return entitlements.User{Plus: plus, Sub: acct.Sub, Unlimited: unlimited, Used: map[entitlements.Feature]int{
+	ended := acct.TrialEndedAt
+	if plus {
+		ended = time.Time{}
+	}
+	return entitlements.User{Plus: plus, Sub: acct.Sub, TrialEndedAt: ended, Unlimited: unlimited, Used: map[entitlements.Feature]int{
 		entitlements.AskDrafts: drafts, entitlements.UpcomingTrips: upcoming,
 	}}, nil
 }

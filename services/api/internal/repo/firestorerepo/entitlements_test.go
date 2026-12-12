@@ -225,6 +225,19 @@ func TestAccountPlanSub(t *testing.T) {
 	if err != nil || a.Sub == nil || !a.Sub.Trial || !a.Sub.EndsAt.Equal(ends) {
 		t.Errorf("trial: %+v, %v", a.Sub, err)
 	}
+	if !a.TrialEndedAt.IsZero() {
+		t.Errorf("a running trial has not ended: %v", a.TrialEndedAt)
+	}
+	ended := time.Now().Add(-24 * time.Hour).Truncate(time.Second)
+	a, err = s.AccountPlan(ctx, put(map[string]any{"trial": map[string]any{"endsAt": ended}}))
+	if err != nil || a.Plus || a.Sub != nil || !a.TrialEndedAt.Equal(ended) {
+		t.Errorf("ended trial: %+v, %v", a, err)
+	}
+	a, err = s.AccountPlan(ctx, put(map[string]any{"trial": map[string]any{"endsAt": ended},
+		"plus": map[string]any{"active": true, "expiresAt": ends}}))
+	if err != nil || !a.Plus || !a.TrialEndedAt.IsZero() {
+		t.Errorf("trial then a purchase: %+v, %v", a, err)
+	}
 	if a, err = s.AccountPlan(ctx, model.NewID()); err != nil || a.Sub != nil || a.Plus {
 		t.Errorf("no document: %+v, %v", a, err)
 	}
