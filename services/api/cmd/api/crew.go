@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/msriv/voyagami/services/api/internal/config"
+	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/notify"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 	"github.com/msriv/voyagami/services/api/internal/repo/firestorerepo"
@@ -13,12 +14,8 @@ import (
 // userPrefs reads a person's notification settings from their profile.
 type userPrefs struct{ users repo.Users }
 
-func (p userPrefs) Prefs(ctx context.Context, uid string) (map[string]bool, error) {
-	u, err := p.users.Get(ctx, uid)
-	if err != nil {
-		return nil, err
-	}
-	return u.Notifications, nil
+func (p userPrefs) Prefs(ctx context.Context, uid string) (model.User, error) {
+	return p.users.Get(ctx, uid)
 }
 
 // newCrewEvents builds the crew push fan-out. Dev only logs pushes; elsewhere

@@ -46,9 +46,25 @@ type userDoc struct {
 	TravelStyle     travelStyleDoc     `firestore:"travelStyle"`
 	PaymentHandles  []paymentHandleDoc `firestore:"paymentHandles"`
 	Notifications   map[string]bool    `firestore:"notifications,omitempty"`
+	QuietHours      *quietHoursDoc     `firestore:"quietHours,omitempty"`
+	MutedTrips      []string           `firestore:"mutedTrips,omitempty"`
+	TimeZone        string             `firestore:"timeZone,omitempty"`
 	OnboardedAt     *time.Time         `firestore:"onboardedAt,omitempty"`
 	CreatedAt       time.Time          `firestore:"createdAt,serverTimestamp"`
 	UpdatedAt       time.Time          `firestore:"updatedAt,serverTimestamp"`
+}
+
+type quietHoursDoc struct {
+	Enabled bool   `firestore:"enabled"`
+	Start   string `firestore:"start"`
+	End     string `firestore:"end"`
+}
+
+func quietToDoc(q model.QuietHours) *quietHoursDoc {
+	if q == (model.QuietHours{}) {
+		return nil
+	}
+	return &quietHoursDoc{Enabled: q.Enabled, Start: q.Start, End: q.End}
 }
 
 func handlesToDoc(in []model.PaymentHandle) []paymentHandleDoc {
@@ -96,6 +112,9 @@ func userToDoc(u model.User) userDoc {
 		TravelStyle:     styleToDoc(u.TravelStyle),
 		PaymentHandles:  handlesToDoc(u.PaymentHandles),
 		Notifications:   u.Notifications,
+		QuietHours:      quietToDoc(u.QuietHours),
+		MutedTrips:      u.MutedTrips,
+		TimeZone:        u.TimeZone,
 		OnboardedAt:     u.OnboardedAt,
 	}
 	if u.HomeCity != nil {
@@ -119,12 +138,17 @@ func userFromDoc(id string, d userDoc) model.User {
 		TravelStyle:     model.TravelStyle{Interests: d.TravelStyle.Interests, Pace: d.TravelStyle.Pace, Spend: d.TravelStyle.Spend},
 		PaymentHandles:  handlesFromDoc(d.PaymentHandles),
 		Notifications:   d.Notifications,
+		MutedTrips:      d.MutedTrips,
+		TimeZone:        d.TimeZone,
 		OnboardedAt:     d.OnboardedAt,
 		CreatedAt:       d.CreatedAt,
 		UpdatedAt:       d.UpdatedAt,
 	}
 	if len(u.TravelStyle.Interests) == 0 {
 		u.TravelStyle.Interests = nil
+	}
+	if q := d.QuietHours; q != nil {
+		u.QuietHours = model.QuietHours{Enabled: q.Enabled, Start: q.Start, End: q.End}
 	}
 	if d.HomeCity != nil {
 		u.HomeCity = &model.HomeCity{Name: d.HomeCity.Name}

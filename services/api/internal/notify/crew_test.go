@@ -20,7 +20,14 @@ func (f fakeTripSource) Members(context.Context, string) ([]model.Member, error)
 
 type fakePrefs map[string]map[string]bool
 
-func (f fakePrefs) Prefs(_ context.Context, uid string) (map[string]bool, error) { return f[uid], nil }
+func (f fakePrefs) Prefs(_ context.Context, uid string) (model.User, error) {
+	return model.User{ID: uid, Notifications: f[uid]}, nil
+}
+
+// fakeUsers hands out whole profiles, for quiet hours and muted trips.
+type fakeUsers map[string]model.User
+
+func (f fakeUsers) Prefs(_ context.Context, uid string) (model.User, error) { return f[uid], nil }
 
 type recorder struct{ sent map[string][]Message }
 
@@ -98,5 +105,31 @@ func TestRenderRoutes(t *testing.T) {
 		if got := Render(Event{Kind: k, TripID: "t"}, "A", "T").Data["route"]; got != want {
 			t.Errorf("%s -> %s, want %s", k, got, want)
 		}
+	}
+}
+
+func TestCrewQuietHoursAndMutedTrips(t *testing.T) {
+	c, rec, clock := rig(nil)
+	// 23:30 in Kolkata is 18:00 UTC.
+	*clock = time.Date(2026, 12, 12, 18, 0, 0, 0, time.UTC)
+	c.Prefs = fakeUsers{
+		"ben": {TimeZone: "Asia/Kolkata", QuietHours: model.QuietHours{Enabled: true, Start: "22:00", End: "07:00"}},
+		"cy":  {MutedTrips: []string{"t1"}},
+	}
+	ev := Event{Kind: KindPollCreated, TripID: "t1", ActorUID: "asha"}
+	_ = c.Deliver(context.Background(), ev)
+	if len(rec.sent) != 0 {
+		t.Fatalf("quiet hours and a muted trip should send nothing: %v", rec.sent)
+	}
+	*clock = time.Date(2026, 12, 12, 4, 0, 0, 0, time.UTC) // 09:30 in Kolkata
+	_ = c.Deliver(context.Background(), ev)
+	if len(rec.sent["ben"]) != 1 || len(rec.sent["cy"]) != 0 {
+		t.Fatalf("after quiet hours: %v", rec.sent)
+	}
+}
+
+func TestValidSettingTrialEnding(t *testing.T) {
+	if !ValidSetting("trialEnding") || ValidSetting("nope") {
+		t.Error("trialEnding must be a setting and unknown keys must not")
 	}
 }

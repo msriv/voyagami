@@ -96,6 +96,15 @@ func (s *Users) Update(ctx context.Context, id string, p model.UserPatch) (model
 	if p.Notifications != nil {
 		add("notifications", *p.Notifications)
 	}
+	if p.QuietHours != nil {
+		add("quietHours", quietToDoc(*p.QuietHours))
+	}
+	if p.MutedTrips != nil {
+		add("mutedTrips", *p.MutedTrips)
+	}
+	if p.TimeZone != nil {
+		add("timeZone", *p.TimeZone)
+	}
 	if p.OnboardedAt != nil {
 		add("onboardedAt", *p.OnboardedAt)
 	}
