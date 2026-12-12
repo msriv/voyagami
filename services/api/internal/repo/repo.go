@@ -302,6 +302,21 @@ type Bookings interface {
 	Delete(ctx context.Context, tripID, id string) error
 }
 
+// BookingFiles stores the records of files kept with bookings. The bytes are
+// in the media bucket; this only keeps what they are.
+type BookingFiles interface {
+	// Create stores a new, not yet ready, file record.
+	Create(ctx context.Context, tripID string, f model.BookingFile) (model.BookingFile, error)
+	// Get returns one file record, or ErrNotFound.
+	Get(ctx context.Context, tripID, bookingID, id string) (model.BookingFile, error)
+	// List returns a booking's file records, ready or not, oldest first.
+	List(ctx context.Context, tripID, bookingID string) ([]model.BookingFile, error)
+	// MarkReady turns a file record ready. It returns ErrNotFound if it does not exist.
+	MarkReady(ctx context.Context, tripID, bookingID, id string) (model.BookingFile, error)
+	// Delete removes a file record. Deleting a missing one is not an error.
+	Delete(ctx context.Context, tripID, bookingID, id string) error
+}
+
 // Journal stores journal entries. It does not decide who may read a private
 // entry; the caller filters.
 type Journal interface {

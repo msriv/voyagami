@@ -36,6 +36,8 @@ type Config struct {
 	// turns booking import off. An empty VertexModel means the importer's default.
 	VertexLocation string
 	VertexModel    string
+	// MediaBucket is the private bucket for booking files. Empty turns the file routes off.
+	MediaBucket string
 	// PlacesAPIKey is the Google Places key (VOY-7). Empty means dev falls back to OpenStreetMap search.
 	PlacesAPIKey string
 	// RevenueCatWebhookSecret is the Authorization value RevenueCat sends with
@@ -104,6 +106,7 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.VertexLocation = getenv("VERTEX_LOCATION")
 	cfg.VertexModel = getenv("VERTEX_MODEL")
 	cfg.PlacesAPIKey = getenv("PLACES_API_KEY")
+	cfg.MediaBucket = getenv("MEDIA_BUCKET")
 	cfg.RevenueCatWebhookSecret = getenv("REVENUECAT_WEBHOOK_SECRET")
 	cfg.JobsSecret = getenv("JOBS_SECRET")
 	cfg.StayPartners = getenv("STAY_PARTNERS")
