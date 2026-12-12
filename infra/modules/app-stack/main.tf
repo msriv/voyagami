@@ -48,7 +48,7 @@ module "api" {
     GCP_PROJECT        = var.project_id
     FIRESTORE_DATABASE = var.firestore_database
     ANALYTICS_TOPIC    = module.analytics.topic_name
-    VERTEX_LOCATION    = "us-central1" # booking import calls Gemini here; documents leave the home region
+    VERTEX_LOCATION    = "global" # Ask and booking import call Gemini here; global may process data in any region, not only India
   }
 
   # Cloud Run cannot start a revision whose secret has no value, so apply.sh
