@@ -1,7 +1,9 @@
 package firestorerepo
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -46,7 +48,11 @@ func TestDeletionSchedule(t *testing.T) {
 func TestPurge(t *testing.T) {
 	c := testClient(t)
 	ctx := testCtx(t)
-	s := NewDeletions(c)
+	var removedMedia []string
+	s := NewDeletions(c).WithMedia(func(_ context.Context, prefix string) error {
+		removedMedia = append(removedMedia, prefix)
+		return nil
+	})
 	trips := NewTrips(c)
 	now := time.Now()
 
@@ -113,6 +119,10 @@ func TestPurge(t *testing.T) {
 		if !exists(kept) {
 			t.Errorf("%s should stay", kept)
 		}
+	}
+
+	if !slices.Contains(removedMedia, "trips/"+solo.ID+"/") || slices.Contains(removedMedia, "trips/"+shared.ID+"/") {
+		t.Errorf("media removed for %v; want only the solo trip", removedMedia)
 	}
 
 	got, err := trips.Get(ctx, shared.ID)

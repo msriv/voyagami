@@ -225,6 +225,9 @@ func (h *handlers) DeleteBooking(ctx context.Context, req api.DeleteBookingReque
 	case api.ForbiddenJSONResponse:
 		return api.DeleteBooking403JSONResponse{ForbiddenJSONResponse: d}, nil
 	}
+	if err := h.deleteAllBookingFiles(ctx, req.TripId, req.BookingId); err != nil {
+		return nil, err
+	}
 	if err := h.bookings.Delete(ctx, req.TripId, req.BookingId); err != nil {
 		return nil, err
 	}

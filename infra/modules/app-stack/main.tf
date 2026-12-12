@@ -47,6 +47,7 @@ module "api" {
     APP_ENV            = var.env
     GCP_PROJECT        = var.project_id
     FIRESTORE_DATABASE = var.firestore_database
+    MEDIA_BUCKET       = module.media_bucket.name
     ANALYTICS_TOPIC    = module.analytics.topic_name
     VERTEX_LOCATION    = "us-central1" # booking import calls Gemini here; documents leave the home region
   }

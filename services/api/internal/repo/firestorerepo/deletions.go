@@ -17,12 +17,21 @@ const deletionsCollection = "deletionRequests"
 // Deletions implements repo.Deletions on deletionRequests/{uid}.
 type Deletions struct {
 	client *firestore.Client
+	// removeMedia deletes every stored file under a prefix. Nil when there is no bucket.
+	removeMedia func(ctx context.Context, prefix string) error
 }
 
 var _ repo.Deletions = (*Deletions)(nil)
 
 // NewDeletions returns the Firestore-backed deletion store.
 func NewDeletions(client *firestore.Client) *Deletions { return &Deletions{client: client} }
+
+// WithMedia makes a purge that deletes a whole trip also delete the trip's
+// files in the media bucket (trips/{tripId}/...).
+func (s *Deletions) WithMedia(removePrefix func(ctx context.Context, prefix string) error) *Deletions {
+	s.removeMedia = removePrefix
+	return s
+}
 
 type deletionDoc struct {
 	RequestedAt time.Time  `firestore:"requestedAt"`
@@ -192,6 +201,12 @@ func (s *Deletions) leaveTrip(ctx context.Context, bw *firestore.BulkWriter, tri
 		}
 	}
 	if heir == nil {
+		// Files first: if this fails the purge is retried, and the records still say what to remove.
+		if s.removeMedia != nil {
+			if err := s.removeMedia(ctx, "trips/"+trip.ID+"/"); err != nil {
+				return err
+			}
+		}
 		return s.deleteTree(ctx, bw, trip)
 	}
 	if err := s.deleteQuery(ctx, bw, trip.Collection(journalCollection).Where("authorUid", "==", uid)); err != nil {
