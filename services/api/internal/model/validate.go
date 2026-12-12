@@ -171,6 +171,15 @@ func (u UserPatch) Validate() error {
 	if u.DisplayName != nil && (strings.TrimSpace(*u.DisplayName) == "" || len([]rune(*u.DisplayName)) > 80) {
 		p.addf("displayName must be 1 to 80 characters")
 	}
+	if u.QuietHours != nil {
+		u.QuietHours.validate(&p)
+	}
+	if u.TimeZone != nil && !isTimeZone(*u.TimeZone) {
+		p.addf("timeZone must be an IANA time zone")
+	}
+	if u.MutedTrips != nil && len(*u.MutedTrips) > MaxMutedTrips {
+		p.addf("mutedTrips can hold at most %d trips", MaxMutedTrips)
+	}
 	return p.err()
 }
 

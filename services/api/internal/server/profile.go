@@ -54,6 +54,10 @@ func (h *handlers) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject) 
 			}
 			patch.Notifications = b.Notifications
 		}
+		if q := b.QuietHours; q != nil {
+			patch.QuietHours = &model.QuietHours{Enabled: q.Enabled, Start: q.Start, End: q.End}
+		}
+		patch.MutedTrips, patch.TimeZone = b.MutedTrips, b.TimeZone
 		patch.HomeRegion, patch.HomeCurrency = b.HomeRegion, b.HomeCurrency
 		if u := b.Units; u != nil {
 			patch.Units = &model.Units{
@@ -114,6 +118,16 @@ func meFrom(u model.User) api.Me {
 	if len(u.Notifications) > 0 {
 		n := u.Notifications
 		me.Notifications = &n
+	}
+	if q := u.QuietHours; q != (model.QuietHours{}) {
+		me.QuietHours = &api.QuietHours{Enabled: q.Enabled, Start: q.Start, End: q.End}
+	}
+	if len(u.MutedTrips) > 0 {
+		muted := u.MutedTrips
+		me.MutedTrips = &muted
+	}
+	if u.TimeZone != "" {
+		me.TimeZone = &u.TimeZone
 	}
 	if u.HomeRegion != "" {
 		me.HomeRegion = &u.HomeRegion

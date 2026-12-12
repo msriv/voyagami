@@ -1824,10 +1824,15 @@ export interface components {
             /** @description Name the person chose, if any. */
             displayName?: string;
             travelStyle?: components["schemas"]["TravelStyle"];
-            /** @description Push settings. Keys are `all` and the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint. A missing key means on. `all: false` mutes everything. */
+            /** @description Push settings. Keys are `all`, the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint, and trialEnding. A missing key means on. `all: false` mutes everything. */
             notifications?: {
                 [key: string]: boolean;
             };
+            quietHours?: components["schemas"]["QuietHours"];
+            /** @description Trip IDs the person muted. No pushes come from these trips. The whole list is replaced on update. */
+            mutedTrips?: string[];
+            /** @description IANA time zone of the person's phone, used for quiet hours. */
+            timeZone?: string;
             /** @description ISO 3166-1 alpha-2 code of the person's home country. */
             homeRegion?: string;
             /** @description ISO 4217 code. Used for display and as a default for new trips. */
@@ -2183,10 +2188,15 @@ export interface components {
         MeUpdate: {
             displayName?: string;
             travelStyle?: components["schemas"]["TravelStyle"];
-            /** @description Push settings. Keys are `all` and the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint. A missing key means on. `all: false` mutes everything. */
+            /** @description Push settings. Keys are `all`, the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint, and trialEnding. A missing key means on. `all: false` mutes everything. */
             notifications?: {
                 [key: string]: boolean;
             };
+            quietHours?: components["schemas"]["QuietHours"];
+            /** @description Trip IDs the person muted. No pushes come from these trips. The whole list is replaced on update. */
+            mutedTrips?: string[];
+            /** @description IANA time zone of the person's phone, used for quiet hours. */
+            timeZone?: string;
             /** @description ISO 3166-1 alpha-2 code of the person's home country. */
             homeRegion?: string;
             /** @description ISO 4217 code. Used for display and as a default for new trips. */
@@ -2197,6 +2207,14 @@ export interface components {
              * @enum {string}
              */
             regionSource?: "device" | "confirmed";
+        };
+        /** @description No pushes between start and end, in the person's own time zone. The window may cross midnight (22:00 to 07:00). */
+        QuietHours: {
+            enabled: boolean;
+            /** @description 24-hour HH:MM. */
+            start: string;
+            /** @description 24-hour HH:MM. */
+            end: string;
         };
         /** @description How the person likes distances, temperatures and times shown. Send all four fields. */
         Units: {

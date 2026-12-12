@@ -35,13 +35,14 @@ type TripSource interface {
 	Members(ctx context.Context, tripID string) ([]model.Member, error)
 }
 
-// PrefSource returns a person's notification settings: kind to on or off.
+// PrefSource returns the profile that holds a person's push settings: kinds
+// on or off, quiet hours and muted trips.
 type PrefSource interface {
-	Prefs(ctx context.Context, uid string) (map[string]bool, error)
+	Prefs(ctx context.Context, uid string) (model.User, error)
 }
 
 // Crew turns trip events into pushes for the other members. It respects each
-// person's settings and sends at most one push per kind, trip, actor and
+// person's settings, quiet hours and muted trips, and sends at most one push per kind, trip, actor and
 // person in a minute, so a burst of edits is one buzz, not ten.
 //
 // shortcut: the quiet window is in memory per instance and delivery runs in
@@ -93,14 +94,16 @@ func (c *Crew) Deliver(ctx context.Context, ev Event) error {
 		if m.UID == ev.ActorUID || m.Status != model.MemberActive {
 			continue
 		}
-		prefs, err := c.Prefs.Prefs(ctx, m.UID)
+		u, err := c.Prefs.Prefs(ctx, m.UID)
 		if err != nil {
 			if first == nil {
 				first = err
 			}
 			continue
 		}
-		if !wants(prefs, ev.Kind) || !c.fresh(ev, m.UID) {
+		// shortcut: a push skipped in quiet hours is dropped, not held for
+		// later; a morning digest needs a queue (P1).
+		if !wants(u.Notifications, ev.Kind) || u.Muted(ev.TripID) || u.Quiet(c.clock()) || !c.fresh(ev, m.UID) {
 			continue
 		}
 		if _, err := c.Push.SendToUser(ctx, m.UID, msg); err != nil && first == nil {
@@ -121,14 +124,17 @@ func wants(prefs map[string]bool, k Kind) bool {
 	return true
 }
 
+func (c *Crew) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
+}
+
 // fresh reports whether a push for this event may go out now, and marks it sent.
 func (c *Crew) fresh(ev Event, uid string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	now := time.Now
-	if c.now != nil {
-		now = c.now
-	}
 	window := c.Window
 	if window == 0 {
 		window = time.Minute
@@ -137,7 +143,7 @@ func (c *Crew) fresh(ev Event, uid string) bool {
 		c.seen = map[string]time.Time{}
 	}
 	key := fmt.Sprintf("%s|%s|%s|%s", ev.Kind, ev.TripID, ev.ActorUID, uid)
-	t := now()
+	t := c.clock()
 	if last, ok := c.seen[key]; ok && t.Sub(last) < window {
 		return false
 	}
@@ -185,7 +191,7 @@ func Render(ev Event, actor, tripTitle string) Message {
 // ValidSetting reports whether key is a notification setting the app may store.
 func ValidSetting(key string) bool {
 	switch Kind(key) {
-	case KindMemberJoined, KindStopAdded, KindPollCreated, KindExpenseAdded, KindMeetPoint:
+	case KindMemberJoined, KindStopAdded, KindPollCreated, KindExpenseAdded, KindMeetPoint, KindTrialEnding:
 		return true
 	}
 	return key == "all"

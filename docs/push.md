@@ -27,21 +27,26 @@ When someone joins a trip, adds a place, starts a poll, adds an expense or adds 
 - Quiet window: at most one push per kind, trip, actor and person each minute, so a burst of edits is one buzz.
 - Dev logs pushes instead of sending them. Other environments send through FCM.
 
-Not done yet: quiet hours (users have no timezone field) and a Pub/Sub queue. The quiet window is in memory per instance.
+- Quiet hours: no crew push while the person's quiet hours cover now, read in their `timeZone`. A push skipped this way is dropped, not held for later.
+- Muted trips: no crew push from a trip in the person's `mutedTrips`.
+
+Not done yet: a Pub/Sub queue and a morning digest of what was skipped. The quiet window is in memory per instance.
 
 ## Notification settings
 
-`GET /v1/me` returns `notifications` and `PATCH /v1/me` replaces it. Keys are `all` and the five event kinds; a missing key means on; unknown keys answer 400. The app has a Notifications screen under Profile with one switch per kind.
+`GET /v1/me` returns `notifications`, `quietHours`, `mutedTrips` and `timeZone`, and `PATCH /v1/me` replaces each one sent. Notification keys are `all`, the five event kinds and `trialEnding`; a missing key means on; unknown keys answer 400. `quietHours` is `{enabled, start, end}` in 24-hour HH:MM and may cross midnight. The app sends the phone's IANA time zone with each quiet-hours change.
 
-Not done: asking for the push permission at a useful moment and registering the device token. The onboarding screen asks for permission already, but registering a token needs Firebase config files from Mihir. Quiet hours and per-trip mute are not built (quiet hours need a user timezone).
+The Notifications screen under Profile has one switch per kind, quiet hours (start 21:00 to 23:00, end 06:00 to 08:00, shown in the person's clock format) and a mute switch for each trip.
+
+Not done: asking for the push permission at a useful moment and registering the device token. The onboarding screen asks for permission already, but registering a token needs Firebase config files from Mihir.
 
 ## Trial ending reminder
 
 Two days before a free trial ends, the person gets "Your free trial ends soon". The code is `internal/notify/trial.go`; a scheduler calls `POST /v1/jobs/trial-reminders` (setup in `infra/README.md`, "Scheduled jobs").
 
-- Who: trials that end within the next 48 hours, for people with no paid Plus. Turning `all` or `trialEnding` off in settings skips the push.
+- Who: trials that end within the next 48 hours, for people with no paid Plus. Turning `all` or `trialEnding` off in settings skips the push. In quiet hours the run skips the person without claiming, so a later run sends it.
 - Once: `entitlements/{uid}.trial.reminderFor` holds the end date already reminded. A trial extended later (for example the stamp week) has a new end date and is reminded again.
 - The text names no date or price. Those come from the store and are shown on the plans screen; the push route is `/plans`.
 - The reminder is claimed before sending, so a failed send is not retried. Fine for a reminder.
 
-Not done: the trial-ended screen and the win-back offer (mobile), and the `trialEnding` switch on the notifications screen.
+Not done: the trial-ended screen and the win-back offer (mobile).
