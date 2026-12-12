@@ -31,6 +31,7 @@ d := svc.Check(user, trip, entitlements.BestOrder)
 - Both return `{plan, features}` where each feature is `{allowed, limit, used, needsPlus}`. They answer 503 if plans are not wired.
 - The trip's answer also carries `pass: {boughtBy, endsOn}` while the trip has a Trip Pass that works: `boughtBy` is the member's id, `endsOn` is the last day the pass works (trip end date plus 2 days) and is left out when the trip has no end date.
 - The answers carry `subscription: {state, endsAt, willRenew, billingIssue, productId}` while the person has Plus of their own (a subscription or a trial). `endsAt` is the renewal date when `willRenew` is true, else the end date. It is left out on Free and when Plus comes only from a crew member or a Trip Pass.
+- `GET /v1/me/entitlements` also carries `trialEndedAt` when the person's free trial ended and they have had no Plus of their own since. The app uses it to show the trial-ended screen once.
 - Plan facts come from the server-owned `entitlements/{uid}` Firestore document (`plus.active`, a future `trial.endsAt`, `usage.askDrafts`). No document means Free.
 - Trip Passes and per-trip counters have no storage yet, so they read as none and zero. Dev accounts without a mock plan have no limits anyway.
 - In the app, `useEntitlement(feature, tripId?)` reflects the answer. It allows nothing until the server answers or if the request fails.

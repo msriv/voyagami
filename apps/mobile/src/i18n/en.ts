@@ -116,6 +116,30 @@ export const en = {
     keepData:
       "If you cancel, nothing is deleted. Anything over the Free limit stays and can be read.",
     openStore: "Open the store's subscription page",
+    trialEndLink: "What changes when the trial ends",
+  },
+  trialEnd: {
+    titleEnding: "Your Plus trial is ending",
+    titleEnded: "Your Plus trial has ended",
+    titleNone: "Your free trial",
+    endsOn: "The trial ends on {{date}}.",
+    endedOn: "The trial ended on {{date}}.",
+    changesIfFree: "If you go back to Free",
+    changesNow: "What changed on Free",
+    overLimit:
+      "{{name}}: you have {{used}} and Free allows {{limit}}. The extra ones can be read but not changed.",
+    plusOnly: "{{name}}: Plus only",
+    nothingDeleted: "Nothing you made is deleted. Anything over a Free limit becomes read-only.",
+    keep: "Keep Plus",
+    keepPrice: "Keep Plus for {{price}} a year",
+    again: "Get Plus again",
+    againPrice: "Get Plus again for {{price}} a year",
+    goFree: "Go back to Free",
+    stayFree: "Carry on with Free",
+    noCharge:
+      "You are not charged unless you choose Plus. If you do nothing, you go back to Free when the trial ends.",
+    none: "You are not on a free trial right now.",
+    done: "Done",
   },
   paywall: {
     notNow: "Not now",

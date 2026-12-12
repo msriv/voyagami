@@ -1421,6 +1421,11 @@ type Entitlements struct {
 	// Plus comes only from a crew member or a Trip Pass. The Manage subscription
 	// screen uses it.
 	Subscription *SubscriptionInfo `json:"subscription,omitempty"`
+
+	// TrialEndedAt When the person's free trial ended. Only while they have had no Plus of
+	// their own since, so the app can show the trial-ended screen. Left out
+	// otherwise, and on the free-plan answer.
+	TrialEndedAt *time.Time `json:"trialEndedAt,omitempty"`
 }
 
 // EntitlementsPlan `pass` only when asked about a trip that has a Trip Pass.

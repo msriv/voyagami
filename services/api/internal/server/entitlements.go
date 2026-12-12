@@ -97,6 +97,10 @@ func (h *handlers) entitlementsFor(user entitlements.User, trip *entitlements.Tr
 		}
 		out.Subscription = &info
 	}
+	if !user.Plus && !user.TrialEndedAt.IsZero() {
+		ended := user.TrialEndedAt
+		out.TrialEndedAt = &ended
+	}
 	if trip != nil && trip.Pass {
 		info := api.PassInfo{BoughtBy: trip.PassBoughtBy}
 		if trip.PassEndsOn != "" {

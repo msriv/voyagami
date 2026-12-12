@@ -60,6 +60,8 @@ type AccountPlan struct {
 	AskDrafts int
 	// Sub is set while Plus is on, and says how.
 	Sub *entitlements.Subscription
+	// TrialEndedAt is when the trial ended, while the person has no Plus since.
+	TrialEndedAt time.Time
 }
 
 // Account returns whether the person has Plus right now (a subscription or a
@@ -93,6 +95,8 @@ func (s *Entitlements) AccountPlan(ctx context.Context, uid string) (AccountPlan
 		out.Sub = &entitlements.Subscription{EndsAt: d.Plus.ExpiresAt, WillRenew: d.Plus.WillRenew, BillingIssue: d.Plus.BillingIssue, ProductID: d.Plus.ProductID}
 	case trialing:
 		out.Sub = &entitlements.Subscription{Trial: true, EndsAt: d.Trial.EndsAt}
+	case d.Trial != nil && !d.Trial.EndsAt.IsZero():
+		out.TrialEndedAt = d.Trial.EndsAt
 	}
 	return out, nil
 }
