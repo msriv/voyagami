@@ -152,6 +152,9 @@ func TestCatalogSearch(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.PutPlaces(ctx, []model.CatalogPlace{put("s-3", "Wvu", "Wvu", -20, false), put("s-4", "Wvuts", "Wvuts", -20, true)}); err != nil {
+		t.Fatal(err)
+	}
 	names := func(q string, near *places.Near) string {
 		rs, err := s.Search(ctx, q, near)
 		if err != nil {
@@ -171,6 +174,9 @@ func TestCatalogSearch(t *testing.T) {
 	}
 	if got := names("zyxwv pizza", nil); got != "" {
 		t.Errorf("every word must match: %q", got)
+	}
+	if got := names("wvu", nil); got != "Wvu|Wvuts" {
+		t.Errorf("whole word first: %q", got)
 	}
 	if got := names("!!", nil); got != "" {
 		t.Errorf("no words: %q", got)

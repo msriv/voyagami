@@ -271,8 +271,8 @@ const searchPool = 300
 var _ places.Searcher = (*Catalog)(nil)
 
 // Search finds catalogue places whose names hold a word starting with each
-// word of q, without regard to accents. Nearest first when near is given, else
-// the best described first.
+// word of q, without regard to accents. Whole words come first, then the
+// nearest when near is given, else the best described.
 func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]places.Result, error) {
 	words := fold.Words(q)
 	longest := ""
@@ -293,6 +293,7 @@ func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]pl
 	}
 	type match struct {
 		p     model.CatalogPlace
+		whole int
 		order float64
 	}
 	var found []match
@@ -305,12 +306,18 @@ func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]pl
 			continue
 		}
 		m := match{p: d.place(s.Ref.ID), order: -float64(len(d.Photos) + min(len(d.Hours), 1))}
+		// A whole word beats the start of one, so "pho" gives Phở before Phòng.
+		for _, n := range d.Name {
+			if have := fold.Words(n); !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(have, w) }) {
+				m.whole = 1
+			}
+		}
 		if near != nil {
 			m.order = distanceMeters(near.Lat, near.Lng, d.Location.Lat, d.Location.Lng)
 		}
 		found = append(found, m)
 	}
-	slices.SortStableFunc(found, func(a, b match) int { return cmp.Compare(a.order, b.order) })
+	slices.SortStableFunc(found, func(a, b match) int { return cmp.Or(b.whole-a.whole, cmp.Compare(a.order, b.order)) })
 	out := make([]places.Result, 0, len(found))
 	for _, m := range found[:min(places.MaxResults, len(found))] {
 		out = append(out, places.Result{
