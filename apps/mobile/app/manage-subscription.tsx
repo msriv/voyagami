@@ -2,7 +2,7 @@ import { formatDate } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, Platform, ScrollView, View } from "react-native";
+import { Linking, Platform, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { components } from "@voyagami/api-client";
@@ -11,8 +11,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { usePlanPrices } from "@/plans/prices";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, ListGroup, ListRow, ScreenHeader, Text } from "@/ui";
 
 /** Where each store lets a person change or cancel a subscription. */
 const STORE_PAGE = Platform.select({
@@ -68,18 +67,12 @@ export default function ManageSubscriptionScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("plans.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("manageSub.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("manageSub.title")}
+          backLabel={t("plans.back")}
+          onBack={() => router.back()}
+          scene="balloon"
+        />
 
         <Card style={{ gap: 6 }}>
           <Text variant="caption">{t("manageSub.current")}</Text>
@@ -104,19 +97,24 @@ export default function ManageSubscriptionScreen() {
           <Text variant="caption">{t("manageSub.keepData")}</Text>
           <Button
             label={t("manageSub.openStore")}
+            icon="open"
             variant="secondary"
+            fullWidth
             onPress={() => void Linking.openURL(STORE_PAGE)}
           />
         </Card>
 
-        {sub?.state === "trial" ? (
-          <Button
-            label={t("manageSub.trialEndLink")}
-            variant="ghost"
-            onPress={() => router.push("/trial-end")}
-          />
-        ) : null}
-        <Button label={t("plans.restore")} variant="ghost" onPress={restore} />
+        <ListGroup>
+          {sub?.state === "trial" ? (
+            <ListRow
+              label={t("manageSub.trialEndLink")}
+              icon="clock"
+              tint={colors.gold}
+              onPress={() => router.push("/trial-end")}
+            />
+          ) : null}
+          <ListRow label={t("plans.restore")} icon="refresh" onPress={restore} />
+        </ListGroup>
         {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
       </ScrollView>
     </SafeAreaView>

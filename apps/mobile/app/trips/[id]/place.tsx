@@ -2,7 +2,7 @@ import { formatTime } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Linking, ScrollView, Share, View } from "react-native";
+import { Linking, ScrollView, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "@voyagami/api-client";
@@ -10,14 +10,16 @@ import { ApiError } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
+import { PlacePhoto } from "@/photos/PlacePhoto";
+import type { Photo } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { addCatalogPlace, type CatalogPlaceLike } from "@/trips/addCatalogPlace";
-import { Button, Card, IconButton, Text } from "@/ui";
+import { Button, Card, IconButton, ScreenHeader, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 interface Place extends CatalogPlaceLike {
   id: string;
-  photos: { url: string; attribution: string }[];
+  photos: Photo[];
   sources: { source: string }[];
   openingHours?: { day: (typeof DAYS)[number]; open: string; close: string }[];
 }
@@ -30,7 +32,7 @@ type State =
 /** One catalogue place: photos with credits, where the details came from, map, share, add to the trip. */
 export default function PlaceScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
   const { api } = useAuth();
   const { units } = useProfile();
   const locale = getLocales()[0]?.languageTag ?? "en";
@@ -77,18 +79,20 @@ export default function PlaceScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("place.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {place?.name ?? ""}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={place?.name ?? ""}
+          subtitle={place?.address}
+          backLabel={t("place.back")}
+          onBack={() => router.back()}
+          picture={
+            <PlacePhoto
+              photo={place ? (place.photos[0] ?? null) : undefined}
+              height={240}
+              fallback="market"
+              ground={colors.washi}
+            />
+          }
+        />
 
         {state.kind === "loading" ? <Text color="muted">{t("place.loading")}</Text> : null}
         {state.kind === "notFound" ? <Text>{t("place.notFound")}</Text> : null}
@@ -101,19 +105,45 @@ export default function PlaceScreen() {
 
         {place ? (
           <>
-            {place.photos.map((photo) => (
-              <View key={photo.url} style={{ gap: 4 }}>
-                <Image
-                  source={{ uri: photo.url }}
-                  accessibilityIgnoresInvertColors
-                  style={{ height: 180, borderRadius: 12, backgroundColor: colors.matcha }}
-                />
-                <Text variant="caption" color="muted">
-                  {t("place.photoBy", { credit: photo.attribution })}
-                </Text>
-              </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Button
+                label={t("place.add")}
+                icon="plus"
+                style={{ flex: 1 }}
+                onPress={() => void add(place)}
+              />
+              <IconButton
+                accessibilityLabel={t("place.openMap")}
+                variant="secondary"
+                onPress={() =>
+                  void Linking.openURL(
+                    `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`,
+                  )
+                }
+              >
+                <Icon name="map" color={colors.ink} />
+              </IconButton>
+              <IconButton
+                accessibilityLabel={t("place.share")}
+                variant="secondary"
+                onPress={() =>
+                  void Share.share({
+                    message: [place.name, place.address].filter(Boolean).join(", "),
+                  })
+                }
+              >
+                <Icon name="share" color={colors.ink} />
+              </IconButton>
+            </View>
+            {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
+            {place.photos.slice(1).map((photo) => (
+              <PlacePhoto
+                key={photo.url}
+                photo={photo}
+                height={190}
+                style={{ borderRadius: radius.card }}
+              />
             ))}
-            {place.address ? <Text>{place.address}</Text> : null}
             {place.openingHours ? (
               <Card style={{ gap: 4 }}>
                 <Text variant="bodyStrong" heading>
@@ -143,32 +173,6 @@ export default function PlaceScreen() {
                 {t("place.sources", { names: sourceNames })}
               </Text>
             ) : null}
-            {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
-            <Button label={t("place.add")} icon="plus" onPress={() => void add(place)} />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <IconButton
-                accessibilityLabel={t("place.openMap")}
-                variant="secondary"
-                onPress={() =>
-                  void Linking.openURL(
-                    `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`,
-                  )
-                }
-              >
-                <Icon name="map" color={colors.ink} />
-              </IconButton>
-              <IconButton
-                accessibilityLabel={t("place.share")}
-                variant="secondary"
-                onPress={() =>
-                  void Share.share({
-                    message: [place.name, place.address].filter(Boolean).join(", "),
-                  })
-                }
-              >
-                <Icon name="share" color={colors.ink} />
-              </IconButton>
-            </View>
           </>
         ) : null}
       </ScrollView>

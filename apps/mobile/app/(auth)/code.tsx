@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { signInErrorKey, useAuth, withDetail } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Input, Text } from "@/ui";
+import { Button, Input, Scene, Text } from "@/ui";
 import { trackOnceOn } from "@/analytics/track";
 
 const resendSeconds = 30;
@@ -76,6 +76,9 @@ export default function CodeScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 24, gap: 20, flexGrow: 1, justifyContent: "center" }}
         >
+          <View style={{ marginHorizontal: -24 }}>
+            <Scene name="mailbox" />
+          </View>
           <View style={{ gap: 8 }}>
             <Text variant="display" heading>
               {t("signIn.codeTitle")}
@@ -102,20 +105,20 @@ export default function CodeScreen() {
             disabled={code.length !== 6}
             fullWidth
           />
-          <Button
-            label={wait > 0 ? t("signIn.resendIn", { seconds: wait }) : t("signIn.resend")}
-            accessibilityLabel={t("signIn.resend")}
-            variant="ghost"
-            onPress={resend}
-            disabled={wait > 0}
-            fullWidth
-          />
-          <Button
-            label={t("signIn.changeNumber")}
-            variant="ghost"
-            onPress={() => router.back()}
-            fullWidth
-          />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
+            <Button
+              label={wait > 0 ? t("signIn.resendIn", { seconds: wait }) : t("signIn.resend")}
+              accessibilityLabel={t("signIn.resend")}
+              variant="ghost"
+              onPress={resend}
+              disabled={wait > 0}
+            />
+            <Button
+              label={t("signIn.changeNumber")}
+              variant="ghost"
+              onPress={() => router.back()}
+            />
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

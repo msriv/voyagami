@@ -34,10 +34,13 @@ describe("Notification settings", () => {
         fail ? json(500, { code: "internal", message: "no" }) : json(200, { id: "u1" }),
     });
     await renderRouter(routes, { initialUrl: "/notifications" });
-    const polls = await screen.findByRole("button", { name: "Someone starts a poll: Off" });
-    expect(polls.props.accessibilityState.selected).toBe(false);
+    expect(
+      await screen.findByRole("switch", { name: "Someone starts a poll", checked: false }),
+    ).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Someone adds a place: On" }));
+    await fireEvent.press(
+      screen.getByRole("switch", { name: "Someone adds a place", checked: true }),
+    );
     await waitFor(() =>
       expect(calls.find((c) => c.key === "PATCH /v1/me")?.body).toEqual({
         notifications: { pollCreated: false, stopAdded: false },
@@ -45,9 +48,13 @@ describe("Notification settings", () => {
     );
 
     fail = true;
-    await fireEvent.press(screen.getByRole("button", { name: "Someone adds a place: Off" }));
+    await fireEvent.press(
+      screen.getByRole("switch", { name: "Someone adds a place", checked: false }),
+    );
     expect(await screen.findByText(/couldn't save/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Someone adds a place: Off" })).toBeTruthy();
+    expect(
+      screen.getByRole("switch", { name: "Someone adds a place", checked: false }),
+    ).toBeTruthy();
   });
 
   it("sets quiet hours with the phone's time zone and mutes one trip", async () => {
@@ -64,10 +71,10 @@ describe("Notification settings", () => {
     });
     await renderRouter(routes, { initialUrl: "/notifications" });
     expect(
-      await screen.findByRole("button", { name: "Your free trial is ending: On" }),
+      await screen.findByRole("switch", { name: "Your free trial is ending", checked: true }),
     ).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Quiet hours: Off" }));
+    await fireEvent.press(screen.getByRole("switch", { name: "Quiet hours", checked: false }));
     await waitFor(() =>
       expect(calls.filter((c) => c.key === "PATCH /v1/me").at(-1)?.body).toEqual({
         quietHours: { enabled: true, start: "22:00", end: "07:00" },
@@ -81,12 +88,12 @@ describe("Notification settings", () => {
       }),
     );
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Goa: Pushes on" }));
+    await fireEvent.press(await screen.findByRole("switch", { name: "Goa", checked: true }));
     await waitFor(() =>
       expect(calls.filter((c) => c.key === "PATCH /v1/me").at(-1)?.body).toEqual({
         mutedTrips: ["t2"],
       }),
     );
-    expect(screen.getByRole("button", { name: "Goa: Muted" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Goa", checked: false })).toBeTruthy();
   });
 });

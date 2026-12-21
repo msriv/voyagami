@@ -8,8 +8,9 @@ import { useAuth } from "@/auth";
 import { reporter } from "@/logging/remoteLog";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Text } from "@/ui";
+import { Button, Scene, Text } from "@/ui";
 import { trackOnceOn } from "@/analytics/track";
+import { Icon } from "@/ui/icons";
 
 type Ask = "contacts" | "location" | "notifications";
 
@@ -59,6 +60,7 @@ export default function ConnectScreen() {
     router.replace("/");
   }
 
+  const askIcons = { contacts: "people", location: "pin", notifications: "bell" } as const;
   const tiles: Record<Ask, string> = {
     contacts: colors.gold,
     location: colors.matcha,
@@ -93,6 +95,9 @@ export default function ConnectScreen() {
           </Pressable>
         </View>
         <View style={{ gap: 8 }}>
+          <View style={{ marginHorizontal: -24 }}>
+            <Scene name="camp" />
+          </View>
           <Text variant="display" heading>
             {t("onboarding.connect.title")}
           </Text>
@@ -119,8 +124,17 @@ export default function ConnectScreen() {
               }}
             >
               <View
-                style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: tiles[ask] }}
-              />
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  backgroundColor: tiles[ask],
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name={askIcons[ask]} size={20} color={colors.ink} />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{t(`onboarding.connect.${ask}`)}</Text>
                 <Text variant="caption" color="muted">

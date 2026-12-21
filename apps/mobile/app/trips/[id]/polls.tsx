@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, NetworkError, type components } from "@voyagami/api-client";
@@ -10,7 +10,18 @@ import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import type { Trip } from "@/trips/summary";
-import { Button, Card, Chip, IconButton, Input, Sheet, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  Chip,
+  Fab,
+  FAB_SPACE,
+  IconButton,
+  Input,
+  ScreenHeader,
+  Sheet,
+  Text,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -25,7 +36,7 @@ type State =
 /** Quick crew decisions: anyone votes, owners and editors start and close polls. */
 export default function PollsScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -168,20 +179,20 @@ export default function PollsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("polls.title")}
-          </Text>
-        </View>
-        <Text color="muted">{trip.title}</Text>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: FAB_SPACE, gap: 16 }}>
+        <ScreenHeader
+          title={t("polls.title")}
+          subtitle={trip.title}
+          backLabel={t("polls.back")}
+          onBack={() => router.back()}
+          scene="chat"
+        />
 
         {polls.length === 0 ? <Text color="muted">{t("polls.empty")}</Text> : null}
         {polls.map((p) => {
           const closed = p.status === "closed";
           return (
-            <Card key={p.id}>
+            <Card key={p.id} style={{ gap: 10 }}>
               <Text variant="bodyStrong">{p.question}</Text>
               <Text variant="caption">
                 {t(closed ? "polls.closed" : "polls.open", { count: p.voters })}
@@ -189,20 +200,60 @@ export default function PollsScreen() {
               {p.options.map((o) => {
                 const winner = closed && p.result?.optionId === o.id;
                 const text = t("polls.optionVotes", { label: o.label, count: o.votes });
-                return (
-                  <View key={o.id} style={{ gap: 4 }}>
-                    {closed ? (
-                      <Text accessible variant={winner ? "bodyStrong" : "body"}>
-                        {winner ? t("polls.winner", { text }) : text}
-                      </Text>
-                    ) : (
-                      <Chip
-                        label={text}
-                        selected={p.myVote.includes(o.id)}
-                        onPress={() => (tied === p.id ? void close(p, o.id) : void vote(p, o.id))}
-                      />
-                    )}
+                const share = p.voters > 0 ? Math.min(1, o.votes / p.voters) : 0;
+                const chosen = closed ? winner : p.myVote.includes(o.id);
+                const row = {
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  minHeight: 48,
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: radius.button,
+                  overflow: "hidden",
+                  backgroundColor: colors.washi,
+                } as const;
+                const inside = (
+                  <>
+                    <View
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: `${share * 100}%`,
+                        backgroundColor: chosen ? colors.gold : colors.matcha,
+                      }}
+                    />
+                    <Text variant={chosen ? "bodyStrong" : "body"} style={{ flex: 1 }}>
+                      {o.label}
+                    </Text>
+                    {chosen ? (
+                      <Icon name={closed ? "crown" : "check"} size={18} color={colors.ink} />
+                    ) : null}
+                    <Text variant="bodyStrong">{o.votes}</Text>
+                  </>
+                );
+                return closed ? (
+                  <View
+                    key={o.id}
+                    accessible
+                    accessibilityLabel={winner ? t("polls.winner", { text }) : text}
+                    style={row}
+                  >
+                    {inside}
                   </View>
+                ) : (
+                  <Pressable
+                    key={o.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={text}
+                    accessibilityState={{ selected: chosen }}
+                    onPress={() => (tied === p.id ? void close(p, o.id) : void vote(p, o.id))}
+                    style={row}
+                  >
+                    {inside}
+                  </Pressable>
                 );
               })}
               {!closed && tied === p.id ? (
@@ -213,7 +264,7 @@ export default function PollsScreen() {
               {!closed && canEdit && tied !== p.id ? (
                 <Button
                   label={t("polls.close")}
-                  variant="secondary"
+                  variant="ghost"
                   loading={busy}
                   onPress={() => void close(p)}
                 />
@@ -226,16 +277,16 @@ export default function PollsScreen() {
             {error}
           </Text>
         ) : null}
-        {canEdit ? (
-          <Button
-            label={t("polls.new")}
-            onPress={() => {
-              setError(undefined);
-              setCreating(true);
-            }}
-          />
-        ) : null}
       </ScrollView>
+      {canEdit ? (
+        <Fab
+          label={t("polls.new")}
+          onPress={() => {
+            setError(undefined);
+            setCreating(true);
+          }}
+        />
+      ) : null}
 
       <Sheet
         visible={creating}
@@ -257,7 +308,8 @@ export default function PollsScreen() {
           {labels.length < 10 ? (
             <Button
               label={t("polls.addOption")}
-              variant="secondary"
+              icon="plus"
+              variant="ghost"
               onPress={() => setLabels([...labels, ""])}
             />
           ) : null}
@@ -267,7 +319,12 @@ export default function PollsScreen() {
               {error}
             </Text>
           ) : null}
-          <Button label={t("polls.create")} loading={busy} onPress={() => void create()} />
+          <Button
+            label={t("polls.create")}
+            fullWidth
+            loading={busy}
+            onPress={() => void create()}
+          />
         </View>
       </Sheet>
     </SafeAreaView>

@@ -4,7 +4,8 @@ import { Image, Linking, Pressable, View } from "react-native";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Card, Text } from "@/ui";
+import { Card, IconButton, Text } from "@/ui";
+import { Icon } from "@/ui/icons";
 import type { components } from "@voyagami/api-client";
 
 type Card = components["schemas"]["SponsoredCard"];
@@ -64,7 +65,12 @@ export function SponsoredCard({ tripId, group }: { tripId: string; group?: Group
     <Card tone="tinted" style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <Text variant="bodyStrong">{t("sponsored.label")}</Text>
-        <Text variant="caption">{card.sponsor}</Text>
+        <Text variant="caption" style={{ flex: 1 }}>
+          {card.sponsor}
+        </Text>
+        <IconButton accessibilityLabel={t("sponsored.hide")} onPress={hide}>
+          <Icon name="close" size={20} color={colors.muted} />
+        </IconButton>
       </View>
       <Pressable
         accessibilityRole="link"
@@ -85,7 +91,6 @@ export function SponsoredCard({ tripId, group }: { tripId: string; group?: Group
         </Text>
         {card.body ? <Text>{card.body}</Text> : null}
       </Pressable>
-      <Button label={t("sponsored.hide")} variant="ghost" onPress={hide} />
     </Card>
   );
 }

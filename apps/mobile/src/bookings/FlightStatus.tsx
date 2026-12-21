@@ -58,7 +58,8 @@ export function FlightStatus({ tripId, bookingId }: { tripId: string; bookingId:
     <View style={{ gap: 4, marginTop: 8 }}>
       <Button
         label={t("flight.check")}
-        variant="secondary"
+        icon="plane"
+        variant="ghost"
         loading={busy}
         onPress={() => void check()}
       />

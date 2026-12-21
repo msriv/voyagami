@@ -12,7 +12,19 @@ import { useTranslation } from "@/i18n";
 import { useTripPlan } from "@/plans/useTripPlan";
 import { useTheme } from "@/theme";
 import type { Trip } from "@/trips/summary";
-import { Avatar, Button, Card, Chip, IconButton, Sheet, Text } from "@/ui";
+import {
+  Avatar,
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  ListGroup,
+  ListRow,
+  ScreenHeader,
+  Sheet,
+  Text,
+  Tiles,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Member = components["schemas"]["Member"];
@@ -186,28 +198,36 @@ export default function CrewScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("crew.title")}
-          </Text>
-        </View>
-        <Text color="muted">{trip.title}</Text>
+        <ScreenHeader
+          title={t("crew.title")}
+          subtitle={trip.title}
+          backLabel={t("crew.back")}
+          onBack={() => router.back()}
+          scene="camp"
+        />
         {plan === "pass" ? <Text>{t("crew.passNote")}</Text> : null}
-        <Button
-          label={t("crew.chat")}
-          variant="secondary"
-          onPress={() => router.push(`/trips/${id}/comments`)}
-        />
-        <Button
-          label={t("crew.live")}
-          variant="secondary"
-          onPress={() => router.push(`/trips/${id}/live`)}
-        />
-        <Button
-          label={t("crew.polls")}
-          variant="secondary"
-          onPress={() => router.push(`/trips/${id}/polls`)}
+        <Tiles
+          columns={3}
+          tiles={[
+            {
+              key: "chat",
+              label: t("crew.chat"),
+              icon: "chat",
+              onPress: () => router.push(`/trips/${id}/comments`),
+            },
+            {
+              key: "live",
+              label: t("crew.live"),
+              icon: "pin",
+              onPress: () => router.push(`/trips/${id}/live`),
+            },
+            {
+              key: "polls",
+              label: t("crew.polls"),
+              icon: "poll",
+              onPress: () => router.push(`/trips/${id}/polls`),
+            },
+          ]}
         />
 
         {active.map((m) => (
@@ -223,9 +243,7 @@ export default function CrewScreen() {
                 <Text variant="caption">{t(`trip.roles.${m.role}`)}</Text>
               </View>
               {(isOwner && m.role !== "owner") || (m.uid === me && m.role !== "owner") ? (
-                <Button
-                  label={t("crew.manage")}
-                  variant="secondary"
+                <IconButton
                   accessibilityLabel={t("crew.manageName", {
                     name: m.displayName || t("members.former"),
                   })}
@@ -233,7 +251,9 @@ export default function CrewScreen() {
                     setError(undefined);
                     setOpen(m);
                   }}
-                />
+                >
+                  <Icon name="more" color={colors.ink} />
+                </IconButton>
               ) : null}
             </View>
           </Card>
@@ -254,20 +274,36 @@ export default function CrewScreen() {
                 />
               ))}
             </View>
-            <Button label={t("crew.invite")} loading={busy} onPress={() => void invite()} />
-            {liveInvites.map((inv) => (
-              <Card key={inv.id}>
-                <Text>
-                  {t("crew.inviteLine", { role: t(`trip.roles.${inv.role}`), count: inv.useCount })}
-                </Text>
-                <Button
-                  label={t("crew.revoke")}
-                  variant="secondary"
-                  accessibilityLabel={t("crew.revokeFor", { role: t(`trip.roles.${inv.role}`) })}
-                  onPress={() => void revoke(inv)}
+            <Button
+              label={t("crew.invite")}
+              icon="share"
+              fullWidth
+              loading={busy}
+              onPress={() => void invite()}
+            />
+            <ListGroup>
+              {liveInvites.map((inv) => (
+                <ListRow
+                  key={inv.id}
+                  label={t("crew.inviteLine", {
+                    role: t(`trip.roles.${inv.role}`),
+                    count: inv.useCount,
+                  })}
+                  icon="share"
+                  tint={colors.gold}
+                  end={
+                    <IconButton
+                      accessibilityLabel={t("crew.revokeFor", {
+                        role: t(`trip.roles.${inv.role}`),
+                      })}
+                      onPress={() => void revoke(inv)}
+                    >
+                      <Icon name="close" color={colors.ink} />
+                    </IconButton>
+                  }
                 />
-              </Card>
-            ))}
+              ))}
+            </ListGroup>
           </View>
         ) : null}
 
@@ -298,21 +334,27 @@ export default function CrewScreen() {
                   />
                 ))}
               </View>
-              <Button
-                label={t("crew.remove")}
-                variant="secondary"
-                loading={busy}
-                onPress={() => void removeMember(open)}
-              />
+              <ListGroup>
+                <ListRow
+                  label={t("crew.remove")}
+                  icon="signOut"
+                  tint={colors.gold}
+                  loading={busy}
+                  onPress={() => void removeMember(open)}
+                />
+              </ListGroup>
             </>
           ) : null}
           {open && open.uid === me ? (
-            <Button
-              label={t("crew.leave")}
-              variant="secondary"
-              loading={busy}
-              onPress={() => void removeMember(open)}
-            />
+            <ListGroup>
+              <ListRow
+                label={t("crew.leave")}
+                icon="signOut"
+                tint={colors.gold}
+                loading={busy}
+                onPress={() => void removeMember(open)}
+              />
+            </ListGroup>
           ) : null}
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">

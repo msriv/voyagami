@@ -21,8 +21,7 @@ import {
 import { onQueueChange } from "@/local/changes";
 import { SyncStatus } from "@/local/SyncStatus";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, ScreenHeader, Text } from "@/ui";
 
 /** The changes this trip has not sent yet, and the ones the server refused, each with what to do about it. */
 export default function SyncScreen() {
@@ -58,18 +57,12 @@ export default function SyncScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("sync.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("sync.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("sync.title")}
+          backLabel={t("sync.back")}
+          onBack={() => router.back()}
+          scene="vault"
+        />
         <SyncStatus />
 
         {waiting.length === 0 && refused.length === 0 ? <Text>{t("sync.nothing")}</Text> : null}

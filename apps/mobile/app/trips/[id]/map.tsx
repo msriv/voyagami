@@ -2,24 +2,25 @@ import { formatDate } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
+import { Linking, Platform, ScrollView, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { isoToDate } from "@/trips/dates";
 import { displayTime } from "@/trips/stops";
 import { daysWithStops, directionsUrl, mapPins } from "@/trips/mapPins";
 import type { Stop } from "@/trips/stops";
-import { Button, Card, Chip, IconButton, Text } from "@/ui";
+import { Button, Card, Chip, IconButton, ListGroup, ListRow, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 /** Every stop with a pin on a map, numbered by day order, with a day filter and a list for screen readers. */
 export default function MapScreen() {
   const { t } = useTranslation();
-  const { colors, hitArea } = useTheme();
+  const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -152,14 +153,20 @@ export default function MapScreen() {
 
           {callout ? (
             <Card style={{ marginHorizontal: 20, marginTop: 12, gap: 6 }}>
-              <Text variant="bodyStrong">{`${callout.number}. ${callout.name}`}</Text>
-              {callout.startLocal ? (
-                <Text variant="caption">{displayTime(callout.startLocal, locale)}</Text>
-              ) : null}
-              {callout.note ? <Text>{callout.note}</Text> : null}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                <PhotoStamp photo={callout.photo} icon="pin" size={72} tilt={-3} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="bodyStrong">{`${callout.number}. ${callout.name}`}</Text>
+                  {callout.startLocal ? (
+                    <Text variant="caption">{displayTime(callout.startLocal, locale)}</Text>
+                  ) : null}
+                  {callout.note ? <Text>{callout.note}</Text> : null}
+                </View>
+              </View>
               <Button
                 label={t("map.directions")}
-                variant="secondary"
+                icon="route"
+                fullWidth
                 onPress={() =>
                   void Linking.openURL(
                     directionsUrl(Platform.OS, callout.lat, callout.lng, callout.name),
@@ -170,24 +177,25 @@ export default function MapScreen() {
           ) : null}
 
           <ScrollView contentContainerStyle={{ padding: 20, gap: 8 }}>
-            <Text variant="bodyStrong">{t("map.listHeading")}</Text>
             {pins.length === 0 ? <Text color="muted">{t("map.noPins")}</Text> : null}
-            {pins.map((p) => (
-              <Pressable
-                key={p.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: p.id === picked }}
-                accessibilityLabel={t("map.pinLabel", {
-                  n: p.number,
-                  name: p.name,
-                  day: dayLabel(p.date),
-                })}
-                onPress={() => setPicked(p.id)}
-                style={{ minHeight: hitArea.min, justifyContent: "center" }}
-              >
-                <Text>{`${p.number}. ${p.name}`}</Text>
-              </Pressable>
-            ))}
+            <ListGroup title={t("map.listHeading")}>
+              {pins.map((p) => (
+                <ListRow
+                  key={p.id}
+                  label={`${p.number}. ${p.name}`}
+                  detail={dayLabel(p.date)}
+                  accessibilityLabel={t("map.pinLabel", {
+                    n: p.number,
+                    name: p.name,
+                    day: dayLabel(p.date),
+                  })}
+                  icon="pin"
+                  selected={p.id === picked}
+                  onPress={() => setPicked(p.id)}
+                />
+              ))}
+            </ListGroup>
+            <PhotoCredits photos={pins.map((p) => ({ name: p.name, photo: p.photo }))} />
           </ScrollView>
         </>
       )}

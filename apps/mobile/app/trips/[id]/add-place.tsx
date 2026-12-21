@@ -9,8 +9,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { parsePin } from "@/trips/stops";
-import { Button, Chip, IconButton, Input, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Chip, Input, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
 
 const categories = [
@@ -157,18 +156,12 @@ export default function AddPlaceScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("addPlace.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("addPlace.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("addPlace.title")}
+          backLabel={t("addPlace.back")}
+          onBack={() => router.back()}
+          scene="map"
+        />
         <Input
           label={t("addPlace.search.label")}
           value={query}
@@ -277,7 +270,7 @@ export default function AddPlaceScreen() {
             {error}
           </Text>
         ) : null}
-        <Button label={t("addPlace.save")} loading={busy} onPress={() => void save()} />
+        <Button label={t("addPlace.save")} fullWidth loading={busy} onPress={() => void save()} />
       </ScrollView>
     </SafeAreaView>
   );

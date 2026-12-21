@@ -11,8 +11,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { Card, Chip, IconButton, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Card, Chip, ListGroup, ListRow, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
 
 const KINDS = [
@@ -23,9 +22,18 @@ const KINDS = [
   "meetPoint",
   "trialEnding",
 ] as const;
+const KIND_ICONS: Record<(typeof KINDS)[number], IconName> = {
+  memberJoined: "people",
+  stopAdded: "pin",
+  pollCreated: "poll",
+  expenseAdded: "wallet",
+  meetPoint: "flag",
+  trialEnding: "crown",
+};
 const STARTS = ["21:00", "22:00", "23:00"] as const;
 const ENDS = ["06:00", "07:00", "08:00"] as const;
 const DEFAULT_QUIET = { enabled: false, start: "22:00", end: "07:00" };
+import { type IconName } from "@/ui/icons";
 
 type Settings = Record<string, boolean>;
 type Quiet = components["schemas"]["QuietHours"];
@@ -128,18 +136,16 @@ export default function NotificationSettingsScreen() {
   const clock = (hhmm: string) =>
     formatTime(new Date(`1970-01-01T${hhmm}:00Z`), locale, { timeZone: "UTC", clock: units.clock });
 
-  const onOff = (on: boolean) => t(on ? "notificationSettings.on" : "notificationSettings.off");
-
-  const row = (key: string, label: string, disabled = false) => (
-    <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <Text style={{ flex: 1 }}>{label}</Text>
-      <Chip
-        label={`${label}: ${onOff(isOn(key))}`}
-        selected={isOn(key)}
-        disabled={disabled}
-        onPress={() => toggle(key)}
-      />
-    </View>
+  const row = (key: string, icon: IconName, label: string, disabled = false) => (
+    <ListRow
+      key={key}
+      label={label}
+      icon={icon}
+      {...(icon === "bell" ? { tint: colors.gold } : null)}
+      on={isOn(key)}
+      disabled={disabled}
+      onPress={() => toggle(key)}
+    />
   );
 
   const timeChoices = (
@@ -154,7 +160,8 @@ export default function NotificationSettingsScreen() {
         {options.map((o) => (
           <Chip
             key={o}
-            label={`${caption}: ${clock(o)}`}
+            label={clock(o)}
+            accessibilityLabel={`${caption}: ${clock(o)}`}
             selected={value === o}
             onPress={() => changeQuiet(pick(o))}
           />
@@ -166,40 +173,31 @@ export default function NotificationSettingsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("notificationSettings.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("notificationSettings.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("notificationSettings.title")}
+          backLabel={t("notificationSettings.back")}
+          onBack={() => router.back()}
+          scene="mailbox"
+        />
         <Text color="muted">{t("notificationSettings.intro")}</Text>
-        <Card>
-          <View style={{ gap: 14 }}>
-            {row("all", t("notificationSettings.all"))}
-            {KINDS.map((k) => row(k, t(`notificationSettings.kinds.${k}`), !isOn("all")))}
-          </View>
-        </Card>
+        <ListGroup>
+          {row("all", "bell", t("notificationSettings.all"))}
+          {KINDS.map((k) =>
+            row(k, KIND_ICONS[k], t(`notificationSettings.kinds.${k}`), !isOn("all")),
+          )}
+        </ListGroup>
 
-        <Card style={{ gap: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Text variant="bodyStrong" heading style={{ flex: 1 }}>
-              {t("notificationSettings.quietTitle")}
-            </Text>
-            <Chip
-              label={`${t("notificationSettings.quietTitle")}: ${onOff(quiet.enabled)}`}
-              selected={quiet.enabled}
-              onPress={() => changeQuiet({ ...quiet, enabled: !quiet.enabled })}
-            />
-          </View>
-          <Text color="muted">{t("notificationSettings.quietBody")}</Text>
+        <Card style={{ gap: 12, padding: 0, paddingBottom: quiet.enabled ? 16 : 0 }}>
+          <ListRow
+            label={t("notificationSettings.quietTitle")}
+            accessibilityLabel={t("notificationSettings.quietTitle")}
+            detail={t("notificationSettings.quietBody")}
+            icon="clock"
+            on={quiet.enabled}
+            onPress={() => changeQuiet({ ...quiet, enabled: !quiet.enabled })}
+          />
           {quiet.enabled ? (
-            <>
+            <View style={{ gap: 12, paddingHorizontal: 16 }}>
               {timeChoices(t("notificationSettings.quietStart"), STARTS, quiet.start, (start) => ({
                 ...quiet,
                 start,
@@ -208,30 +206,28 @@ export default function NotificationSettingsScreen() {
                 ...quiet,
                 end,
               }))}
-            </>
+            </View>
           ) : null}
         </Card>
 
         {trips.length > 0 ? (
-          <Card style={{ gap: 12 }}>
-            <Text variant="bodyStrong" heading>
-              {t("notificationSettings.tripsTitle")}
+          <View style={{ gap: 8 }}>
+            <ListGroup title={t("notificationSettings.tripsTitle")}>
+              {trips.map((trip) => (
+                <ListRow
+                  key={trip.id}
+                  label={trip.title}
+                  accessibilityLabel={trip.title}
+                  icon="flag"
+                  on={!muted.includes(trip.id)}
+                  onPress={() => toggleTrip(trip.id)}
+                />
+              ))}
+            </ListGroup>
+            <Text variant="caption" style={{ paddingHorizontal: 4 }}>
+              {t("notificationSettings.tripsBody")}
             </Text>
-            <Text color="muted">{t("notificationSettings.tripsBody")}</Text>
-            {trips.map((trip) => {
-              const on = !muted.includes(trip.id);
-              return (
-                <View key={trip.id} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <Text style={{ flex: 1 }}>{trip.title}</Text>
-                  <Chip
-                    label={`${trip.title}: ${t(on ? "notificationSettings.tripOn" : "notificationSettings.tripMuted")}`}
-                    selected={on}
-                    onPress={() => toggleTrip(trip.id)}
-                  />
-                </View>
-              );
-            })}
-          </Card>
+          </View>
         ) : null}
 
         {error ? (

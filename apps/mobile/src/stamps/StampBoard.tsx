@@ -1,13 +1,23 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { Card, Text } from "@/ui";
+import { Icon, type IconName } from "@/ui/icons";
 
 type Kind = "createTrip" | "inviteCrew" | "addPlaces" | "logExpense" | "writeJournal";
+
+const icons: Record<Kind, IconName> = {
+  createTrip: "flag",
+  inviteCrew: "people",
+  addPlaces: "pin",
+  logExpense: "wallet",
+  writeJournal: "book",
+};
 
 interface Stamp {
   kind: Kind;
@@ -51,47 +61,70 @@ export function StampBoard() {
   const count = stamps.filter((s) => s.earned).length;
 
   return (
-    <Card style={{ gap: 10 }}>
-      <Text variant="bodyStrong" heading accessibilityRole="header">
-        {t("stamps.title")}
-      </Text>
-      <Text variant="caption">{t("stamps.intro")}</Text>
-      {news ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: colors.indigo, fontWeight: "800" }}>
-          {t("stamps.earnedNow", { name: t(`stamps.kinds.${news}.title`) })}
-        </Text>
-      ) : null}
-      {stamps.map((s) => (
-        <View
-          key={s.kind}
-          accessible
-          accessibilityLabel={t(s.earned ? "stamps.rowEarned" : "stamps.rowOpen", {
-            name: t(`stamps.kinds.${s.kind}.title`),
-            hint: t(`stamps.kinds.${s.kind}.hint`),
-          })}
-          style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}
-        >
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              borderWidth: 2,
-              borderColor: colors.indigo,
-              backgroundColor: s.earned ? colors.matcha : "transparent",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {s.earned ? <Text variant="caption">{t("stamps.tick")}</Text> : null}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong">{t(`stamps.kinds.${s.kind}.title`)}</Text>
-            <Text variant="caption">{t(`stamps.kinds.${s.kind}.hint`)}</Text>
-          </View>
+    <Card style={{ gap: 10, paddingHorizontal: 0 }}>
+      <View style={{ paddingHorizontal: 16, gap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text variant="bodyStrong" heading style={{ flex: 1 }}>
+            {t("stamps.title")}
+          </Text>
+          <Text variant="caption">
+            {t("stamps.count", { earned: count, total: stamps.length })}
+          </Text>
         </View>
-      ))}
-      <Text variant="caption">{t("stamps.count", { earned: count, total: stamps.length })}</Text>
+        <Text variant="caption">{t("stamps.intro")}</Text>
+        {news ? (
+          <Text variant="bodyStrong" accessibilityLiveRegion="polite" color="indigo">
+            {t("stamps.earnedNow", { name: t(`stamps.kinds.${news}.title`) })}
+          </Text>
+        ) : null}
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, gap: 4 }}
+      >
+        {stamps.map((s, i) => (
+          <View
+            key={s.kind}
+            accessible
+            accessibilityLabel={t(s.earned ? "stamps.rowEarned" : "stamps.rowOpen", {
+              name: t(`stamps.kinds.${s.kind}.title`),
+              hint: t(`stamps.kinds.${s.kind}.hint`),
+            })}
+            style={{ width: 92, alignItems: "center", gap: 8 }}
+          >
+            <View>
+              <PhotoStamp
+                photo={null}
+                icon={icons[s.kind]}
+                tint={s.earned ? (i % 2 ? colors.gold : colors.matcha) : colors.washi}
+                size={76}
+                tilt={i % 2 ? 4 : -4}
+              />
+              {s.earned ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: -6,
+                    bottom: -4,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    backgroundColor: colors.success,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon name="check" size={14} color={colors.white} />
+                </View>
+              ) : null}
+            </View>
+            <Text variant="caption" color="ink" style={{ textAlign: "center" }}>
+              {t(`stamps.kinds.${s.kind}.title`)}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
     </Card>
   );
 }

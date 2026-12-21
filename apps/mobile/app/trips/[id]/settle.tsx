@@ -10,7 +10,7 @@ import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Avatar, Button, Card, IconButton, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, ScreenHeader, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -121,12 +121,12 @@ export default function SettleScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("settle.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("settle.title")}
+          backLabel={t("settle.back")}
+          onBack={() => router.back()}
+          scene="coins"
+        />
 
         {balances.transfers.length === 0 ? (
           <Card>
@@ -139,7 +139,7 @@ export default function SettleScreen() {
               const key = `${x.fromUid}>${x.toUid}`;
               const mine = x.fromUid === me || x.toUid === me;
               return (
-                <Card key={key}>
+                <Card key={key} style={{ gap: 12 }}>
                   <Text>
                     {t("settle.transfer", {
                       from: who(x.fromUid),
@@ -150,7 +150,8 @@ export default function SettleScreen() {
                   {mine ? (
                     <Button
                       label={t("settle.markPaid")}
-                      variant="secondary"
+                      icon="check"
+                      fullWidth
                       loading={busy === key}
                       onPress={() => void markPaid(x.fromUid, x.toUid, x.amountMinor)}
                     />
@@ -166,7 +167,7 @@ export default function SettleScreen() {
           </Text>
         ) : null}
 
-        <Card>
+        <Card style={{ gap: 10 }}>
           <Text variant="bodyStrong">{t("settle.balances")}</Text>
           {balances.balances.map((b) => (
             <View

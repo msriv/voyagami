@@ -8,7 +8,7 @@ import { diagnostics } from "@/help/diagnostics";
 import { HELP_ARTICLES, type HelpArticleId } from "@/help/articles";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Text } from "@/ui";
+import { Button, Card, ListGroup, ScreenHeader, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 const supportEmail = (): string | undefined =>
@@ -32,44 +32,54 @@ export default function HelpScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("help.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("help.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("help.title")}
+          backLabel={t("help.back")}
+          onBack={() => router.back()}
+          scene="mailbox"
+        />
         <Text color="muted">{t("help.intro")}</Text>
 
-        {HELP_ARTICLES.map((id) => {
-          const expanded = open === id;
-          return (
-            <Card key={id} style={{ gap: 8 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t(`help.articles.${id}.title`)}
-                accessibilityState={{ expanded }}
-                onPress={() => setOpen(expanded ? undefined : id)}
-                style={{ minHeight: hitArea.min, justifyContent: "center" }}
-              >
-                <Text variant="bodyStrong">{t(`help.articles.${id}.title`)}</Text>
-              </Pressable>
-              {expanded ? <Text>{t(`help.articles.${id}.body`)}</Text> : null}
-            </Card>
-          );
-        })}
+        <ListGroup>
+          {HELP_ARTICLES.map((id) => {
+            const expanded = open === id;
+            return (
+              <View key={id}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`help.articles.${id}.title`)}
+                  accessibilityState={{ expanded }}
+                  onPress={() => setOpen(expanded ? undefined : id)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    minHeight: hitArea.min + 8,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Text variant="bodyStrong" style={{ flex: 1 }}>
+                    {t(`help.articles.${id}.title`)}
+                  </Text>
+                  <Icon name={expanded ? "up" : "down"} size={18} color={colors.muted} />
+                </Pressable>
+                {expanded ? (
+                  <Text style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+                    {t(`help.articles.${id}.body`)}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
+        </ListGroup>
 
         <Card style={{ gap: 8 }}>
           <Text variant="caption" color="muted">
             {t("help.contactNote")}
           </Text>
           {email ? (
-            <Button label={t("help.contact")} onPress={contact} />
+            <Button label={t("help.contact")} icon="chat" fullWidth onPress={contact} />
           ) : (
             <Text accessibilityLiveRegion="polite">{t("help.contactUnavailable")}</Text>
           )}

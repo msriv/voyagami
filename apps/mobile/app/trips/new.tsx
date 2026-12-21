@@ -8,11 +8,13 @@ import { signInErrorKey, useAuth, withDetail } from "@/auth";
 import { reportError } from "@/logging/remoteLog";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
+import { PhotoCredits, PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
+import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { countryName, suggestedDestinations, type Destination } from "@/trips/destinations";
 import { DateRangePicker } from "@/trips/DateRangePicker";
 import type { DateRange } from "@/trips/dates";
-import { Button, Chip, IconButton, Input, Text } from "@/ui";
+import { Button, IconButton, Input, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Mode = "dates" | "flexible";
@@ -38,6 +40,7 @@ export default function NewTripScreen() {
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
+  const cityPhoto = useCityPhotos();
   const first = stops[0];
   const { region } = useProfile();
   const abroad = stops.find((d) => region && d.countryCode !== region);
@@ -113,6 +116,15 @@ export default function NewTripScreen() {
             </Text>
             <View style={{ width: 44 }} />
           </View>
+          <View style={{ marginHorizontal: -20 }}>
+            <PlacePhoto
+              // The first place picked shows itself here; until then there is a road to somewhere.
+              photo={first ? cityPhoto(stops) : null}
+              height={first ? 190 : 120}
+              fallback="road"
+              ground={colors.washi}
+            />
+          </View>
 
           <View style={{ gap: 12 }}>
             <Text variant="display" heading style={{ fontSize: 32 }}>
@@ -172,18 +184,44 @@ export default function NewTripScreen() {
               </View>
             ) : null}
             <Text color="muted">{t("newTrip.destinationHint")}</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={{ marginHorizontal: -20 }}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4, gap: 4 }}
+            >
               {suggestedDestinations
                 .filter((d) => !stops.some((s) => s.name === d.name))
-                .map((d) => (
-                  <Chip
+                .map((d, i) => (
+                  <Pressable
                     key={d.name}
-                    label={d.name}
-                    selected={false}
+                    accessibilityRole="button"
+                    accessibilityLabel={d.name}
                     onPress={() => setStops((s) => [...s, d])}
-                  />
+                    style={({ pressed }) => ({
+                      width: 96,
+                      alignItems: "center",
+                      gap: 8,
+                      opacity: pressed ? 0.85 : 1,
+                    })}
+                  >
+                    <PhotoStamp
+                      photo={cityPhoto([d])}
+                      icon="pin"
+                      tint={i % 2 ? colors.gold : colors.matcha}
+                      size={92}
+                      tilt={i % 2 ? 3 : -3}
+                    />
+                    <Text variant="caption" color="ink" style={{ textAlign: "center" }}>
+                      {d.name}
+                    </Text>
+                  </Pressable>
                 ))}
-            </View>
+            </ScrollView>
+            <PhotoCredits
+              photos={suggestedDestinations.map((d) => ({ name: d.name, photo: cityPhoto([d]) }))}
+            />
           </View>
 
           <View style={{ gap: 12 }}>

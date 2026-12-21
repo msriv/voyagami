@@ -4,7 +4,10 @@ import { Pressable, View } from "react-native";
 
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
+import { PhotoCredit, PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
+import type { Photo } from "@/photos/useCityPhotos";
 import { Card, Text, WavePattern } from "@/ui";
+import { Icon } from "@/ui/icons";
 
 import { isoToDate } from "./dates";
 import { countdown, type Trip } from "./summary";
@@ -13,11 +16,22 @@ export interface TripCardProps {
   trip: Trip;
   locale: string;
   today: string;
-  /** The next trip gets the big indigo card. */
+  /** The next trip gets the big card. */
   featured?: boolean;
+  /** Where the trip goes. Undefined while we do not know yet, null when there is none. */
+  photo?: Photo | null | undefined;
+  /** Tilt of the small photo stamp, in degrees. */
+  tilt?: number;
 }
 
-export function TripCard({ trip, locale, today, featured = false }: TripCardProps) {
+export function TripCard({
+  trip,
+  locale,
+  today,
+  featured = false,
+  photo,
+  tilt = -4,
+}: TripCardProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const { colors, radius } = useTheme();
@@ -44,134 +58,146 @@ export function TripCard({ trip, locale, today, featured = false }: TripCardProp
   const open = () => router.push(`/trips/${trip.id}`);
   if (!featured) {
     return (
-      <Card>
+      <Card style={{ padding: 0 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={open}
-          style={{ gap: 2 }}
+          style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14 }}
         >
-          <Text variant="title">{trip.title}</Text>
-          <Text color="muted">{places}</Text>
-          <Text variant="caption">
-            {[dates, when].filter(Boolean).join(t("home.listSeparator"))}
-          </Text>
+          <PhotoStamp photo={photo} icon="flag" size={72} tilt={tilt} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="title">{trip.title}</Text>
+            {places !== trip.title ? <Text color="muted">{places}</Text> : null}
+            <Text variant="caption">
+              {[dates, when].filter(Boolean).join(t("home.listSeparator"))}
+            </Text>
+          </View>
+          <Icon name="forward" size={18} color={colors.muted} />
         </Pressable>
       </Card>
     );
   }
-  const stripe = [colors.vermilion, colors.washi, colors.indigo, colors.washi];
   const country = trip.destinations[0]?.countryCode;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={open}
+    <View
       style={{
         backgroundColor: colors.indigo,
         borderRadius: radius.card + 4,
-        padding: 22,
-        paddingBottom: 28,
-        gap: 18,
         overflow: "hidden",
       }}
     >
       <WavePattern opacity={0.09} />
-      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-        <View style={{ flex: 1, gap: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open}>
+        <View>
+          <PlacePhoto
+            photo={photo}
+            height={PHOTO_HEIGHT}
+            fallback="bay"
+            ground={colors.indigo}
+            credit={false}
+            style={{ backgroundColor: colors.matcha }}
+          />
           <View
             style={{
-              alignSelf: "flex-start",
-              backgroundColor: "rgba(255,255,255,0.18)",
+              position: "absolute",
+              top: 16,
+              left: 16,
+              backgroundColor: colors.gold,
               borderRadius: radius.pill,
               paddingHorizontal: 11,
               paddingVertical: 5,
             }}
           >
-            <Text variant="caption" color="white" style={{ fontWeight: "700", letterSpacing: 0.5 }}>
+            <Text variant="caption" color="ink" style={{ letterSpacing: 0.5 }}>
               {t("home.upNext").toUpperCase()}
             </Text>
           </View>
-          <Text variant="display" color="white" style={{ fontSize: 28, lineHeight: 30 }}>
-            {trip.title}
-          </Text>
-          <Text color="white" style={{ fontSize: 14 }}>
-            {[places, dates].filter(Boolean).join(t("home.listSeparator"))}
-          </Text>
         </View>
-        {country ? (
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{
-              width: 74,
-              height: 86,
-              backgroundColor: colors.white,
-              borderRadius: 6,
-              borderWidth: 3,
-              borderColor: colors.vermilion,
-              borderStyle: "dashed",
-              transform: [{ rotate: "6deg" }],
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text variant="display" style={{ fontSize: 26, lineHeight: 30 }}>
-              {country}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      {when ? (
         <View
           style={{
-            borderTopWidth: 2,
-            borderTopColor: "rgba(255,255,255,0.35)",
-            borderStyle: "dashed",
-            paddingTop: 14,
             flexDirection: "row",
-            alignItems: "baseline",
-            gap: 8,
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: 22,
+            paddingTop: 8,
           }}
         >
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170, gap: 6 }}>
+            <Text variant="display" color="white" style={{ fontSize: 28, lineHeight: 31 }}>
+              {trip.title}
+            </Text>
+            <Text color="white" style={{ fontSize: 14, lineHeight: 20 }}>
+              {places}
+            </Text>
+            <Text color="white" style={{ fontSize: 14, lineHeight: 20 }}>
+              {dates}
+            </Text>
+          </View>
           {c.kind === "in" && c.days > 0 ? (
-            <>
-              <Text variant="display" color="white" style={{ fontSize: 44, lineHeight: 46 }}>
+            <View style={{ alignItems: "flex-end" }}>
+              <Text variant="display" color="gold" style={{ fontSize: 44, lineHeight: 46 }}>
                 {c.days}
               </Text>
-              <Text color="white" style={{ fontWeight: "700" }}>
+              <Text variant="caption" color="white">
                 {t("home.daysToGo", { count: c.days })}
               </Text>
-            </>
-          ) : (
-            <Text variant="title" color="white">
+            </View>
+          ) : when ? (
+            <Text variant="title" color="gold">
               {when}
             </Text>
-          )}
+          ) : null}
+        </View>
+      </Pressable>
+      {country ? (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={{ position: "absolute", top: 14, right: 16 }}
+        >
+          <CountryStamp code={country} />
         </View>
       ) : null}
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 6,
-          flexDirection: "row",
-        }}
-      >
-        {Array.from({ length: 40 }, (_, i) => (
-          <View
-            key={i}
-            style={{
-              flex: 1,
-              backgroundColor: stripe[i % 4] ?? colors.washi,
-            }}
-          />
-        ))}
-      </View>
-    </Pressable>
+      {photo ? (
+        <View
+          pointerEvents="box-none"
+          style={{ position: "absolute", top: 0, left: 0, right: 0, height: PHOTO_HEIGHT - 14 }}
+        >
+          <PhotoCredit photo={photo} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const PHOTO_HEIGHT = 176;
+
+/** The country's two letters on an airmail stamp. */
+function CountryStamp({ code }: { code: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        minWidth: 54,
+        minHeight: 62,
+        paddingHorizontal: 4,
+        backgroundColor: colors.white,
+        borderRadius: 6,
+        borderWidth: 3,
+        borderColor: colors.vermilion,
+        borderStyle: "dashed",
+        transform: [{ rotate: "6deg" }],
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text variant="display" style={{ fontSize: 20, lineHeight: 24 }}>
+        {code}
+      </Text>
+    </View>
   );
 }

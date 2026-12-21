@@ -8,13 +8,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { View } from "react-native";
 
 import { track } from "@/analytics/track";
 import { useTranslation } from "@/i18n";
 import { onLimitReached } from "@/plans/limitEvents";
 import { usePlanPrices } from "@/plans/prices";
 import { useTheme } from "@/theme";
-import { Button, Sheet, Text } from "@/ui";
+import { Button, Scene, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 interface PaywallApi {
@@ -79,10 +80,14 @@ export function PaywallProvider({ children }: { children: ReactNode }) {
         closeLabel={t("paywall.notNow")}
         closeIcon={<Icon name="close" color={colors.ink} />}
       >
+        <View style={{ marginHorizontal: -20 }}>
+          <Scene name="balloon" />
+        </View>
         <Text>{t(`paywall.moments.${moment}.body`)}</Text>
         <Text variant="caption">{t("paywall.crewNote")}</Text>
         <Button
           label={t("paywall.tryPlus")}
+          fullWidth
           onPress={() => {
             track("paywall_converted", { moment });
             close();
@@ -92,7 +97,7 @@ export function PaywallProvider({ children }: { children: ReactNode }) {
         {prices.pass?.week ? (
           <Text variant="caption">{t("paywall.passFrom", { price: prices.pass.week })}</Text>
         ) : null}
-        <Button label={t("paywall.notNow")} variant="ghost" onPress={dismiss} />
+        <Button label={t("paywall.notNow")} variant="ghost" fullWidth onPress={dismiss} />
         <Text variant="caption">
           {t(moment === "offlineMaps" ? "paywall.offlineStillFree" : "paywall.stillFree")}
         </Text>

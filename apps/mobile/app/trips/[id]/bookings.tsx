@@ -11,10 +11,23 @@ import { FlightStatus } from "@/bookings/FlightStatus";
 import { localFirst } from "@/local/localFirst";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
+import { kindIcon } from "@/trips/kindIcons";
 import { useTripChanges } from "@/trips/useTripChanges";
 import type { Trip } from "@/trips/summary";
-import { Button, Card, IconButton, Sheet, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  Fab,
+  FAB_SPACE,
+  IconButton,
+  ListGroup,
+  ListRow,
+  ScreenHeader,
+  Sheet,
+  Text,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Booking = components["schemas"]["Booking"];
@@ -28,7 +41,7 @@ type State =
 /** Reservations and tickets on a trip, soonest first, then the ones without a time. */
 export default function BookingsScreen() {
   const { t } = useTranslation();
-  const { colors, radius, hitArea } = useTheme();
+  const { colors, hitArea } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -138,19 +151,19 @@ export default function BookingsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("bookings.title")}
-          </Text>
-        </View>
-        <Text color="muted">{trip.title}</Text>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: FAB_SPACE, gap: 16 }}>
+        <ScreenHeader
+          title={t("bookings.title")}
+          subtitle={trip.title}
+          backLabel={t("bookings.back")}
+          onBack={() => router.back()}
+          scene="flight"
+        />
 
         {sorted.length === 0 ? (
           <Text color="muted">{t(canEdit ? "bookings.empty" : "bookings.emptyViewer")}</Text>
         ) : null}
-        {sorted.map((b) => (
+        {sorted.map((b, i) => (
           <Card key={b.id}>
             <Pressable
               accessibilityRole="button"
@@ -164,33 +177,45 @@ export default function BookingsScreen() {
                 setError(undefined);
                 setOpen(b);
               }}
-              style={{ minHeight: hitArea.min, gap: 2, borderRadius: radius.button }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 14,
+                minHeight: hitArea.min,
+              }}
             >
-              <Text variant="caption">{t(`bookings.kinds.${b.kind}`).toUpperCase()}</Text>
-              <Text variant="bodyStrong">{b.title}</Text>
-              {b.provider ? <Text color="muted">{b.provider}</Text> : null}
-              <Text variant="caption">{when(b)}</Text>
+              <PhotoStamp
+                photo={null}
+                icon={kindIcon(b.kind)}
+                tint={i % 2 ? colors.gold : colors.matcha}
+                size={68}
+                tilt={i % 2 ? 3 : -3}
+              />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="caption">{t(`bookings.kinds.${b.kind}`).toUpperCase()}</Text>
+                <Text variant="bodyStrong">{b.title}</Text>
+                {b.provider ? <Text color="muted">{b.provider}</Text> : null}
+                <Text variant="caption">{when(b)}</Text>
+              </View>
             </Pressable>
             {b.kind === "flight" ? <FlightStatus tripId={id} bookingId={b.id} /> : null}
           </Card>
         ))}
 
         {canEdit ? (
-          <>
-            <Button
-              label={t("bookings.add")}
-              icon="plus"
-              onPress={() => router.push(`/trips/${id}/add-booking`)}
-            />
-            <Button
+          <ListGroup>
+            <ListRow
               label={t("bookings.import")}
               icon="download"
-              variant="secondary"
+              tint={colors.gold}
               onPress={() => router.push(`/trips/${id}/import-booking`)}
             />
-          </>
+          </ListGroup>
         ) : null}
       </ScrollView>
+      {canEdit ? (
+        <Fab label={t("bookings.add")} onPress={() => router.push(`/trips/${id}/add-booking`)} />
+      ) : null}
 
       <Sheet
         visible={open !== undefined}
@@ -200,13 +225,15 @@ export default function BookingsScreen() {
         closeIcon={<Icon name="close" color={colors.ink} />}
       >
         <View style={{ gap: 12, paddingBottom: 12 }}>
-          <Button
-            label={t("bookings.remove")}
-            icon="trash"
-            variant="secondary"
-            loading={busy}
-            onPress={() => open && void remove(open)}
-          />
+          <ListGroup>
+            <ListRow
+              label={t("bookings.remove")}
+              icon="trash"
+              tint={colors.gold}
+              loading={busy}
+              onPress={() => open && void remove(open)}
+            />
+          </ListGroup>
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">
               {error}

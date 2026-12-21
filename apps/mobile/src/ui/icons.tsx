@@ -30,7 +30,29 @@ export type IconName =
   | "sparkle"
   | "film"
   | "play"
-  | "pencil";
+  | "pencil"
+  | "camera"
+  | "chat"
+  | "bell"
+  | "lock"
+  | "help"
+  | "food"
+  | "train"
+  | "plane"
+  | "car"
+  | "ship"
+  | "signOut"
+  | "phone"
+  | "search"
+  | "open"
+  | "poll"
+  | "flag"
+  | "clock"
+  | "bag"
+  | "refresh"
+  | "route"
+  | "block"
+  | "crown";
 
 // Stroke icons on a 24x24 grid, paths from design/boards/Main.dc.html. Bundled so no icon font is needed.
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color: string }) {
@@ -53,6 +75,86 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
           <Path d="M8.5 12l2.5 2.5 4.5-5" />
         </>
       ) : null}
+      {name === "camera" ? (
+        <>
+          <Path d="M4 8h3.5L9 5.500h6L16.5 8H20a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+          <Circle cx={12} cy={13.5} r={3.5} />
+        </>
+      ) : null}
+      {name === "chat" ? (
+        <Path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
+      ) : null}
+      {name === "bell" ? <Path d="M6 17V11a6 6 0 0 1 12 0v6l2 1.500H4zM10 21h4" /> : null}
+      {name === "lock" ? (
+        <>
+          <Rect x={5} y={10.5} width={14} height={10} rx={3} />
+          <Path d="M8 10.500V8a4 4 0 0 1 8 0v2.500M12 14.500v2" />
+        </>
+      ) : null}
+      {name === "help" ? (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M9.5 9.500a2.5 2.5 0 1 1 3.5 2.300c-.7.3-1 .8-1 1.700M12 16.800h.01" />
+        </>
+      ) : null}
+      {name === "food" ? (
+        <Path d="M4 11h16a8 8 0 0 1-5 7.400V20H9v-1.600A8 8 0 0 1 4 11zM14 11l6-7M11 11l5-7" />
+      ) : null}
+      {name === "train" ? (
+        <>
+          <Rect x={5} y={3} width={14} height={14} rx={3} />
+          <Path d="M5 11h14M9 14h.01M15 14h.01M8 17l-2 4M16 17l2 4" />
+        </>
+      ) : null}
+      {name === "plane" ? (
+        <Path d="M10.5 13.500L4 12l-1-2 8 .500L14.5 5c1-1.5 3-2 4-1.500s.5 2.5-1 4L14 11l2.5 7-2 1-4-5.500zM10.5 13.500L7 17l-2.5-.5" />
+      ) : null}
+      {name === "car" ? (
+        <>
+          <Path d="M4 16v-3.500l2-5a2 2 0 0 1 2-1.500h8a2 2 0 0 1 2 1.500l2 5V16zM5 12h14M4 16v2.500h3V16M17 16v2.500h3V16" />
+        </>
+      ) : null}
+      {name === "ship" ? <Path d="M3 14h18l-2.5 5h-13zM6 14V9h12v5M9 9V5h6v4" /> : null}
+      {name === "signOut" ? <Path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /> : null}
+      {name === "phone" ? (
+        <>
+          <Rect x={7} y={3} width={10} height={18} rx={2.5} />
+          <Path d="M11 18h2" />
+        </>
+      ) : null}
+      {name === "search" ? (
+        <>
+          <Circle cx={11} cy={11} r={6.5} />
+          <Path d="M16 16l4.5 4.5" />
+        </>
+      ) : null}
+      {name === "open" ? <Path d="M8 6h10v10M18 6L6 18" /> : null}
+      {name === "poll" ? <Path d="M4 20V11M10 20V5M16 20v-7M21 20H3" /> : null}
+      {name === "flag" ? <Path d="M6 21V4h12l-3 4.5 3 4.500H6" /> : null}
+      {name === "clock" ? (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M12 7v5l3.5 2" />
+        </>
+      ) : null}
+      {name === "bag" ? <Path d="M5 8h14l1 12H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1" /> : null}
+      {name === "refresh" ? (
+        <Path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5" />
+      ) : null}
+      {name === "route" ? (
+        <>
+          <Circle cx={6} cy={18} r={2.5} />
+          <Circle cx={18} cy={6} r={2.5} />
+          <Path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" />
+        </>
+      ) : null}
+      {name === "block" ? (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M5.8 5.800l12.4 12.4" />
+        </>
+      ) : null}
+      {name === "crown" ? <Path d="M4 18h16M4.5 15L3 7l5 3.500L12 5l4 5.500L21 7l-1.5 8z" /> : null}
       {name === "pencil" ? <Path d="M4 20l1-4L16.5 4.5l3 3L8 19zM14 7l3 3" /> : null}
       {name === "up" ? <Path d="M5 15l7-7 7 7" /> : null}
       {name === "down" ? <Path d="M5 9l7 7 7-7" /> : null}

@@ -87,12 +87,19 @@ export function RecapVideo({ tripId, canEdit }: { tripId: string; canEdit: boole
         {error ? <Text>{error}</Text> : null}
       </View>
       {job?.state === "ready" && job.url ? (
-        <Button label={t("recapVideo.share")} onPress={() => void shareLink(job.url ?? "")} />
+        <Button
+          label={t("recapVideo.share")}
+          icon="share"
+          fullWidth
+          onPress={() => void shareLink(job.url ?? "")}
+        />
       ) : null}
       {canEdit && !running ? (
         <Button
           label={t(job ? "recapVideo.again" : "recapVideo.make")}
-          variant={job?.state === "ready" ? "secondary" : "primary"}
+          icon="film"
+          fullWidth
+          variant={job?.state === "ready" ? "ghost" : "primary"}
           loading={busy}
           onPress={() => void start()}
         />

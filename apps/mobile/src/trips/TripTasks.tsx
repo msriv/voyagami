@@ -166,7 +166,7 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
                 justifyContent: "center",
               }}
             >
-              {task.done ? <Text color="white">{"✓"}</Text> : null}
+              {task.done ? <Icon name="check" size={16} color={colors.white} /> : null}
             </View>
             <Text
               color={task.done ? "muted" : "ink"}
@@ -186,21 +186,24 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
         </View>
       ))}
       {canEdit ? (
-        <View style={{ gap: 8 }}>
-          <Input
-            label={t("tasks.newLabel")}
-            value={title}
-            onChangeText={setTitle}
-            maxLength={120}
-            returnKeyType="done"
-            onSubmitEditing={() => void add()}
-          />
-          <Button
-            label={t("tasks.add")}
-            icon="plus"
-            variant="secondary"
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t("tasks.newLabel")}
+              value={title}
+              onChangeText={setTitle}
+              maxLength={120}
+              returnKeyType="done"
+              onSubmitEditing={() => void add()}
+            />
+          </View>
+          <IconButton
+            accessibilityLabel={t("tasks.add")}
+            variant="primary"
             onPress={() => void add()}
-          />
+          >
+            <Icon name="plus" color={colors.white} />
+          </IconButton>
         </View>
       ) : null}
       {message ? (

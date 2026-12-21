@@ -62,7 +62,7 @@ describe("Picks for you", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/picks" });
     expect(await screen.findByText("Bun Cha Huong Lien")).toBeTruthy();
     expect(screen.getByText("Fits your crew's style")).toBeTruthy();
-    expect(screen.getByText("Photo: Ann on Wikimedia")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Photo: Ann on Wikimedia" })).toBeTruthy();
     await fireEvent.press(
       screen.getByRole("button", { name: "Add Bun Cha Huong Lien to the trip" }),
     );

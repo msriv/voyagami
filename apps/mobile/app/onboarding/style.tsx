@@ -8,7 +8,7 @@ import { NetworkError } from "@voyagami/api-client";
 import { useAuth, withDetail } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Chip, Text } from "@/ui";
+import { Button, Chip, Scene, Text } from "@/ui";
 import { trackOnceOn } from "@/analytics/track";
 
 const interests = [
@@ -97,6 +97,9 @@ export default function StyleScreen() {
           </Pressable>
         </View>
         <View style={{ gap: 8 }}>
+          <View style={{ marginHorizontal: -24 }}>
+            <Scene name="market" />
+          </View>
           <Text variant="display" heading>
             {t("onboarding.style.title")}
           </Text>

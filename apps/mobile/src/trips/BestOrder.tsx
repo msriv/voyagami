@@ -6,7 +6,7 @@ import type { components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
-import { Button, Sheet, Text } from "@/ui";
+import { Button, ListGroup, ListRow, Sheet, Text } from "@/ui";
 import { colors as tokens } from "@/theme";
 import { Icon } from "@/ui/icons";
 
@@ -100,12 +100,15 @@ export function BestOrder({ tripId, date, stops, onStops }: Props) {
 
   return (
     <View style={{ gap: 8 }}>
-      <Button
-        label={t("itinerary.best.button")}
-        variant="secondary"
-        loading={busy}
-        onPress={() => void suggest()}
-      />
+      <ListGroup>
+        <ListRow
+          label={t("itinerary.best.button")}
+          icon="route"
+          tint={tokens.gold}
+          loading={busy}
+          onPress={() => void suggest()}
+        />
+      </ListGroup>
       {undoTo ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Text style={{ flex: 1 }}>{t("itinerary.best.applied")}</Text>
@@ -145,10 +148,15 @@ export function BestOrder({ tripId, date, stops, onStops }: Props) {
                   </Text>
                 ))}
                 <Text variant="caption">{t("itinerary.best.note")}</Text>
-                <Button label={t("itinerary.best.apply")} onPress={() => void use(suggestion)} />
+                <Button
+                  label={t("itinerary.best.apply")}
+                  fullWidth
+                  onPress={() => void use(suggestion)}
+                />
                 <Button
                   label={t("itinerary.best.keep")}
-                  variant="secondary"
+                  variant="ghost"
+                  fullWidth
                   onPress={() => setSuggestion(undefined)}
                 />
               </>
@@ -157,7 +165,8 @@ export function BestOrder({ tripId, date, stops, onStops }: Props) {
                 <Text>{t("itinerary.best.same")}</Text>
                 <Button
                   label={t("itinerary.best.keep")}
-                  variant="secondary"
+                  variant="ghost"
+                  fullWidth
                   onPress={() => setSuggestion(undefined)}
                 />
               </>

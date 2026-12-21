@@ -36,31 +36,55 @@ export function RiseIn({ children, delay = 0, style }: RiseInProps) {
   );
 }
 
-/** Gently bobs decoration up and down, like a paper plane on the air. Still with reduce motion on. */
-export function Float({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+/** Goes from 0 to 1 and back for as long as it is on screen. Stays at the middle with reduce motion on. */
+function useLoop(ms: number): Animated.Value {
   const reduceMotion = useReducedMotion();
-  const t = useRef(new Animated.Value(0)).current;
+  const t = useRef(new Animated.Value(0.5)).current;
 
   useEffect(() => {
-    if (reduceMotion) return;
-    const ease = Easing.inOut(Easing.sin);
+    if (reduceMotion) {
+      t.setValue(0.5);
+      return;
+    }
+    const step = (toValue: number, duration: number) =>
+      Animated.timing(t, {
+        toValue,
+        duration,
+        easing: Easing.inOut(Easing.sin),
+        useNativeDriver: true,
+      });
     const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(t, { toValue: 1, duration: 1400, easing: ease, useNativeDriver: true }),
-        Animated.timing(t, { toValue: 0, duration: 1400, easing: ease, useNativeDriver: true }),
-      ]),
+      Animated.sequence([step(1, ms / 2), step(0, ms), step(0.5, ms / 2)]),
     );
     loop.start();
     return () => loop.stop();
-  }, [t, reduceMotion]);
+  }, [t, ms, reduceMotion]);
 
-  const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
-  const rotate = t.interpolate({ inputRange: [0, 1], outputRange: ["-3deg", "3deg"] });
+  return t;
+}
+
+export interface FloatProps {
+  children: ReactNode;
+  /** How far it tilts each way, in degrees. */
+  tilt?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Gently bobs decoration up and down, like a paper plane on the air. Still with reduce motion on. */
+export function Float({ children, tilt = 3, style }: FloatProps) {
+  const t = useLoop(1400);
+  const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [2, -2] });
+  const rotate = t.interpolate({ inputRange: [0, 1], outputRange: [`${-tilt}deg`, `${tilt}deg`] });
   return (
-    <Animated.View
-      style={[style, reduceMotion ? null : { transform: [{ translateY }, { rotate }] }]}
-    >
+    <Animated.View style={[style, { transform: [{ translateY }, { rotate }] }]}>
       {children}
     </Animated.View>
   );
+}
+
+/** Slides decoration slowly from side to side, like a van on a road. Still with reduce motion on. */
+export function Drift({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const t = useLoop(3600);
+  const translateX = t.interpolate({ inputRange: [0, 1], outputRange: [-10, 10] });
+  return <Animated.View style={[style, { transform: [{ translateX }] }]}>{children}</Animated.View>;
 }
