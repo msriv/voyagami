@@ -42,6 +42,19 @@ const api = {
   "GET /v1/me/entitlements": () => json(200, { plan: "free", features: {} }),
   "GET /v1/plans/free": () => json(200, { plan: "free", features: {} }),
   "GET /v1/me/stamps": () => json(200, { stamps: [], earned: 0, total: 5 }),
+  "GET /v1/posts": () =>
+    json(200, {
+      posts: [
+        {
+          id: "p1",
+          authorName: "Asha",
+          text: "Dawn at the lake",
+          photos: ["https://x.test/1.jpg", "https://x.test/2.jpg"],
+          publishedAt: "2099-01-01T00:00:00Z",
+          mine: false,
+        },
+      ],
+    }),
   "GET /v1/trips": () => json(200, { trips: [trip] }),
   "GET /v1/trips/t1": () => json(200, trip),
   "GET /v1/trips/t1/tasks": () => json(200, { tasks: [] }),
@@ -55,6 +68,8 @@ const screens = [
   "/",
   "/profile",
   "/explore",
+  "/feed",
+  "/share",
   "/plans",
   "/help",
   "/privacy",

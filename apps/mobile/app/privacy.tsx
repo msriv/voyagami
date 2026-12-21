@@ -25,13 +25,27 @@ export default function PrivacyScreen() {
   const [deleteOn, setDeleteOn] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState<string | undefined>();
+  const [blocked, setBlocked] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
     void api
       .unwrap(api.GET("/v1/me/deletion"))
       .then((d) => setDeleteOn(d.scheduled ? d.deleteOn : undefined))
       .catch(() => undefined);
+    void api
+      .unwrap(api.GET("/v1/me/blocks"))
+      .then((b) => setBlocked(b.people))
+      .catch(() => undefined);
   }, [api]);
+
+  const unblock = async (userId: string) => {
+    try {
+      await api.unwrap(api.DELETE("/v1/me/blocks/{userId}", { params: { path: { userId } } }));
+      setBlocked((b) => b.filter((p) => p.id !== userId));
+    } catch {
+      setNote(t("privacy.deleteError"));
+    }
+  };
 
   const exportData = useCallback(async () => {
     setNote(t("privacy.exporting"));
@@ -106,6 +120,23 @@ export default function PrivacyScreen() {
             </View>
           </Card>
         ))}
+
+        {blocked.length > 0 ? (
+          <Card style={{ gap: 8 }}>
+            <Text variant="bodyStrong" heading>
+              {t("privacy.blockedTitle")}
+            </Text>
+            <Text variant="caption">{t("privacy.blockedBody")}</Text>
+            {blocked.map((p) => (
+              <Button
+                key={p.id}
+                label={t("privacy.unblock", { name: p.name || t("feed.someone") })}
+                variant="secondary"
+                onPress={() => void unblock(p.id)}
+              />
+            ))}
+          </Card>
+        ) : null}
 
         <Card style={{ gap: 8 }}>
           <Text variant="bodyStrong" heading>

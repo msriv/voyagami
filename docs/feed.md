@@ -51,4 +51,5 @@ Apple (App Review Guideline 1.2) wants a filter, a way to report with timely ans
 
 - Likes, comments, follows and profiles.
 - Videos.
+- An update made on 22 Dec 2026 needs `expo-image-picker` and `expo-image-manipulator`. Expo Go has both; a standalone build made before then shows a message instead of the picker.
 - Photos in journal entries themselves (VOY-161, VOY-162).

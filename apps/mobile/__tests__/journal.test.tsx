@@ -95,6 +95,7 @@ describe("Journal", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/journal" });
     expect(await screen.findByDisplayValue("Mine")).toBeTruthy();
     expect(screen.getByText("Theirs")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Share on the feed" })).toHaveLength(1);
     await fireEvent.press(screen.getByRole("button", { name: "Delete this entry" }));
     await waitFor(() =>
       expect(calls.some((c) => c.key === "DELETE /v1/trips/t1/journal/2099-11-19")).toBe(true),

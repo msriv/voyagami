@@ -10,6 +10,7 @@ export type IconName =
   | "plus"
   | "check"
   | "home"
+  | "globe"
   | "compass"
   | "book"
   | "people"
@@ -108,6 +109,12 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
       ) : null}
       {name === "home" ? (
         <Path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+      ) : null}
+      {name === "globe" ? (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z" />
+        </>
       ) : null}
       {name === "compass" ? (
         <>

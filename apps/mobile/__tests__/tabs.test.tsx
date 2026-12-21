@@ -26,6 +26,7 @@ describe("tab shell", () => {
     await renderRouter(routes);
     expect(await screen.findByRole("tab", { name: "Home" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Explore" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Feed" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Profile" })).toBeTruthy();
   });
   it("opens Explore and Profile when their tabs are pressed", async () => {

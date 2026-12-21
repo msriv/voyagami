@@ -26,6 +26,14 @@
       ],
       "expo-notifications",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Voyagami opens the photos you pick so you can share them.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Voyagami shares where you are with your crew only while you choose to."

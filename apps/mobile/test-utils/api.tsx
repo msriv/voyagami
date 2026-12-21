@@ -14,6 +14,8 @@ import Style from "../app/onboarding/style";
 import SignIn from "../app/(auth)/sign-in";
 import TabsLayout from "../app/(tabs)/_layout";
 import Explore from "../app/(tabs)/explore";
+import Feed from "../app/(tabs)/feed";
+import Share from "../app/share";
 import Trip from "../app/trips/[id]";
 import DemoTrip from "../app/demo";
 import AddPlace from "../app/trips/[id]/add-place";
@@ -89,6 +91,8 @@ export const routes: Record<string, ComponentType> = {
   "(tabs)/_layout": TabsLayout,
   "(tabs)/index": Home,
   "(tabs)/explore": Explore,
+  "(tabs)/feed": Feed,
+  share: Share,
   "(tabs)/profile": Profile,
 };
 
