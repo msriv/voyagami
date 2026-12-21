@@ -490,6 +490,7 @@ export const en = {
     working: "Making your draft...",
     empty: "Write a few words about what you want first.",
     nothing: "We couldn't find places that fit. Try describing it a different way.",
+    notCovered: "We don't have places where this trip goes yet. For now Ask knows Vietnam only.",
     limit: "You've used your drafts for this month.",
     error: "We couldn't make a draft. Try again in a moment.",
     remaining_one: "{{count}} draft left this month.",
@@ -1166,6 +1167,7 @@ export const en = {
     sectionBody: "Pick somewhere and we will start a trip there.",
     empty: "Nothing matches that yet.",
     plan: "Plan a trip to {{place}}",
+    photoBy: "Photo: {{credit}}",
   },
   recap: {
     title: "Trip recap",

@@ -46,7 +46,8 @@ export default function AskScreen() {
       );
       setDraft(d);
       setPicked(new Set(d.days.flatMap((day) => day.items.map((i) => key(day.day, i.placeId)))));
-      if (d.days.every((day) => day.items.length === 0)) setNote(t("ask.nothing"));
+      if (d.covered === false) setNote(t("ask.notCovered"));
+      else if (d.days.every((day) => day.items.length === 0)) setNote(t("ask.nothing"));
     } catch (e) {
       // A used-up limit opens the paywall by itself; only other problems need words here.
       const limit = e instanceof Error && "code" in e && e.code === "limit_reached";
@@ -179,7 +180,7 @@ export default function AskScreen() {
             onPress={() => void add()}
           />
         ) : null}
-        {draft ? <Text variant="caption">{t("ask.preview")}</Text> : null}
+        {draft && draft.days.length > 0 ? <Text variant="caption">{t("ask.preview")}</Text> : null}
       </ScrollView>
     </SafeAreaView>
   );
