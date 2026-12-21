@@ -3,6 +3,7 @@
     "name": "Voyagami",
     "slug": "voyagami",
     "scheme": "voyagami",
+    "platforms": ["ios", "android"],
     "version": "0.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
