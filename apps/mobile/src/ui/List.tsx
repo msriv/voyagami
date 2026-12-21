@@ -5,6 +5,7 @@ import { useTheme } from "@/theme";
 
 import { Icon, type IconName } from "./icons";
 import { Text } from "./Text";
+import { useLargeText } from "./useLargeText";
 
 /** One card of rows with thin lines between them. Use it in place of a stack of buttons. */
 export function ListGroup({ title, children }: { title?: string; children: ReactNode }) {
@@ -73,6 +74,21 @@ export function ListRow({
   end,
 }: ListRowProps) {
   const { colors, hitArea } = useTheme();
+  const large = useLargeText();
+  const trailing = loading ? (
+    <ActivityIndicator color={colors.indigo} />
+  ) : (
+    (end ??
+    (on !== undefined ? (
+      <Toggle on={on} />
+    ) : onPress ? (
+      <Icon
+        name={selected ? "check" : "forward"}
+        size={18}
+        color={selected ? colors.indigo : colors.muted}
+      />
+    ) : null))
+  );
   const content = (
     <>
       <View
@@ -90,21 +106,11 @@ export function ListRow({
       <View style={{ flex: 1 }}>
         <Text variant="bodyStrong">{label}</Text>
         {detail ? <Text variant="caption">{detail}</Text> : null}
+        {large && (loading || selected || on !== undefined || end) ? (
+          <View style={{ alignItems: "flex-start", paddingTop: 6 }}>{trailing}</View>
+        ) : null}
       </View>
-      {loading ? (
-        <ActivityIndicator color={colors.indigo} />
-      ) : (
-        (end ??
-        (on !== undefined ? (
-          <Toggle on={on} />
-        ) : onPress ? (
-          <Icon
-            name={selected ? "check" : "forward"}
-            size={18}
-            color={selected ? colors.indigo : colors.muted}
-          />
-        ) : null))
-      )}
+      {large ? null : trailing}
     </>
   );
   const row = {

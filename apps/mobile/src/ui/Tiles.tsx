@@ -6,6 +6,7 @@ import { pressFeedback } from "./buttonStyles";
 import { Icon, type IconName } from "./icons";
 import { RiseIn } from "./motion";
 import { Text } from "./Text";
+import { useLargeText } from "./useLargeText";
 import { useReducedMotion } from "./useReducedMotion";
 
 export interface Tile {
@@ -23,6 +24,7 @@ export interface Tile {
 export function Tiles({ tiles, columns = 4 }: { tiles: Tile[]; columns?: 3 | 4 }) {
   const { colors, hitArea } = useTheme();
   const reduceMotion = useReducedMotion();
+  const across = useLargeText() ? 2 : columns;
   const fills = [colors.matcha, colors.gold, colors.white];
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 14 }}>
@@ -30,7 +32,7 @@ export function Tiles({ tiles, columns = 4 }: { tiles: Tile[]; columns?: 3 | 4 }
         <RiseIn
           key={tile.key}
           delay={i * 35}
-          style={{ width: `${100 / columns}%`, alignItems: "center" }}
+          style={{ width: `${100 / across}%`, alignItems: "center" }}
         >
           <Pressable
             accessibilityRole="button"

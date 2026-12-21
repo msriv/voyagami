@@ -8,7 +8,7 @@ import { PhotoCredit, PlacePhoto } from "@/photos/PlacePhoto";
 import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { countryName, suggestedDestinations } from "@/trips/destinations";
-import { Scene, type SceneName, Text } from "@/ui";
+import { Scene, type SceneName, Text, useLargeText } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 const CARD_PHOTO = 132;
@@ -20,6 +20,7 @@ export default function ExploreScreen() {
   const { colors, radius, hitArea } = useTheme();
   const router = useRouter();
   const cityPhoto = useCityPhotos();
+  const large = useLargeText();
   const [query, setQuery] = useState("");
 
   const q = query.trim().toLowerCase();
@@ -86,7 +87,7 @@ export default function ExploreScreen() {
                 key={d.name}
                 style={{
                   flexGrow: 1,
-                  flexBasis: "45%",
+                  flexBasis: large ? "100%" : "45%",
                   borderRadius: radius.card,
                   overflow: "hidden",
                   backgroundColor: colors.white,

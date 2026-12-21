@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import { IconButton } from "./IconButton";
 import { Scene, type SceneName } from "./motifs";
 import { Text } from "./Text";
+import { useLargeText } from "./useLargeText";
 
 export interface ScreenHeaderProps {
   title: string;
@@ -36,6 +37,15 @@ export function ScreenHeader({
   picture,
 }: ScreenHeaderProps) {
   const { colors, radius } = useTheme();
+  const large = useLargeText();
+  const words = (
+    <View style={large ? null : { flex: 1 }}>
+      <Text variant="title" heading>
+        {title}
+      </Text>
+      {subtitle ? <Text variant="caption">{subtitle}</Text> : null}
+    </View>
+  );
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -47,14 +57,10 @@ export function ScreenHeader({
         >
           <Icon name="back" color={colors.ink} />
         </IconButton>
-        <View style={{ flex: 1 }}>
-          <Text variant="title" heading>
-            {title}
-          </Text>
-          {subtitle ? <Text variant="caption">{subtitle}</Text> : null}
-        </View>
+        {large ? <View style={{ flex: 1 }} /> : words}
         {actions}
       </View>
+      {large ? words : null}
       {picture || scene ? (
         <View style={{ marginHorizontal: -20 }}>
           {picture ?? (scene ? <Scene name={scene} /> : null)}

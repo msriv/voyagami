@@ -13,7 +13,7 @@ import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { RateEstimate, RateLine } from "@/trips/LiveRate";
 import { useRate } from "@/trips/useRate";
-import { Avatar, Button, Card, IconButton, ScreenHeader, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, ScreenHeader, Text, useLargeText } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -37,6 +37,7 @@ type State =
 export default function SettleScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const large = useLargeText();
   const { api } = useAuth();
   const router = useRouter();
   const { currency: home } = useProfile();
@@ -189,14 +190,22 @@ export default function SettleScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
               <Avatar seed={avatars[b.uid]} size={32} />
-              <Text style={{ flex: 1 }}>{who(b.uid)}</Text>
-              <Text color={b.amountMinor < 0 ? "vermilion" : "muted"}>
-                {b.amountMinor === 0
-                  ? t("settle.even")
-                  : t(b.amountMinor > 0 ? "settle.getsBack" : "settle.owes", {
-                      amount: money(Math.abs(b.amountMinor)),
-                    })}
-              </Text>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: large ? "column" : "row",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Text>{who(b.uid)}</Text>
+                <Text color={b.amountMinor < 0 ? "vermilion" : "muted"}>
+                  {b.amountMinor === 0
+                    ? t("settle.even")
+                    : t(b.amountMinor > 0 ? "settle.getsBack" : "settle.owes", {
+                        amount: money(Math.abs(b.amountMinor)),
+                      })}
+                </Text>
+              </View>
             </View>
           ))}
         </Card>

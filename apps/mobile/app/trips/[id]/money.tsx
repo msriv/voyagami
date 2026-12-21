@@ -234,7 +234,7 @@ export default function MoneyScreen() {
 
         <Card style={{ gap: 6 }}>
           <Text variant="caption">{t("money.total")}</Text>
-          <Text variant="display" heading>
+          <Text variant="display" heading numberOfLines={1} adjustsFontSizeToFit>
             {formatMoney(total, currency, locale)}
           </Text>
           <RateEstimate minor={total} quote={homeRate} />

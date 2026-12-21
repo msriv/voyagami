@@ -78,7 +78,9 @@ export function DemoMoney({ compact = false }: { compact?: boolean }) {
     <View style={{ backgroundColor: colors.gold, borderRadius: radius.card, padding: 14, gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Icon name="wallet" size={20} color={colors.ink} />
-        <Text variant="bodyStrong">{t("demo.moneyTotal", { total: money(total) })}</Text>
+        <Text variant="bodyStrong" style={{ flex: 1 }}>
+          {t("demo.moneyTotal", { total: money(total) })}
+        </Text>
       </View>
       <Text variant="caption" color="ink">
         {t("demo.moneyShare", { share: money(share) })}

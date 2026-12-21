@@ -33,6 +33,7 @@ import {
   ScreenHeader,
   Sheet,
   Text,
+  useLargeText,
 } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
@@ -46,6 +47,7 @@ type State =
 export default function ItineraryScreen() {
   const { t } = useTranslation();
   const { colors, radius, hitArea } = useTheme();
+  const large = useLargeText();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -274,7 +276,12 @@ export default function ItineraryScreen() {
                       }
                     >
                       <Card
-                        style={{ flexDirection: "row", alignItems: "center", gap: 6, padding: 10 }}
+                        style={{
+                          flexDirection: large ? "column" : "row",
+                          alignItems: large ? "flex-end" : "center",
+                          gap: 6,
+                          padding: 10,
+                        }}
                       >
                         <Pressable
                           accessibilityRole="button"
@@ -288,7 +295,7 @@ export default function ItineraryScreen() {
                           disabled={!canEdit}
                           onPress={() => open(s)}
                           style={{
-                            flex: 1,
+                            ...(large ? { alignSelf: "stretch" } : { flex: 1 }),
                             flexDirection: "row",
                             alignItems: "center",
                             gap: 14,

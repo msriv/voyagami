@@ -228,6 +228,8 @@ export default function NewTripScreen() {
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
                 justifyContent: "space-between",
                 alignItems: "center",
               }}

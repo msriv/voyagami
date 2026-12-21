@@ -16,7 +16,17 @@ import { daysInRange, isoToDate } from "@/trips/dates";
 import { kindIcon } from "@/trips/kindIcons";
 import { stopsOn, type Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
-import { Button, Card, Chip, IconButton, Input, MoodFace, ScreenHeader, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  Input,
+  MoodFace,
+  ScreenHeader,
+  Text,
+  useLargeText,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -56,6 +66,7 @@ function DayEntry({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const large = useLargeText();
   const { api } = useAuth();
   const router = useRouter();
   const [text, setText] = useState(mine?.text ?? "");
@@ -127,7 +138,7 @@ function DayEntry({
               accessibilityState={{ selected: m === mood }}
               onPress={() => setMood(m === mood ? undefined : m)}
               style={{
-                width: `${100 / moods.length}%`,
+                width: `${100 / (large ? 3 : moods.length)}%`,
                 minWidth: 56,
                 alignItems: "center",
                 gap: 4,

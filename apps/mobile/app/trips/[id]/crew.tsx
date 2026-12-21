@@ -264,7 +264,7 @@ export default function CrewScreen() {
             <Text variant="title" heading>
               {t("crew.inviteHeading")}
             </Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {(["editor", "viewer"] as const).map((r) => (
                 <Chip
                   key={r}
@@ -324,7 +324,7 @@ export default function CrewScreen() {
         <View style={{ gap: 12, paddingBottom: 12 }}>
           {open && isOwner && open.uid !== me ? (
             <>
-              <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {(["editor", "viewer"] as const).map((r) => (
                   <Chip
                     key={r}
