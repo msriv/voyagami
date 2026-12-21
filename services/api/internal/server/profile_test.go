@@ -89,6 +89,20 @@ func TestUpdateMe(t *testing.T) {
 			t.Errorf("status %d: %s", rec.Code, rec.Body)
 		}
 	})
+	t.Run("a new name reaches the trips the person is on, with their own avatar", func(t *testing.T) {
+		trips := newFakeTrips()
+		trips.members["t1"] = map[string]model.Member{
+			"u_1": {UID: "u_1", DisplayName: fallbackName, Role: model.RoleOwner, Status: model.MemberActive},
+			"u_2": {UID: "u_2", DisplayName: "Bo", Role: model.RoleEditor, Status: model.MemberActive},
+		}
+		rec := patchMe(NewHandler(quiet(), verifier, WithProfile(&fakeProfile{}), WithTrips(trips)), `{"displayName":"Asha"}`)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), model.AvatarSeed("u_1")) {
+			t.Fatalf("status %d: %s", rec.Code, rec.Body)
+		}
+		if m := trips.members["t1"]; m["u_1"].DisplayName != "Asha" || m["u_2"].DisplayName != "Bo" {
+			t.Errorf("members %+v", m)
+		}
+	})
 	t.Run("bad region is 400", func(t *testing.T) {
 		rec := patchMe(NewHandler(quiet(), verifier, WithProfile(&fakeProfile{})), `{"homeRegion":"vn"}`)
 		if rec.Code != 400 {

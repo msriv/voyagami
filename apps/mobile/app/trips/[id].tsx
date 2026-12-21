@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import type { components } from "@voyagami/api-client";
 import { ApiError, NetworkError } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
@@ -18,7 +19,7 @@ import type { Trip } from "@/trips/summary";
 import { TripTasks } from "@/trips/TripTasks";
 import { passFor, useTripPlan } from "@/plans/useTripPlan";
 import { SyncStatus } from "@/local/SyncStatus";
-import { Button, Card, IconButton, Input, RiseIn, Sheet, Text, WavePattern } from "@/ui";
+import { Avatar, Button, Card, IconButton, Input, RiseIn, Sheet, Text, WavePattern } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 
 const SECTIONS = [
@@ -47,7 +48,7 @@ export default function TripScreen() {
   const locale = getLocales()[0]?.languageTag ?? "en";
   const { region } = useProfile();
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [crew, setCrew] = useState<string[]>([]);
+  const [crew, setCrew] = useState<components["schemas"]["Member"][]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [menu, setMenu] = useState(false);
   const [name, setName] = useState("");
@@ -66,7 +67,7 @@ export default function TripScreen() {
       api
         .unwrap(api.GET("/v1/trips/{tripId}/members", { params: { path: { tripId: id } } }))
         .then((r) => {
-          setCrew(r.members.map((m) => m.displayName ?? ""));
+          setCrew(r.members);
           setNames(Object.fromEntries(r.members.map((m) => [m.uid, m.displayName ?? ""])));
         })
         .catch(() => undefined);
@@ -239,30 +240,18 @@ export default function TripScreen() {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t("trip.crewLabel", { names: crew.filter(Boolean).join(", ") })}
+              accessibilityLabel={t("trip.crewLabel", {
+                names: crew
+                  .map((m) => m.displayName)
+                  .filter(Boolean)
+                  .join(", "),
+              })}
               onPress={() => router.push(`/trips/${trip.id}/crew`)}
               style={{ flexDirection: "row", minHeight: 44, alignItems: "center" }}
             >
-              {crew.slice(0, 4).map((n, i) => (
-                <View
-                  key={i}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
-                    borderWidth: 2,
-                    borderColor: colors.indigo,
-                    marginLeft: i === 0 ? 0 : -10,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: [colors.vermilion, colors.gold, colors.matcha, colors.white][
-                      i
-                    ],
-                  }}
-                >
-                  <Text variant="caption" color="ink" style={{ fontWeight: "800" }}>
-                    {n.slice(0, 1).toUpperCase()}
-                  </Text>
+              {crew.slice(0, 4).map((m, i) => (
+                <View key={m.uid} style={{ marginLeft: i === 0 ? 0 : -10 }}>
+                  <Avatar seed={m.avatarSeed} size={36} ring={colors.indigo} />
                 </View>
               ))}
             </Pressable>

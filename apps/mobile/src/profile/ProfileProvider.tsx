@@ -11,11 +11,17 @@ import {
 } from "react";
 
 import { useAuth } from "@/auth";
+import { localStore } from "@/local/store";
 
 interface ProfileValue {
   /** Stable account ID, once the profile has loaded. */
   userId: string | undefined;
   displayName: string | undefined;
+  avatarSeed: string | undefined;
+  /** True when the profile has loaded without a name and the person has not put the question off. */
+  needsName: boolean;
+  /** Stops asking for a name until the next sign-in on this phone. */
+  putOffName: () => void;
   /** ISO 3166-1 region, or null until the person or the phone gives one. */
   region: string | null;
   /** ISO 4217 code, or "" when unknown. */
@@ -27,11 +33,15 @@ interface ProfileValue {
   reload: () => Promise<void>;
 }
 
+/** Cleared on sign-out with the rest of the local store. */
+const NAME_LATER = "nameLater";
+
 const ProfileContext = createContext<ProfileValue | null>(null);
 
 type Me = {
   id: string;
   displayName?: string | undefined;
+  avatarSeed?: string | undefined;
   homeRegion?: string | undefined;
   homeCurrency?: string | undefined;
   units?: Units & { firstWeekday: number };
@@ -45,6 +55,7 @@ type Me = {
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const { api, status } = useAuth();
   const [me, setMe] = useState<Me | undefined>();
+  const [nameLater, setNameLater] = useState<boolean | undefined>();
 
   const reload = useCallback(async () => {
     try {
@@ -55,9 +66,24 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [api]);
 
   useEffect(() => {
-    if (status === "signedIn") void reload();
-    else setMe(undefined);
+    if (status !== "signedIn") {
+      setMe(undefined);
+      setNameLater(undefined);
+      return;
+    }
+    void reload();
+    localStore()
+      .get(NAME_LATER)
+      .then((v) => setNameLater(v === true))
+      .catch(() => setNameLater(false));
   }, [status, reload]);
+
+  const putOffName = useCallback(() => {
+    setNameLater(true);
+    void localStore()
+      .put(NAME_LATER, true)
+      .catch(() => undefined);
+  }, []);
 
   const value = useMemo<ProfileValue>(() => {
     const device = getLocales()[0];
@@ -69,13 +95,16 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return {
       userId: me?.id,
       displayName: me?.displayName,
+      avatarSeed: me?.avatarSeed,
+      needsName: me !== undefined && !me.displayName && nameLater === false,
+      putOffName,
       region,
       currency: saved?.homeCurrency ?? defaultCurrency(region) ?? "",
       units: saved?.units ?? defaultUnits(region, tag),
       locale: localeFor(tag, region),
       reload,
     };
-  }, [me, reload]);
+  }, [me, nameLater, putOffName, reload]);
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

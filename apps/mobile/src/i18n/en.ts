@@ -66,8 +66,8 @@ export const en = {
     textLabel: "What happened?",
     placeLabel: "Where was it?",
     placeHint: "Optional. A city is enough.",
-    nameLabel: "Your name",
-    nameHint: "Shown on your posts and to your crews. Leave it blank to share as a traveller.",
+    as: "Sharing as {{name}}",
+    addName: "Add your name",
     submit: "Share with everyone",
     uploading: "Sending your photos",
     checking: "Checking your post",
@@ -1165,6 +1165,14 @@ export const en = {
       intro: "Itinerary, bookings, money and memories, for weekend escapes and big trips abroad.",
       start: "Get started",
     },
+    name: {
+      back: "Back",
+      later: "Not now",
+      title: "What should we call you?",
+      intro: "Your crews see this name, and so does everyone on the travel logs you share.",
+      label: "Your name",
+      save: "Save",
+    },
     region: {
       title: "Where is home?",
       intro:
@@ -1490,6 +1498,7 @@ export const en = {
     signOut: "Sign out",
     resetApp: "Reset app and start over",
     traveller: "Traveller",
+    editName: "Change your name",
     sectionHome: "Home and region",
     sectionData: "Your data",
     units: "Units",

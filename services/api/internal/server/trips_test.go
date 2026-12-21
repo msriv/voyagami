@@ -119,6 +119,16 @@ func (f *fakeTrips) SetMemberRole(_ context.Context, tripID, uid string, role mo
 	return nil
 }
 
+func (f *fakeTrips) RenameMember(_ context.Context, uid, name string) error {
+	for _, members := range f.members {
+		if m, ok := members[uid]; ok && m.Status == model.MemberActive {
+			m.DisplayName = name
+			members[uid] = m
+		}
+	}
+	return nil
+}
+
 func (f *fakeTrips) EndMembership(_ context.Context, tripID, uid string, st model.MemberStatus) error {
 	m, ok := f.members[tripID][uid]
 	if !ok {

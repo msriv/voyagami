@@ -18,6 +18,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/export"
 	"github.com/msriv/voyagami/services/api/internal/flightstatus"
 	"github.com/msriv/voyagami/services/api/internal/importer"
+	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/rates"
 	"github.com/msriv/voyagami/services/api/internal/recapvideo"
@@ -144,7 +145,7 @@ func (h *handlers) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.Get
 			return nil, err
 		}
 	}
-	me := api.GetMe200JSONResponse{Id: id.UserID}
+	me := api.GetMe200JSONResponse{Id: id.UserID, AvatarSeed: model.AvatarSeed(id.UserID)}
 	if id.DisplayName != "" {
 		me.DisplayName = &id.DisplayName
 	}

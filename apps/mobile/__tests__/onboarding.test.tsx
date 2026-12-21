@@ -43,7 +43,7 @@ describe("travel style", () => {
     mockStore.set("voyagami.refreshToken", "r");
     const calls = mockApi({
       "GET /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
-      "PATCH /v1/me": () => json(200, { id: "u1" }),
+      "PATCH /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
     });
     await renderRouter(routes, { initialUrl: "/onboarding/style" });
     await screen.findByText("How do you like to travel?");
@@ -90,7 +90,7 @@ describe("first-run routing", () => {
     mockStore.set("voyagami.refreshToken", "r");
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
-      "PATCH /v1/me": () => json(200, { id: "u1" }),
+      "PATCH /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
     });
     const first = await renderRouter(routes, { initialUrl: "/" });
     await screen.findByText("Where is home?");
