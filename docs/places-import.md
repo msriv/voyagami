@@ -23,6 +23,10 @@ No source needs a key or an account, and none charges. Each field keeps its sour
 
 Up to 520 places per city, the best described first: 200 to eat, 120 to see, 60 to stay, 60 to shop, 40 to do, 40 for nightlife. The same name twice within 150 m counts once. Opening hours it cannot read in full are left out rather than guessed.
 
+## Search by name
+
+`GET /v1/places/search` looks in the imported places first. With fewer than five matches it also asks [Photon](https://github.com/komoot/photon), a free search on OpenStreetMap, at its public server or at `PHOTON_URL`. The public server is for reasonable use and promises nothing, so run our own before launch. Google is not used for search (VOY-238). The app credits OpenStreetMap under the results.
+
 ## Add a city
 
 Add a row to `services/api/internal/cities/cities.go` and run the workflow with its ID. A row without a radius gets a photo and no places.

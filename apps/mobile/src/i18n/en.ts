@@ -959,6 +959,7 @@ export const en = {
       label: "Search for a place",
       none: "No matches. Add it by hand below.",
       failed: "Search isn't available right now. Add it by hand below.",
+      credit: "Place data © OpenStreetMap contributors",
     },
     nameLabel: "Place name",
     addressLabel: "Address (optional)",

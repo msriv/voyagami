@@ -158,14 +158,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel,
 		}, firestorerepo.NewEntitlements(client)))
 	}
-	switch {
-	case cfg.PlacesAPIKey != "":
-		deps.options = append(deps.options, server.WithPlaces(places.Google{Key: cfg.PlacesAPIKey}))
-	case cfg.Env == "dev":
-		deps.options = append(deps.options, server.WithPlaces(places.OSM{}))
-	default:
-		logger.Warn("PLACES_API_KEY is not set, so place search is off")
-	}
+	deps.options = append(deps.options, server.WithPlaces(places.OwnFirst{Own: firestorerepo.NewCatalog(client), Rest: places.Photon{URL: cfg.PhotonURL}}))
 	if cfg.Env != "dev" {
 		logger.Warn("no SMS provider for this environment yet, so phone sign-in is off")
 		return deps, nil

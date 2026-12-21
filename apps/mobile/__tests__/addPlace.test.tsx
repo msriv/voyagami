@@ -99,6 +99,7 @@ describe("Search for a place", () => {
     });
     await renderRouter(routes, { initialUrl: url });
     await fireEvent.changeText(await screen.findByLabelText("Search for a place"), "pho");
+    expect(await screen.findByText("Place data © OpenStreetMap contributors")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Pho 10, 10 Ly Quoc Su" }));
     expect(screen.getByLabelText("Place name").props.value).toBe("Pho 10");
     await fireEvent.press(screen.getByRole("button", { name: "Add to itinerary" }));

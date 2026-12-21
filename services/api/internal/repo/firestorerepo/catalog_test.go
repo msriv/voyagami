@@ -4,11 +4,13 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/geohash"
 	"github.com/msriv/voyagami/services/api/internal/model"
+	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 )
 
@@ -133,5 +135,48 @@ func TestNameTokens(t *testing.T) {
 	got := nameTokens(map[string]string{"vi": "Phở Đình", "en": "Pho"})
 	if want := []string{"di", "din", "dinh", "ph", "pho"}; !slices.Equal(got, want) {
 		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+func TestCatalogSearch(t *testing.T) {
+	s, ctx := NewCatalog(testClient(t)), testCtx(t)
+	put := func(id, vi, en string, lat float64, photo bool) model.CatalogPlace {
+		p := model.CatalogPlace{ID: id, CityID: "hanoi", Name: map[string]string{"vi": vi, "en": en}, Lat: lat, Lng: -120, Group: model.GroupEat}
+		if photo {
+			p.Photos = []model.PlacePhoto{{URL: "u"}}
+		}
+		return p
+	}
+	if err := s.PutPlaces(ctx, []model.CatalogPlace{
+		put("s-1", "Phở Zyxwv", "Zyxwv noodles", -20, false), put("s-2", "Phở Zyxwv Hai", "Zyxwv noodles two", -21, true),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	names := func(q string, near *places.Near) string {
+		rs, err := s.Search(ctx, q, near)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, r := range rs {
+			out = append(out, r.Name)
+		}
+		return strings.Join(out, "|")
+	}
+	if got := names("pho zyx", nil); got != "Zyxwv noodles two|Zyxwv noodles" {
+		t.Errorf("no accents, starts of words, photo first: %q", got)
+	}
+	if got := names("zyxwv", &places.Near{Lat: -20, Lng: -120}); got != "Zyxwv noodles|Zyxwv noodles two" {
+		t.Errorf("nearest first: %q", got)
+	}
+	if got := names("zyxwv pizza", nil); got != "" {
+		t.Errorf("every word must match: %q", got)
+	}
+	if got := names("!!", nil); got != "" {
+		t.Errorf("no words: %q", got)
+	}
+	rs, _ := s.Search(ctx, "zyxwv hai", nil)
+	if len(rs) != 1 || rs[0].Address != "Hanoi" || rs[0].Category != "food" {
+		t.Errorf("%+v", rs)
 	}
 }
