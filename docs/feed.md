@@ -30,6 +30,8 @@ Nobody but the author can reach a photo before it passed: no link to read an upl
 - **Cost:** a photo is about 1,120 input tokens. With one or two photos a post costs well under one US cent. Set `VERTEX_MODEL=gemini-3.5-flash-lite` to cut that to about a quarter, after trying it on real posts; it also changes Ask and booking import.
 - **Watching it:** each check logs photo count, tokens, time and the reason. Never the words, photos or author.
 
+**To try it for real:** run the "Smoke test (dev)" workflow. Its feed job (`infra/scripts/smoke-feed-dev.sh`) shares good and bad sample posts through the dev API and the real model, checks the answers and deletes them.
+
 ## Reporting and blocking
 
 - Reporting hides the post from the reporter at once. When 3 different people reported it, it is hidden from everyone (`status: hidden`) until someone decides. `postReports/{postId}_{uid}` holds each report.
