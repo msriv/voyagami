@@ -29,7 +29,7 @@ gcloud run jobs deploy "$JOB" \
   --service-account "api-runtime@${PROJECT_ID}.iam.gserviceaccount.com" \
   --command /places-import --args="$args" \
   --set-env-vars "GCP_PROJECT=${PROJECT_ID},MEDIA_BUCKET=${PROJECT_ID}-media,PHOTO_BASE_URL=${url}" \
-  --memory 1Gi --max-retries 0 --task-timeout 45m --quiet
+  --memory 1Gi --max-retries 0 --task-timeout 120m --quiet
 
 status=0
 execution="$(gcloud run jobs execute "$JOB" --project "$PROJECT_ID" --region "$REGION" --wait --format 'value(metadata.name)')" || status=$?

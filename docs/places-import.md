@@ -10,12 +10,12 @@ The workflow runs `infra/scripts/import-places-dev.sh`: it builds the API image,
 
 ## Where the data comes from
 
-| Data                                                 | Source                                                   | Licence                                                         |
-| ---------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
-| Names, positions, addresses, opening hours, cuisines | OpenStreetMap, through Overpass                          | ODbL 1.0                                                        |
-| Which photo belongs to a place                       | Wikidata, by the ID on the OpenStreetMap place           | CC0                                                             |
-| Photos                                               | Wikimedia Commons, 960 px copies                         | per photo; only CC0, CC BY, CC BY-SA and public domain are kept |
-| City photos                                          | The lead photo of a landmark's English Wikipedia article | same                                                            |
+| Data                                                 | Source                                                                                                             | Licence                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Names, positions, addresses, opening hours, cuisines | OpenStreetMap, through Overpass                                                                                    | ODbL 1.0                                                        |
+| Which photo belongs to a place                       | Wikidata, by the ID on the OpenStreetMap place; else a Commons photo taken within 300 m with the name in its title | CC0                                                             |
+| Photos                                               | Wikimedia Commons, 960 px copies                                                                                   | per photo; only CC0, CC BY, CC BY-SA and public domain are kept |
+| City photos                                          | The lead photo of a landmark's English Wikipedia article                                                           | same                                                            |
 
 No source needs a key or an account, and none charges. Each field keeps its source and licence, each photo its author, licence and page.
 

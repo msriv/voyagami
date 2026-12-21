@@ -24,7 +24,7 @@ jobs:
     name: Import
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: google-github-actions/auth@v2
@@ -32,8 +32,6 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
-      - name: Firestore indexes on dev
-        run: gcloud firestore indexes composite list --project voyagami-dev-512208 --format 'table(name.basename(),state,fields.fieldPath.list())' || true
       - name: Import
         env:
           CITIES: ${{ inputs.cities }}

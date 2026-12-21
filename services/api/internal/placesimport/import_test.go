@@ -70,7 +70,11 @@ func TestRun(t *testing.T) {
 	mux.HandleFunc("/wikipedia", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"query":{"pages":[{"pageimage":"Lake_a.jpg"}]}}`)
 	})
-	mux.HandleFunc("/commons", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/commons", func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("list") == "geosearch" {
+			_, _ = io.WriteString(w, `{"query":{"geosearch":[{"title":"File:Street.jpg"},{"title":"File:Pho 10 in Hanoi.jpg"}]}}`)
+			return
+		}
 		if busy { // the first call is told to wait
 			busy = false
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -78,6 +82,7 @@ func TestRun(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"query":{"normalized":[{"from":"File:Lake_a.jpg","to":"File:Lake a.jpg"}],"pages":[
 			{"title":"File:Lake a.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/lake.jpg","descriptionurl":"https://commons.example/Lake","extmetadata":{"Artist":{"value":"<a href=\"x\">Ann &amp; Bo</a>"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]},
+			{"title":"File:Pho 10 in Hanoi.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/lake.jpg","descriptionurl":"y","extmetadata":{"LicenseShortName":{"value":"CC0"}}}]},
 			{"title":"File:Secret.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/secret.jpg","descriptionurl":"x","extmetadata":{"LicenseShortName":{"value":"Fair use"}}}]}]}}`)
 	})
 	mux.HandleFunc("/lake.jpg", func(w http.ResponseWriter, _ *http.Request) { downloads++; _, _ = io.WriteString(w, "jpeg") })
@@ -110,11 +115,14 @@ func TestRun(t *testing.T) {
 	if pho.Group != model.GroupEat || len(pho.Hours) != 7 || pho.Address != "10 Lý Quốc Sư" || !reflect.DeepEqual(pho.Tags, []string{"foodTrails", "noodle", "pho"}) {
 		t.Errorf("pho %+v", pho)
 	}
+	if len(pho.Photos) != 1 || pho.Photos[0].Attribution != "Unknown author, CC0, Wikimedia Commons" {
+		t.Errorf("photo taken nearby with the name in its title: %+v", pho.Photos)
+	}
 	if got := st.places["osm-n4"]; len(got.Photos) != 0 {
 		t.Errorf("a photo without an open licence was kept: %+v", got.Photos)
 	}
-	if downloads != 1 || len(files) != 1 {
-		t.Errorf("%d downloads, %d files, want 1 and 1", downloads, len(files))
+	if downloads != 2 || len(files) != 2 {
+		t.Errorf("%d downloads, %d files, want 2 and 2", downloads, len(files))
 	}
 	if len(st.dests) != 2 || st.dests[0].Name != "Hanoi" || st.dests[0].Photo.URL == "" {
 		t.Errorf("destinations %+v", st.dests)
@@ -162,5 +170,22 @@ func TestCitiesAreValid(t *testing.T) {
 			t.Errorf("%+v %v", c, err)
 		}
 		seen[c.ID] = true
+	}
+}
+
+func TestTitleNames(t *testing.T) {
+	for _, c := range []struct {
+		title, name string
+		want        bool
+	}{
+		{"Đền Ngọc Sơn 2019.jpg", "Đền Ngọc Sơn", true},
+		{"Den_Ngoc_Son.JPG", "Đền Ngọc Sơn", true},
+		{"Ngoc Son.jpg", "Đền Ngọc Sơn", false},
+		{"Park bench.jpg", "Park", false},
+		{"Den Ngoc Son.png", "Đền Ngọc Sơn", false},
+	} {
+		if got := titleNames(c.title, map[string]string{"vi": c.name}); got != c.want {
+			t.Errorf("%q for %q: %v", c.title, c.name, got)
+		}
 	}
 }
