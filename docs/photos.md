@@ -4,12 +4,12 @@ Every photo is an openly licensed copy from Wikimedia Commons, served by our API
 
 A photo always has this shape (`CatalogPlacePhoto`):
 
-| Field               | Use                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `smallUrl`          | 330 px wide. Cards, rows and thumbnails.                                                                                             |
-| `url`               | 960 px wide. A full-width picture.                                                                                                   |
+| Field               | Use                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `smallUrl`          | 330 px wide. Cards, rows and thumbnails.                                                                              |
+| `url`               | 960 px wide. A full-width picture.                                                                                    |
 | `attribution`       | Author, licence and source in one line. **It must be reachable wherever the photo is.** The components below do that. |
-| `source`, `licence` | The photo's Commons page and licence, for a credits screen.                                                                          |
+| `source`, `licence` | The photo's Commons page and licence, for a credits screen.                                                           |
 
 ## Where to get one
 

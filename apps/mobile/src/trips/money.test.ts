@@ -1,4 +1,6 @@
 import {
+  flipRate,
+  readableRate,
   convertMinor,
   parseAmount,
   rateFromMajor,
@@ -51,5 +53,16 @@ describe("rates", () => {
     const r = rateFromMajor("25000", "USD", "VND") as RateRatio;
     expect(convertMinor(1999, r)).toBe(499750);
     expect(rateToMajor(r, "USD", "VND")).toBe(25000);
+  });
+  it("reads a weak currency's rate the other way round", () => {
+    // 1 dong = 0.354 paise, which people read as 1 rupee = 282 dong.
+    const r = { numerator: 354, denominator: 1000 };
+    expect(readableRate(r, "VND", "INR")).toEqual({ one: "INR", other: "VND", otherMinor: 282 });
+    expect(readableRate(flipRate(r), "INR", "VND")).toEqual({
+      one: "INR",
+      other: "VND",
+      otherMinor: 282,
+    });
+    expect(readableRate({ numerator: 1, denominator: 1 }, "USD", "EUR").one).toBe("USD");
   });
 });

@@ -39,12 +39,15 @@ describe("photoFor", () => {
 
 describe("PlacePhoto", () => {
   it("shows the credit on request and drops it with the photo when that cannot load", async () => {
-    await render(<PlacePhoto photo={photo("hanoi")} height={120} small />, { wrapper: ThemeProvider });
+    await render(<PlacePhoto photo={photo("hanoi")} height={120} small />, {
+      wrapper: ThemeProvider,
+    });
     const credit = screen.getByRole("button", { name: "Photo: Ann, CC BY 4.0" });
     await fireEvent.press(credit);
     expect(screen.getByText("Photo: Ann, CC BY 4.0")).toBeTruthy();
 
-    const image = screen.container.queryAll((n) => n.type === "Image")[0]!;
+    const [image] = screen.container.queryAll((n) => n.type === "Image");
+    if (!image) throw new Error("no picture");
     expect(image.props.source).toEqual({ uri: "https://api.example/hanoi-330.jpg" });
     await fireEvent(image, "error");
     expect(screen.queryByRole("button")).toBeNull();

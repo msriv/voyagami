@@ -182,6 +182,104 @@ describe("Budget", () => {
   });
 });
 
+describe("Live rates", () => {
+  // The person's home currency is rupees and the trip runs in dong: 1 rupee = 282 dong.
+  const quote = (from: string, to: string, hoursOld = 0) => ({
+    from,
+    to,
+    rate:
+      from === "VND"
+        ? { numerator: 354, denominator: 1000 }
+        : { numerator: 1000, denominator: 354 },
+    asOf: "2026-12-21",
+    fetchedAt: new Date(Date.now() - hoursOld * 3_600_000).toISOString(),
+  });
+  const home = {
+    "GET /v1/me": () =>
+      json(200, {
+        id: "u1",
+        homeRegion: "IN",
+        homeCurrency: "INR",
+        units: { distance: "km", temperature: "c", clock: "24h", firstWeekday: 1 },
+        regionSource: "confirmed",
+      }),
+  };
+
+  it("shows the rate, its age and the total in the home currency", async () => {
+    const calls = mockApi({
+      ...base("owner", [expense("e1", "Pho", "2099-11-20", 282000)]),
+      ...home,
+      "GET /v1/rates": () => json(200, quote("VND", "INR")),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/money" });
+    expect(await screen.findByText(/^₹1\.00 = ₫\s?282$/)).toBeTruthy();
+    expect(screen.getByText(/^Central bank rate for .*21.*, checked at/)).toBeTruthy();
+    expect(screen.getByText("About ₹998.28")).toBeTruthy();
+    expect(screen.getByText("Expenses keep the rate they were saved with.")).toBeTruthy();
+    expect(calls.some((c) => c.key === "GET /v1/rates")).toBe(true);
+  });
+
+  it("marks an old rate as saved", async () => {
+    mockApi({ ...base(), ...home, "GET /v1/rates": () => json(200, quote("VND", "INR", 5)) });
+    await renderRouter(routes, { initialUrl: "/trips/t1/money" });
+    expect(await screen.findByText(/^Saved rate for .*21/)).toBeTruthy();
+  });
+
+  it("says so when there is no rate, and still shows the spending", async () => {
+    mockApi({
+      ...base("owner", [expense("e1", "Pho", "2099-11-20", 50000)]),
+      ...home,
+      "GET /v1/rates": () => json(503, { code: "unavailable", message: "x" }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/money" });
+    expect(await screen.findByText("We can't get a rate for INR right now.")).toBeTruthy();
+    expect(screen.getByText("Pho")).toBeTruthy();
+  });
+
+  it("keeps an expense at the rate it was saved with", async () => {
+    mockApi({
+      ...base("owner", [
+        {
+          ...expense("e1", "Tour", "2099-11-20", 500000),
+          original: { amountMinor: 200000, currency: "INR" },
+          rate: { numerator: 5, denominator: 2 },
+        },
+      ]),
+      ...home,
+      "GET /v1/rates": () => json(200, quote("VND", "INR")),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/money" });
+    await fireEvent.press(await screen.findByRole("button", { name: /^Tour/ }));
+    expect(screen.getByText(/^₹2,000\.00, saved at ₹1\.00 = ₫\s?250$/)).toBeTruthy();
+  });
+
+  it("asks for a typed rate the readable way round and sends it the right way", async () => {
+    const calls = mockApi({
+      ...base(),
+      ...home,
+      "GET /v1/trips/t1": () => json(200, { ...trip("owner"), settlementCurrency: "INR" }),
+      "GET /v1/rates": () => json(200, quote("VND", "INR")),
+      "POST /v1/trips/t1/expenses": () => json(201, expense("e1", "Pho", "2099-11-19", 1)),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
+    await fireEvent.changeText(await screen.findByLabelText("What was it for?"), "Pho");
+    await fireEvent.press(screen.getByRole("button", { name: "VND" }));
+    await fireEvent.changeText(screen.getByLabelText(/^Amount in VND/), "282000");
+    expect(await screen.findByText(/^About ₹1\.00 = ₫\s?282$/)).toBeTruthy();
+    expect(screen.getByText(/checked at/)).toBeTruthy();
+    expect(screen.getByText("About ₹998.28 in the trip's currency")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(/^Your rate: VND for one INR/), "300");
+    expect(screen.getByText("About ₹940.00 in the trip's currency")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Save expense" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "POST /v1/trips/t1/expenses")?.body).toMatchObject({
+        original: { amountMinor: 282000, currency: "VND" },
+        rate: { numerator: 1, denominator: 3 },
+      }),
+    );
+  });
+});
+
 describe("Payer name", () => {
   it("shows who paid", async () => {
     mockApi({
@@ -269,6 +367,7 @@ describe("Add expense", () => {
           to: "VND",
           rate: { numerator: 250, denominator: 1 },
           asOf: "2099-11-19",
+          fetchedAt: new Date().toISOString(),
         }),
       "POST /v1/trips/t1/expenses": () => json(201, expense("e1", "Tour", "2099-11-19", 499750)),
     });

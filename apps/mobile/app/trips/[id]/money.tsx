@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, minorDigits } from "@voyagami/locale";
+import { defaultCurrency, formatDate, formatMoney, minorDigits } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -10,12 +10,15 @@ import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 import { localFirst } from "@/local/localFirst";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
+import { LiveRate, RateEstimate, rateSides } from "@/trips/LiveRate";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { isoToDate } from "@/trips/dates";
 import { kindIcon } from "@/trips/kindIcons";
 import { parseAmount } from "@/trips/money";
 import type { Trip } from "@/trips/summary";
+import { useRate } from "@/trips/useRate";
 import {
   Button,
   Card,
@@ -55,6 +58,7 @@ export default function MoneyScreen() {
   const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
+  const { currency: home } = useProfile();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locale = getLocales()[0]?.languageTag ?? "en";
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -64,6 +68,11 @@ export default function MoneyScreen() {
   const [setting, setSetting] = useState(false);
   const [target, setTarget] = useState("");
   const [scope, setScope] = useState<"perPerson" | "group">("group");
+
+  const homeRate = useRate(
+    state.kind === "ready" ? state.trip.settlementCurrency : undefined,
+    home,
+  );
 
   const load = useCallback(async () => {
     try {
@@ -130,6 +139,14 @@ export default function MoneyScreen() {
   const currency = trip.settlementCurrency;
   const canEdit = trip.role !== "viewer";
   const total = budget.spentMinor;
+  // Everything this trip touches: where it goes, what was paid in, and the person's own currency.
+  const others = [
+    ...new Set([
+      ...trip.destinations.flatMap((d) => defaultCurrency(d.countryCode) ?? []),
+      ...expenses.map((x) => x.original.currency),
+      ...(home ? [home] : []),
+    ]),
+  ].filter((c) => c !== currency);
   const days = [...new Set(expenses.map((x) => x.date))];
   const day = (iso: string) => formatDate(isoToDate(iso), locale, { timeZone: "UTC" });
 
@@ -220,6 +237,7 @@ export default function MoneyScreen() {
           <Text variant="display" heading>
             {formatMoney(total, currency, locale)}
           </Text>
+          <RateEstimate minor={total} quote={homeRate} />
           {budget.targetMinor !== undefined && budget.remainingMinor !== undefined ? (
             <Text
               color={budget.overBudget ? "vermilion" : "muted"}
@@ -285,6 +303,16 @@ export default function MoneyScreen() {
           <Text color="vermilion" accessibilityLiveRegion="polite">
             {error}
           </Text>
+        ) : null}
+
+        {others.length > 0 ? (
+          <Card>
+            <Text variant="bodyStrong">{t("rates.title")}</Text>
+            {others.map((c) => (
+              <LiveRate key={c} from={currency} to={c} />
+            ))}
+            <Text variant="caption">{t("rates.keeps")}</Text>
+          </Card>
         ) : null}
 
         {budget.byCategory.length > 0 ? (
@@ -371,6 +399,14 @@ export default function MoneyScreen() {
       >
         <View style={{ gap: 12, paddingBottom: 12 }}>
           {open ? <Text>{formatMoney(open.settlement.amountMinor, currency, locale)}</Text> : null}
+          {open?.rate ? (
+            <Text variant="caption">
+              {t("money.paidIn", {
+                amount: formatMoney(open.original.amountMinor, open.original.currency, locale),
+                ...rateSides(open.rate, open.original.currency, currency, locale),
+              })}
+            </Text>
+          ) : null}
           <ListGroup>
             <ListRow
               label={t("money.remove")}
