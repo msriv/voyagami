@@ -29,7 +29,7 @@ func TestExperiences(t *testing.T) {
 	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner", "other": "u-other"},
 		WithTrips(newFakeTrips()), WithStops(&fakeStops{stops: map[string]model.Stop{}}), WithCatalog(cat), WithExperiences(partners, clicks))
 	var trip api.Trip
-	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", newTripBody).Body.Bytes(), &trip)
+	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", uncoveredTripBody).Body.Bytes(), &trip)
 	path := "/v1/trips/" + trip.Id + "/experiences"
 
 	var l api.ExperienceList

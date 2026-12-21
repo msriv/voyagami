@@ -381,6 +381,8 @@ type PlaceCatalog interface {
 	// Nearby returns up to q.Limit places within q.Radius metres, nearest first,
 	// and whether more follow.
 	Nearby(ctx context.Context, q model.NearbyQuery) (places []model.NearbyPlace, more bool, err error)
+	// Destinations lists the cities that have a photo.
+	Destinations(ctx context.Context) ([]model.CatalogDestination, error)
 }
 
 // Posts stores the travel logs shared with everyone, and who reported or

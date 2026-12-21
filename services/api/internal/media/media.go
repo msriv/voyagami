@@ -81,15 +81,24 @@ func (b *Bucket) Stat(ctx context.Context, object string) (int64, string, error)
 	return a.Size, a.ContentType, nil
 }
 
+// Open reads object, or answers repo.ErrNotFound. The caller closes it.
+func (b *Bucket) Open(ctx context.Context, object string) (io.ReadCloser, int64, error) {
+	r, err := b.client.Bucket(b.name).Object(object).NewReader(ctx)
+	if errors.Is(err, storage.ErrObjectNotExist) {
+		return nil, 0, repo.ErrNotFound
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("media: open: %w", err)
+	}
+	return r, r.Attrs.Size, nil
+}
+
 // Read answers the stored object's bytes, or repo.ErrNotFound. An object bigger
 // than maxSize is an error.
 func (b *Bucket) Read(ctx context.Context, object string, maxSize int64) ([]byte, error) {
-	r, err := b.client.Bucket(b.name).Object(object).NewReader(ctx)
-	if errors.Is(err, storage.ErrObjectNotExist) {
-		return nil, repo.ErrNotFound
-	}
+	r, _, err := b.Open(ctx, object)
 	if err != nil {
-		return nil, fmt.Errorf("media: open: %w", err)
+		return nil, err
 	}
 	defer func() { _ = r.Close() }()
 	data, err := io.ReadAll(io.LimitReader(r, maxSize+1))

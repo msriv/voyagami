@@ -14,6 +14,7 @@ import (
 
 type fakeCatalog struct {
 	places []model.NearbyPlace
+	dests  []model.CatalogDestination
 	gotQ   model.NearbyQuery
 }
 
@@ -32,6 +33,10 @@ func (f *fakeCatalog) Nearby(_ context.Context, q model.NearbyQuery) ([]model.Ne
 		return f.places[:q.Limit], true, nil
 	}
 	return f.places, false, nil
+}
+
+func (f *fakeCatalog) Destinations(context.Context) ([]model.CatalogDestination, error) {
+	return f.dests, nil
 }
 
 func catalogRig() (*fakeCatalog, func(method, path, token string) (int, []byte)) {

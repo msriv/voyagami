@@ -2,12 +2,20 @@
 // is, what to search around it, and which landmark its photo shows.
 package cities
 
-import "strings"
+import (
+	"strings"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
+
+	"github.com/msriv/voyagami/services/api/internal/fold"
+)
 
 // City is one destination.
 type City struct {
 	ID          string
 	Name        string
+	Aliases     []string // other names people type
 	CountryCode string
 	Lang        string // local language of place names in OpenStreetMap
 	TimeZone    string
@@ -22,14 +30,14 @@ type City struct {
 // All lists every city, in the order Explore shows them. Places cover Vietnam
 // only until P1 (VOY-43); the rest are photo-only.
 var All = []City{
-	{ID: "hanoi", Name: "Hanoi", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 21.0313, Lng: 105.8516, Radius: 7000, PhotoOf: "Hoàn Kiếm Lake"},
-	{ID: "ha-long", Name: "Ha Long Bay", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 20.9500, Lng: 107.0700, Radius: 15000, PhotoOf: "Hạ Long Bay"},
+	{ID: "hanoi", Name: "Hanoi", Aliases: []string{"Ha Noi"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 21.0313, Lng: 105.8516, Radius: 7000, PhotoOf: "Hoàn Kiếm Lake"},
+	{ID: "ha-long", Name: "Ha Long Bay", Aliases: []string{"Ha Long", "Halong"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 20.9500, Lng: 107.0700, Radius: 15000, PhotoOf: "Hạ Long Bay"},
 	{ID: "ninh-binh", Name: "Ninh Binh", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 20.2506, Lng: 105.9180, Radius: 15000, PhotoOf: "Tràng An Scenic Landscape Complex"},
-	{ID: "sapa", Name: "Sapa", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 22.3364, Lng: 103.8438, Radius: 12000, PhotoOf: "Sa Pa"},
+	{ID: "sapa", Name: "Sapa", Aliases: []string{"Sa Pa"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 22.3364, Lng: 103.8438, Radius: 12000, PhotoOf: "Sa Pa"},
 	{ID: "hue", Name: "Hue", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 16.4637, Lng: 107.5909, Radius: 10000, PhotoOf: "Imperial City of Huế"},
-	{ID: "da-nang", Name: "Da Nang", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 16.0600, Lng: 108.2230, Radius: 10000, PhotoOf: "Dragon Bridge (Da Nang)"},
-	{ID: "hoi-an", Name: "Hoi An", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 15.8794, Lng: 108.3350, Radius: 6000, PhotoOf: "Hội An"},
-	{ID: "ho-chi-minh-city", Name: "Ho Chi Minh City", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 10.7769, Lng: 106.7009, Radius: 7000, PhotoOf: "Ho Chi Minh City Hall"},
+	{ID: "da-nang", Name: "Da Nang", Aliases: []string{"Danang"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 16.0600, Lng: 108.2230, Radius: 10000, PhotoOf: "Dragon Bridge (Da Nang)"},
+	{ID: "hoi-an", Name: "Hoi An", Aliases: []string{"Hoian"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 15.8794, Lng: 108.3350, Radius: 6000, PhotoOf: "Hội An"},
+	{ID: "ho-chi-minh-city", Name: "Ho Chi Minh City", Aliases: []string{"Ho Chi Minh", "Saigon", "HCMC"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 10.7769, Lng: 106.7009, Radius: 7000, PhotoOf: "Ho Chi Minh City Hall"},
 	{ID: "bengaluru", Name: "Bengaluru", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 12.9763, Lng: 77.5929, PhotoOf: "Vidhana Soudha"},
 	{ID: "goa", Name: "Goa", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 15.4989, Lng: 73.8278, PhotoOf: "Palolem Beach"},
 	{ID: "tokyo", Name: "Tokyo", CountryCode: "JP", TimeZone: "Asia/Tokyo", Lat: 35.6812, Lng: 139.7671, PhotoOf: "Sensō-ji"},
@@ -49,6 +57,37 @@ func WithPlaces() []City {
 		}
 	}
 	return out
+}
+
+// Mentioned lists the cities with places that a text names.
+func Mentioned(text string) []City {
+	words := " " + strings.Join(fold.Words(text), " ") + " "
+	var out []City
+	for _, c := range WithPlaces() {
+		for _, n := range append([]string{c.Name}, c.Aliases...) {
+			if strings.Contains(words, " "+strings.Join(fold.Words(n), " ")+" ") {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// In lists the cities with places that a destination stands for: itself, or
+// all of them when the destination is a whole country such as "Vietnam".
+func In(name, countryCode string) []City {
+	var out []City
+	r, err := language.ParseRegion(countryCode)
+	if err == nil && strings.EqualFold(strings.TrimSpace(name), display.English.Regions().Name(r)) {
+		for _, c := range WithPlaces() {
+			if c.CountryCode == r.String() {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	return Mentioned(name)
 }
 
 // ByID finds a city.

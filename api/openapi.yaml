@@ -524,7 +524,8 @@ paths:
       summary: Ask for a day-by-day draft
       description: |
         The person describes what they want. The draft is built only from places
-        in our own catalogue near the trip, so nothing is invented. It is a
+        in our own catalogue near the trip's stops and destinations, or in a
+        city the text names, so nothing is invented. It is a
         preview: nothing is added to the trip until the person picks items and
         adds them as stops. The text is treated as data, never as instructions.
         Counts against the monthly Ask limit (Free 3, Plus fair use); answers 403
@@ -2052,6 +2053,57 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/destinations:
+    get:
+      operationId: listDestinations
+      tags: [places]
+      summary: Cities on Explore with their photos
+      description: |
+        Each city's photo comes with its attribution, which the app must show.
+        A city with no photo yet is left out. Any signed-in person can read.
+      responses:
+        "200":
+          description: The cities that have a photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestinationCardList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/photos/{name}:
+    get:
+      operationId: getPhoto
+      tags: [places]
+      summary: One openly licensed place or city photo
+      description: |
+        The resized JPEG behind `CatalogPlacePhoto.url`. The photos are openly
+        licensed and hold nothing personal, so no token is needed. A name never
+        changes its content, so it can be cached for good.
+      security: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The photo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/Unavailable"
   /v1/places/nearby:
@@ -3809,6 +3861,9 @@ components:
         remaining:
           type: integer
           description: Drafts left this month, or -1 for no cap.
+        covered:
+          type: boolean
+          description: False when we hold no places where the trip goes, so no wording would help.
     FlightStatus:
       type: object
       required: [state]
@@ -3930,6 +3985,25 @@ components:
     PlaceGroup:
       type: string
       enum: [see, eat, stay, do, shop, nightlife]
+    DestinationCardList:
+      type: object
+      required: [destinations]
+      properties:
+        destinations:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestinationCard"
+    DestinationCard:
+      type: object
+      required: [name, countryCode, photo]
+      properties:
+        name:
+          type: string
+        countryCode:
+          type: string
+          description: ISO 3166-1 alpha-2, upper case.
+        photo:
+          $ref: "#/components/schemas/CatalogPlacePhoto"
     CatalogPlacePhoto:
       type: object
       required: [url, attribution, source, licence]
@@ -4249,7 +4323,10 @@ components:
       enum: [draft, planned, active, past]
     PlaceRef:
       type: object
-      description: A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+      description: |
+        A catalogue place by `placeId`, or a pin the person dropped (`name`,
+        `lat`, `lng`). When stops are listed, a catalogue place also carries its
+        name, position, address and category.
       properties:
         placeId:
           type: string
