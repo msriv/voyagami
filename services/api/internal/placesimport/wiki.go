@@ -162,32 +162,50 @@ func (im *Importer) photoInfos(ctx context.Context, files []string) (map[string]
 	return infos, nil
 }
 
-// photoNear finds a Commons photo taken within 300 m of a place whose title
-// holds the place's name, for places that Wikidata has no photo for.
-func (im *Importer) photoNear(ctx context.Context, p model.CatalogPlace) (string, error) {
-	body, err := im.post(ctx, im.Commons, url.Values{
-		"action": {"query"}, "format": {"json"}, "formatversion": {"2"}, "list": {"geosearch"},
-		"gsnamespace": {"6"}, "gsradius": {"300"}, "gslimit": {"200"}, "gscoord": {fmt.Sprintf("%f|%f", p.Lat, p.Lng)},
-	})
-	if err != nil {
-		return "", fmt.Errorf("commons nearby: %w", err)
+// photoNamed finds a Commons photo whose title holds a place's name, for
+// places that Wikidata has no photo for: first one taken within 300 m, then one
+// that also mentions the city.
+func (im *Importer) photoNamed(ctx context.Context, p model.CatalogPlace, city string) (string, error) {
+	lists := []url.Values{{"list": {"geosearch"}, "gsnamespace": {"6"}, "gsradius": {"300"}, "gslimit": {"200"}, "gscoord": {fmt.Sprintf("%f|%f", p.Lat, p.Lng)}}}
+	for _, n := range p.Name {
+		if distinct(fold.Words(n)) {
+			lists = append(lists, url.Values{"list": {"search"}, "srnamespace": {"6"}, "srlimit": {"20"}, "srprop": {""},
+				"srsearch": {fmt.Sprintf(`intitle:"%s" "%s"`, strings.ReplaceAll(n, `"`, " "), city)}})
+		}
 	}
-	var out struct {
-		Query struct{ Geosearch []struct{ Title string } }
+	if len(lists) == 1 {
+		return "", nil // no name that a title could be matched on
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return "", fmt.Errorf("commons nearby: %w", err)
-	}
-	for _, g := range out.Query.Geosearch { // nearest first
-		if file, ok := strings.CutPrefix(g.Title, "File:"); ok && titleNames(file, p.Name) {
-			return file, nil
+	for _, q := range lists {
+		q.Set("action", "query")
+		q.Set("format", "json")
+		q.Set("formatversion", "2")
+		body, err := im.post(ctx, im.Commons, q)
+		if err != nil {
+			return "", fmt.Errorf("commons by name: %w", err)
+		}
+		var out struct {
+			Query struct{ Geosearch, Search []struct{ Title string } }
+		}
+		if err := json.Unmarshal(body, &out); err != nil {
+			return "", fmt.Errorf("commons by name: %w", err)
+		}
+		for _, g := range append(out.Query.Geosearch, out.Query.Search...) { // best first
+			if file, ok := strings.CutPrefix(g.Title, "File:"); ok && titleNames(file, p.Name) {
+				return file, nil
+			}
 		}
 	}
 	return "", nil
 }
 
-// titleNames reports whether a photo's title holds one of a place's names. A
-// single short word, such as "Park", says too little to count.
+// distinct reports whether a name says enough to match a photo's title on. A
+// single short word, such as "Park", does not.
+func distinct(words []string) bool {
+	return len(words) > 1 || (len(words) == 1 && len(words[0]) > 6)
+}
+
+// titleNames reports whether a photo's title holds one of a place's names.
 func titleNames(title string, names map[string]string) bool {
 	low := strings.ToLower(title)
 	if !strings.HasSuffix(low, ".jpg") && !strings.HasSuffix(low, ".jpeg") {
@@ -195,8 +213,7 @@ func titleNames(title string, names map[string]string) bool {
 	}
 	words := " " + strings.Join(fold.Words(title), " ") + " "
 	for _, n := range names {
-		w := fold.Words(n)
-		if name := strings.Join(w, " "); (len(w) > 1 || len(name) > 6) && strings.Contains(words, " "+name+" ") {
+		if w := fold.Words(n); distinct(w) && strings.Contains(words, " "+strings.Join(w, " ")+" ") {
 			return true
 		}
 	}
