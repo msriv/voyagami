@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"maps"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -36,43 +38,110 @@ var openLicence = regexp.MustCompile(`(?i)^(cc0|cc[ -]by([ -]sa)?[ -]\d|public d
 
 type photoInfo struct{ thumb, page, author, licence string }
 
-// itemPhotos returns the photo file and the number of Wikipedia articles of each Wikidata item.
-func (im *Importer) itemPhotos(ctx context.Context, items []string) (files map[string]string, articles map[string]int, err error) {
-	files, articles = map[string]string{}, map[string]int{}
+// item is what we use of a Wikidata item.
+type item struct {
+	file     string   // photo on Commons, without "File:"
+	articles int      // how many Wikipedias write about it
+	names    []string // folded labels
+	lat, lng float64  // only for items found by position
+}
+
+// itemsNear lists the Wikidata items around a city, with their positions.
+func (im *Importer) itemsNear(ctx context.Context, c cities.City) (map[string]item, error) {
+	body, err := im.post(ctx, im.Wikidata, url.Values{
+		"action": {"query"}, "format": {"json"}, "formatversion": {"2"}, "list": {"geosearch"},
+		"gsradius": {fmt.Sprintf("%.0f", min(c.Radius, 10000))}, "gslimit": {"500"}, "gscoord": {fmt.Sprintf("%f|%f", c.Lat, c.Lng)},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("wikidata nearby: %w", err)
+	}
+	var out struct {
+		Query struct {
+			Geosearch []struct {
+				Title    string
+				Lat, Lon float64
+			}
+		}
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, fmt.Errorf("wikidata nearby: %w", err)
+	}
+	items := map[string]item{}
+	for _, g := range out.Query.Geosearch {
+		items[g.Title] = item{lat: g.Lat, lng: g.Lon}
+	}
+	return items, nil
+}
+
+// describe fills in the photo, articles and names of Wikidata items, by ID.
+func (im *Importer) describe(ctx context.Context, found map[string]item, lang string) error {
+	items := slices.Sorted(maps.Keys(found))
 	for len(items) > 0 {
 		n := min(wikiBatch, len(items))
 		body, err := im.post(ctx, im.Wikidata, url.Values{
-			"action": {"wbgetentities"}, "format": {"json"}, "props": {"claims|sitelinks"}, "ids": {strings.Join(items[:n], "|")},
+			"action": {"wbgetentities"}, "format": {"json"}, "props": {"claims|sitelinks|labels"}, "languages": {"en|" + lang}, "ids": {strings.Join(items[:n], "|")},
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("wikidata: %w", err)
+			return fmt.Errorf("wikidata: %w", err)
 		}
 		var out struct {
 			Entities map[string]struct {
-				Claims map[string][]struct {
+				// Each is [] and not {} when empty.
+				Claims, Sitelinks, Labels json.RawMessage
+			}
+		}
+		if err := json.Unmarshal(body, &out); err != nil {
+			return fmt.Errorf("wikidata: %w", err)
+		}
+		for id, e := range out.Entities {
+			it := found[id]
+			var links map[string]json.RawMessage
+			var labels map[string]struct{ Value string }
+			var claims struct {
+				P18 []struct {
 					Mainsnak struct {
 						Datavalue struct{ Value json.RawMessage }
 					}
 				}
-				Sitelinks map[string]json.RawMessage
 			}
-		}
-		if err := json.Unmarshal(body, &out); err != nil {
-			return nil, nil, fmt.Errorf("wikidata: %w", err)
-		}
-		for id, e := range out.Entities {
-			articles[id] = len(e.Sitelinks)
-			if p18 := e.Claims["P18"]; len(p18) > 0 {
+			// [] does not fit and leaves them empty, which is right.
+			_ = json.Unmarshal(e.Claims, &claims)
+			_ = json.Unmarshal(e.Sitelinks, &links)
+			_ = json.Unmarshal(e.Labels, &labels)
+			it.articles = len(links)
+			for _, l := range labels {
+				it.names = append(it.names, strings.Join(fold.Words(l.Value), " "))
+			}
+			if p18 := claims.P18; len(p18) > 0 {
 				var file string
 				if json.Unmarshal(p18[0].Mainsnak.Datavalue.Value, &file) == nil && file != "" {
-					files[id] = file
+					it.file = file
 				}
 			}
+			found[id] = it
 		}
 		items = items[n:]
 	}
-	return files, articles, nil
+	return nil
 }
+
+// match finds the item with one of a place's names within 300 m of it.
+func match(p model.CatalogPlace, near map[string]item) string {
+	best := ""
+	for id, it := range near {
+		if (it.lat == 0 && it.lng == 0) || !close300(p, it) {
+			continue
+		}
+		for _, n := range p.Name {
+			if slices.Contains(it.names, strings.Join(fold.Words(n), " ")) && (best == "" || it.articles > near[best].articles || (it.articles == near[best].articles && id < best)) {
+				best = id
+			}
+		}
+	}
+	return best
+}
+
+func close300(p model.CatalogPlace, it item) bool { return near(p.Lat, p.Lng, it.lat, it.lng, 300) }
 
 type renamed []struct{ From, To string }
 
@@ -167,14 +236,12 @@ func (im *Importer) photoInfos(ctx context.Context, files []string) (map[string]
 
 // photoNamed finds a Commons photo whose title holds a place's name, for
 // places that Wikidata has no photo for: first one taken within 300 m, then one
-// that also mentions the city.
+// that also mentions the city. It costs up to two calls, so ask for few places.
 func (im *Importer) photoNamed(ctx context.Context, p model.CatalogPlace, city string) (string, error) {
 	lists := []url.Values{{"list": {"geosearch"}, "gsnamespace": {"6"}, "gsradius": {"300"}, "gslimit": {"200"}, "gscoord": {fmt.Sprintf("%f|%f", p.Lat, p.Lng)}}}
-	for _, n := range p.Name {
-		if distinct(fold.Words(n)) {
-			lists = append(lists, url.Values{"list": {"search"}, "srnamespace": {"6"}, "srlimit": {"20"}, "srprop": {""},
-				"srsearch": {fmt.Sprintf(`intitle:"%s" "%s"`, strings.ReplaceAll(n, `"`, " "), city)}})
-		}
+	if n := p.DisplayName("en"); distinct(fold.Words(n)) {
+		lists = append(lists, url.Values{"list": {"search"}, "srnamespace": {"6"}, "srlimit": {"20"}, "srprop": {""},
+			"srsearch": {fmt.Sprintf(`intitle:"%s" "%s"`, strings.ReplaceAll(n, `"`, " "), city)}})
 	}
 	if len(lists) == 1 {
 		return "", nil // no name that a title could be matched on

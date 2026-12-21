@@ -10,12 +10,12 @@ The workflow runs `infra/scripts/import-places-dev.sh`: it builds the API image,
 
 ## Where the data comes from
 
-| Data                                                 | Source                                                                                                                                 | Licence                                                         |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Names, positions, addresses, opening hours, cuisines | OpenStreetMap, through Overpass                                                                                                        | ODbL 1.0                                                        |
-| Which photo belongs to a place                       | Wikidata, by the ID on the OpenStreetMap place; else a Commons photo with the name in its title, taken within 300 m or naming the city | CC0                                                             |
-| Photos                                               | Wikimedia Commons, 960 px copies                                                                                                       | per photo; only CC0, CC BY, CC BY-SA and public domain are kept |
-| City photos                                          | The lead photo of a landmark's English Wikipedia article, else of the city's best known place                                          | same                                                            |
+| Data                                                 | Source                                                                                                                                     | Licence                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Names, positions, addresses, opening hours, cuisines | OpenStreetMap, through Overpass                                                                                                            | ODbL 1.0                                                        |
+| Which photo belongs to a place                       | Wikidata, by the ID on the OpenStreetMap place, or by name within 300 m; for up to 40 sights and activities per city also Commons, by name | CC0                                                             |
+| Photos                                               | Wikimedia Commons, 960 px copies                                                                                                           | per photo; only CC0, CC BY, CC BY-SA and public domain are kept |
+| City photos                                          | The lead photo of a landmark's English Wikipedia article, else of the city's best known place                                              | same                                                            |
 
 No source needs a key or an account, and none charges. Each field keeps its source and licence, each photo its author, licence and page.
 
@@ -26,6 +26,8 @@ Up to 520 places per city, the best described first: 200 to eat, 120 to see, 60 
 ## Search by name
 
 `GET /v1/places/search` looks in the imported places first. With fewer than five matches it also asks [Photon](https://github.com/komoot/photon), a free search on OpenStreetMap, at its public server or at `PHOTON_URL`. The public server is for reasonable use and promises nothing, so run our own before launch. Google is not used for search (VOY-238). The app credits OpenStreetMap under the results.
+
+Wikimedia slows down clients that ask a lot. The import groups its questions, logs `told to wait` when it is slowed down, and gives up the name search for a city rather than the city.
 
 ## Add a city
 

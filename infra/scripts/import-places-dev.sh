@@ -23,6 +23,14 @@ gcloud auth configure-docker "$registry" --quiet >/dev/null
 docker build --platform linux/amd64 -t "$image" "$root/services/api"
 docker push "$image"
 
+# A run whose workflow was cancelled keeps going on its own; two at once would
+# only slow each other down.
+gcloud run jobs executions list --job "$JOB" --project "$PROJECT_ID" --region "$REGION" \
+  --filter 'status.runningCount>0' --format 'value(metadata.name)' 2>/dev/null |
+  while read -r running; do
+    gcloud run jobs executions cancel "$running" --project "$PROJECT_ID" --region "$REGION" --quiet
+  done
+
 args="$(IFS=,; echo "$*")"
 gcloud run jobs deploy "$JOB" \
   --project "$PROJECT_ID" --region "$REGION" --image "$image" \

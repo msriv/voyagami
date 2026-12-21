@@ -49,6 +49,8 @@ const osmAnswer = `{"elements":[
  {"type":"node","id":2,"lat":21.0286,"lon":105.8521,"tags":{"name":"Hồ Hoàn Kiếm","tourism":"attraction"}},
  {"type":"node","id":3,"lat":21.03,"lon":105.85,"tags":{"name":"Phở 10","amenity":"restaurant","cuisine":"pho;noodle","opening_hours":"06:00-14:00","addr:street":"Lý Quốc Sư","addr:housenumber":"10"}},
  {"type":"node","id":4,"lat":21.04,"lon":105.84,"tags":{"name":"Closed licence","tourism":"museum","wikidata":"Q2"}},
+ {"type":"node","id":7,"lat":21.04,"lon":105.84,"tags":{"name":"Bảo tàng Tranh","tourism":"museum"}},
+ {"type":"node","id":8,"lat":21.05,"lon":105.83,"tags":{"name":"Phở 10","tourism":"museum"}},
  {"type":"node","id":5,"lat":21.04,"lon":105.84,"tags":{"amenity":"cafe"}},
  {"type":"node","id":6,"lat":21.04,"lon":105.84,"tags":{"name":"Bench","amenity":"bench"}}]}`
 
@@ -60,12 +62,18 @@ func TestRun(t *testing.T) {
 	mux.HandleFunc("/down", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
 	mux.HandleFunc("/osm", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, osmAnswer) })
 	mux.HandleFunc("/wikidata", func(w http.ResponseWriter, r *http.Request) {
-		if r.FormValue("ids") != "Q1|Q2" {
+		if r.FormValue("list") == "geosearch" { // Q3 is the museum's item, which OpenStreetMap does not link; Q4 has its name but is far away
+			_, _ = io.WriteString(w, `{"query":{"geosearch":[{"title":"Q3","lat":21.0401,"lon":105.8401},{"title":"Q4","lat":21.09,"lon":105.84}]}}`)
+			return
+		}
+		if r.FormValue("ids") != "Q1|Q2|Q3|Q4" {
 			t.Errorf("ids %q", r.FormValue("ids"))
 		}
 		_, _ = io.WriteString(w, `{"entities":{
-			"Q1":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Lake_a.jpg"}}}]},"sitelinks":{"enwiki":{}}},
-			"Q2":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Secret.jpg"}}}]},"sitelinks":{}}}}`)
+			"Q1":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Lake_a.jpg"}}}]},"sitelinks":{"enwiki":{}},"labels":{"en":{"value":"Hoan Kiem Lake"}}},
+			"Q2":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Secret.jpg"}}}]},"sitelinks":[],"labels":[]},
+			"Q3":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Pho 10 in Hanoi.jpg"}}}]},"sitelinks":[],"labels":{"vi":{"value":"Bảo tàng Tranh"}}},
+			"Q4":{"claims":[],"sitelinks":{"a":{},"b":{}},"labels":{"vi":{"value":"Bảo tàng Tranh"}}}}}`)
 	})
 	mux.HandleFunc("/wikipedia", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"query":{"pages":[{"pageimage":"Lake_a.jpg"}]}}`)
@@ -109,8 +117,8 @@ func TestRun(t *testing.T) {
 		}
 	}
 
-	if len(st.places) != 3 {
-		t.Fatalf("%d places, want 3 (the doubled lake, the nameless cafe and the bench must go): %v", len(st.places), st.places)
+	if len(st.places) != 5 {
+		t.Fatalf("%d places, want 5 (the doubled lake, the nameless cafe and the bench must go): %v", len(st.places), st.places)
 	}
 	lake := st.places["osm-w1"]
 	if len(lake.Photos) != 1 || lake.Photos[0].Attribution != "Ann & Bo, CC BY-SA 4.0, Wikimedia Commons" ||
@@ -125,8 +133,13 @@ func TestRun(t *testing.T) {
 	if pho.Group != model.GroupEat || len(pho.Hours) != 7 || pho.Address != "10 Lý Quốc Sư" || !reflect.DeepEqual(pho.Tags, []string{"foodTrails", "noodle", "pho"}) {
 		t.Errorf("pho %+v", pho)
 	}
-	if len(pho.Photos) != 1 || pho.Photos[0].Attribution != "Unknown author, CC0, Wikimedia Commons" {
-		t.Errorf("photo found by name and city: %+v", pho.Photos)
+	if len(pho.Photos) != 0 {
+		t.Errorf("restaurants are not looked up one by one: %+v", pho.Photos)
+	}
+	for id, how := range map[string]string{"osm-n7": "an item nearby with its name", "osm-n8": "its name and city"} {
+		if ph := st.places[id].Photos; len(ph) != 1 || ph[0].Attribution != "Unknown author, CC0, Wikimedia Commons" {
+			t.Errorf("photo found by %s: %+v", how, ph)
+		}
 	}
 	if got := st.places["osm-n4"]; len(got.Photos) != 0 {
 		t.Errorf("a photo without an open licence was kept: %+v", got.Photos)
