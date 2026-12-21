@@ -13,10 +13,12 @@ import (
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
+
+	"github.com/msriv/voyagami/services/api/internal/vertex"
 )
 
 // DefaultModel is used when no model is configured.
-const DefaultModel = "gemini-2.5-flash"
+const DefaultModel = vertex.DefaultModel
 
 // Vertex reads documents with Gemini on Vertex AI, authenticating with the
 // service's own identity (no key).
@@ -83,6 +85,7 @@ func (v *Vertex) Parse(ctx context.Context, in Input) ([]Candidate, error) {
 		"contents":          []any{map[string]any{"role": "user", "parts": []any{part}}},
 		"generationConfig": map[string]any{
 			"temperature": 0, "responseMimeType": "application/json", "responseSchema": schema,
+			"thinkingConfig": vertex.LowThinking,
 		},
 	})
 	if err != nil {
@@ -95,7 +98,7 @@ func (v *Vertex) Parse(ctx context.Context, in Input) ([]Candidate, error) {
 	}
 	base := v.BaseURL
 	if base == "" {
-		base = fmt.Sprintf("https://%s-aiplatform.googleapis.com", v.Location)
+		base = vertex.Host(v.Location)
 	}
 	url := fmt.Sprintf("%s/v1/projects/%s/locations/%s/publishers/google/models/%s:generateContent",
 		base, v.Project, v.Location, model)

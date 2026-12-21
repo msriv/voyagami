@@ -53,7 +53,7 @@ type Config struct {
 const minAuthSecret = 32
 
 const (
-	defaultVertexModel     = "gemini-2.5-flash"
+	defaultVertexModel     = "gemini-3.8-flash"
 	defaultPort            = 8080
 	defaultShutdownTimeout = 10 * time.Second
 	defaultRequestTimeout  = 30 * time.Second
