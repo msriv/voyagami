@@ -101,7 +101,14 @@ export default tseslint.config(
   {
     // Metro, Babel and Jest read these as CommonJS.
     files: ["**/*.config.js"],
-    languageOptions: { globals: { module: "writable" } },
+    languageOptions: {
+      globals: {
+        module: "writable",
+        require: "readonly",
+        __dirname: "readonly",
+        process: "readonly",
+      },
+    },
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 );

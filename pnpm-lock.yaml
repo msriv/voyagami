@@ -134,6 +134,9 @@ importers:
       react-native-maps:
         specifier: 1.29.11
         version: 1.29.11(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+      react-native-purchases:
+        specifier: ^12.4.0
+        version: 12.4.0(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-safe-area-context:
         specifier: ^5.10.1
         version: 5.10.1(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -2104,6 +2107,15 @@ packages:
   '@redocly/openapi-core@1.34.22':
     resolution: {integrity: sha512-dEyx4uHh6Pc6ZkdU9Xe8rA4h12Odq6QKU/fqseBn07xwVwskhHiF3KHhqmw5BR+jAiFTvKTmwCafFql/k1pSzA==}
     engines: {node: '>=18.17.0', npm: '>=9.5.0'}
+
+  '@revenuecat/purchases-js-hybrid-mappings@21.12.0':
+    resolution: {integrity: sha512-qC2bpVUXqGr22QXd+KoehQ5SWOecuBvIaMD6s/SfOVB0zDy3sRZ5niIA1u/Fc6HwhZRfqEyZakR2+mqpDiNztg==}
+
+  '@revenuecat/purchases-js@1.84.0':
+    resolution: {integrity: sha512-okGuo1iIpxGfrWP+muiMW2MY/uKRv1Uau2SlA8J5QcecSrgTYxK3w0QEGpXNByu5oECN37fZFU9mdAAJJumzZg==}
+
+  '@revenuecat/purchases-typescript-internal@21.12.0':
+    resolution: {integrity: sha512-eheFmnaG4cqlUXa4zDtPU1qHXIWbqu/V0a3230tYJcyJ3xbISHcGvuc5Iv10kEpIqppYY97PjoYh3aidzxj7dw==}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     resolution: {integrity: sha512-aWR+XKH9+rW7m5fWq/5360J3mHycrx/o6xZM2DQFdJnTMdyP7/WzxPjhtLbVWdKo2y612/4U1bWqb3HQhiF7vg==}
@@ -6011,6 +6023,16 @@ packages:
       react-native-web:
         optional: true
 
+  react-native-purchases@12.4.0:
+    resolution: {integrity: sha512-Y7chY7fMjGVJhmgVMKSWx/ElSmB8kDGE2Q73V+78E8xkVCkHMxN3MbivLocVk/XJG1E13I/Xi58lNpzqdSSQUA==}
+    peerDependencies:
+      react: '>= 16.6.3'
+      react-native: '>= 0.88.0'
+      react-native-web: '*'
+    peerDependenciesMeta:
+      react-native-web:
+        optional: true
+
   react-native-reanimated@4.7.1:
     resolution: {integrity: sha512-HviDFSZ6V4KTRsrLS6hRbBJ4j63l/L8a5az0EoWdJwaMLYnBNyYISTDxwXpEYkMbAbLzCMCviIdiOxXHYQWcNA==}
     peerDependencies:
@@ -9632,6 +9654,14 @@ snapshots:
       yaml-ast-parser: 0.0.43
     transitivePeerDependencies:
       - supports-color
+
+  '@revenuecat/purchases-js-hybrid-mappings@21.12.0':
+    dependencies:
+      '@revenuecat/purchases-js': 1.84.0
+
+  '@revenuecat/purchases-js@1.84.0': {}
+
+  '@revenuecat/purchases-typescript-internal@21.12.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     optional: true
@@ -14325,6 +14355,15 @@ snapshots:
   react-native-maps@1.29.11(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       '@types/geojson': 7946.0.16
+      react: 19.3.0
+      react-native: 0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
+    optionalDependencies:
+      react-native-web: 0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+
+  react-native-purchases@12.4.0(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+    dependencies:
+      '@revenuecat/purchases-js-hybrid-mappings': 21.12.0
+      '@revenuecat/purchases-typescript-internal': 21.12.0
       react: 19.3.0
       react-native: 0.88.0(@babel/core@7.29.7)(@react-native/metro-config@0.88.0(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
     optionalDependencies:

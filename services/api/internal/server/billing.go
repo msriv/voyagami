@@ -57,15 +57,15 @@ func (h *handlers) mountBilling(mux *http.ServeMux) {
 // "paid" marks any money taken; the funnel counts each person's first one.
 func billingEventNames(ev billing.Event) []string {
 	switch ev.Type {
-	case "INITIAL_PURCHASE":
-		switch {
-		case ev.IsTripPass():
+	case "NON_RENEWING_PURCHASE":
+		if ev.IsTripPass() {
 			return []string{"trip_pass_bought", "paid"}
-		case ev.PeriodType == "TRIAL":
-			return []string{"trial_started"}
-		default:
-			return []string{"subscription_started", "paid"}
 		}
+	case "INITIAL_PURCHASE":
+		if ev.PeriodType == "TRIAL" {
+			return []string{"trial_started"}
+		}
+		return []string{"subscription_started", "paid"}
 	case "RENEWAL":
 		return []string{"subscription_renewed", "paid"}
 	case "CANCELLATION":

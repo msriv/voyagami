@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 
 import { useAuth } from "@/auth";
 
@@ -11,7 +12,7 @@ export interface TripPlan {
   pass: { boughtBy: string; endsOn?: string } | undefined;
 }
 
-/** The server decides; this only reflects its answer for the trip. */
+/** The server decides; this only reflects its answer for the trip. Asks again on every return to the screen, so a new pass shows. */
 export function useTripPlan(tripId: string): TripPlan {
   const { api } = useAuth();
   const [state, setState] = useState<TripPlan>({
@@ -20,18 +21,20 @@ export function useTripPlan(tripId: string): TripPlan {
     pass: undefined,
   });
 
-  useEffect(() => {
-    api
-      .unwrap(api.GET("/v1/trips/{tripId}/entitlements", { params: { path: { tripId } } }))
-      .then((e) =>
-        setState({
-          plan: e.plan,
-          readOnly: Object.values(e.features).some((f) => f.readOnly),
-          pass: e.pass,
-        }),
-      )
-      .catch(() => setState({ plan: undefined, readOnly: false, pass: undefined }));
-  }, [api, tripId]);
+  useFocusEffect(
+    useCallback(() => {
+      api
+        .unwrap(api.GET("/v1/trips/{tripId}/entitlements", { params: { path: { tripId } } }))
+        .then((e) =>
+          setState({
+            plan: e.plan,
+            readOnly: Object.values(e.features).some((f) => f.readOnly),
+            pass: e.pass,
+          }),
+        )
+        .catch(() => setState({ plan: undefined, readOnly: false, pass: undefined }));
+    }, [api, tripId]),
+  );
 
   return state;
 }

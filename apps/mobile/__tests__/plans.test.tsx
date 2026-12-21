@@ -23,7 +23,10 @@ beforeEach(() => {
 });
 
 let mockPrices: object = {};
-jest.mock("../src/plans/prices", () => ({ usePlanPrices: () => mockPrices }));
+jest.mock("../src/plans/prices", () => ({
+  usePlanPrices: () => mockPrices,
+  PlanPricesProvider: ({ children }: { children: unknown }) => children,
+}));
 
 const entitlements = (plan: string) => ({
   "GET /v1/me/entitlements": () => json(200, { plan, features: {} }),
@@ -93,6 +96,118 @@ describe("Plans", () => {
     expect(await screen.findByLabelText("Upcoming trips: Free, 2. Plus, No limit.")).toBeTruthy();
     expect(screen.getByLabelText("Recap length: Free, 30 seconds. Plus, No limit.")).toBeTruthy();
     expect(screen.getByLabelText("Dark mode: Free, Not included. Plus, Included.")).toBeTruthy();
+  });
+});
+
+const store = {
+  plusMonthly: "$3.49",
+  plusYearly: "$24.99",
+  pass: { weekend: "$2.99", week: "$4.99", long: "$6.99" },
+};
+const trip = (id: string, title: string, dates: object) => ({
+  id,
+  title,
+  ownerId: "u1",
+  destinations: [],
+  dates,
+  timeZone: "Asia/Ho_Chi_Minh",
+  settlementCurrency: "VND",
+  status: "planned",
+  role: "owner",
+});
+
+describe("Buying", () => {
+  it("buys yearly Plus, and shows it only once the server says so", async () => {
+    let plus = false;
+    const buy = jest.fn(() => {
+      plus = true;
+      return Promise.resolve("bought");
+    });
+    mockPrices = { ...store, buy };
+    mockApi({
+      "GET /v1/me/entitlements": () =>
+        json(200, {
+          plan: plus ? "plus" : "free",
+          features: {},
+          ...(plus
+            ? { subscription: { state: "subscribed", willRenew: true, billingIssue: false } }
+            : {}),
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/plans" });
+    // This store gives no trial, so the screen promises none.
+    expect(await screen.findByLabelText("Per year: $24.99")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Get yearly Plus" }));
+    expect(await screen.findByText(/Plus is on/)).toBeTruthy();
+    expect(buy).toHaveBeenCalledWith({ product: "plus_yearly" });
+    // A subscriber is not offered a second subscription.
+    expect(screen.queryByRole("button", { name: "Get monthly Plus" })).toBeNull();
+  });
+
+  it("buys a pass for the chosen trip, from the trips its length fits", async () => {
+    let pass = false;
+    const buy = jest.fn(() => {
+      pass = true;
+      return Promise.resolve("bought");
+    });
+    mockPrices = { ...store, buy };
+    mockApi({
+      ...entitlements("free"),
+      "GET /v1/trips": () =>
+        json(200, {
+          trips: [
+            trip("t1", "Vietnam", { start: "2099-03-01", end: "2099-03-07" }),
+            trip("t2", "Goa", { start: "2099-04-01", end: "2099-04-02" }),
+            trip("t3", "Old week", { start: "2020-03-01", end: "2020-03-07" }),
+          ],
+        }),
+      "GET /v1/trips/t1/entitlements": () =>
+        json(200, {
+          plan: pass ? "pass" : "free",
+          features: {},
+          ...(pass ? { pass: { boughtBy: "u1" } } : {}),
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/plans" });
+    await fireEvent.press(await screen.findByLabelText("Week, 5 to 10 days: $4.99"));
+    const choice = await screen.findByLabelText("Buy the Week pass for Vietnam: $4.99");
+    expect(screen.queryByText("Goa")).toBeNull();
+    expect(screen.queryByText("Old week")).toBeNull();
+    await fireEvent.press(choice);
+    expect(await screen.findByText(/on for your whole crew/)).toBeTruthy();
+    expect(buy).toHaveBeenCalledWith({ product: "trip_pass_week", tripId: "t1" });
+  });
+
+  it("does not sell a pass for a trip that is already covered", async () => {
+    const buy = jest.fn();
+    mockPrices = { ...store, buy };
+    mockApi({
+      ...entitlements("free"),
+      "GET /v1/trips": () => json(200, { trips: [trip("t1", "Goa", { flexible: { days: 3 } })] }),
+      "GET /v1/trips/t1/entitlements": () => json(200, { plan: "plus", features: {} }),
+    });
+    await renderRouter(routes, { initialUrl: "/plans" });
+    await fireEvent.press(await screen.findByLabelText("Weekend, up to 4 days: $2.99"));
+    await fireEvent.press(await screen.findByLabelText("Buy the Weekend pass for Goa: $2.99"));
+    expect(await screen.findByText(/nothing to buy/)).toBeTruthy();
+    expect(buy).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet on cancel and speaks plainly on failure", async () => {
+    const buy = jest
+      .fn()
+      .mockResolvedValueOnce("cancelled")
+      .mockRejectedValueOnce(new Error("store"));
+    mockPrices = { ...store, buy };
+    mockApi(entitlements("free"));
+    await renderRouter(routes, { initialUrl: "/plans" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Get monthly Plus" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Get monthly Plus" })).toBeEnabled(),
+    );
+    expect(screen.queryByText(/did not go through/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Get monthly Plus" }));
+    expect(await screen.findByText(/did not go through/)).toBeTruthy();
   });
 });
 

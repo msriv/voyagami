@@ -83,3 +83,27 @@ func TestBillingApply(t *testing.T) {
 		t.Fatal("refund must remove the pass")
 	}
 }
+
+// A trial started in the store turns into a paid subscription, so the person
+// must be told it renews. Cancelling it during the trial stops that.
+func TestStoreTrialRenews(t *testing.T) {
+	c := testClient(t)
+	ctx := testCtx(t)
+	b := NewBilling(c)
+	uid := model.NewID()
+	now := time.Now()
+	for _, step := range []struct {
+		typ    string
+		renews bool
+	}{{"INITIAL_PURCHASE", true}, {"CANCELLATION", false}} {
+		now = now.Add(time.Second)
+		e := billing.Event{ID: step.typ + uid, Type: step.typ, UID: uid, ProductID: "plus_yearly", PeriodType: "TRIAL", At: now, ExpiresAt: now.Add(7 * 24 * time.Hour)}
+		if err := b.Apply(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+		a, err := NewEntitlements(c).AccountPlan(ctx, uid)
+		if err != nil || !a.Plus || a.Sub == nil || !a.Sub.Trial || a.Sub.WillRenew != step.renews {
+			t.Fatalf("after %s: %+v, %v", step.typ, a.Sub, err)
+		}
+	}
+}

@@ -1,6 +1,6 @@
 # Running the app on a phone or simulator
 
-D phases use the **development build**: the Voyagami app with the Expo dev client inside. It loads your code from Metro on your computer, so you can change code and see it on the phone. Expo Go is not used because the app will add native modules (maps, push, purchases) that Expo Go does not include.
+D phases use the **development build**: the Voyagami app with the Expo dev client inside. It loads your code from Metro on your computer, so you can change code and see it on the phone. Expo Go is not used because the app will add native modules (maps, push) that Expo Go does not include.
 
 You need Node 22 and pnpm (see the [README](../README.md)). Run `make setup` first.
 
@@ -15,7 +15,9 @@ pnpm --filter @voyagami/mobile phone
 
 Scan the QR code with the phone (Camera on iPhone, Expo Go on Android). The phone and computer must be on the same Wi-Fi; add `--tunnel` if they cannot connect. The script points the app at the deployed dev API (`voyagami-api` on Cloud Run), so there is nothing to run locally. Sign in with any phone number and the code `123456`.
 
-Dev sign-in tokens stop working whenever the API restarts or scales to zero after being idle (VOY-211), so you may be asked to sign in again. Maps, push and purchases need the development build below.
+Dev sign-in tokens stop working whenever the API restarts or scales to zero after being idle (VOY-211), so you may be asked to sign in again. Maps and push need the development build below.
+
+**Purchases (VOY-188)** work in Expo Go with RevenueCat's Test Store: set `EXPO_PUBLIC_REVENUECAT_API_KEY` to the `test_` key. No money moves. The store shows its own test dialog, and Plus or the Trip Pass turns on when the webhook reaches the API. Test subscriptions renew fast (monthly every 5 minutes, yearly every hour), five times, then end. Google Play or App Store purchases, free trials and restoring on a new phone need a real build with that store's key. RevenueCat closes a release build that holds a Test Store key, so the app ignores such a key there.
 
 ## Fastest: a simulator or emulator on your computer
 

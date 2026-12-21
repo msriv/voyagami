@@ -59,6 +59,8 @@ export default function TrialEndScreen() {
   }, [api]);
 
   const ending = me?.subscription?.state === "trial";
+  // A trial started in the store becomes a paid subscription unless the person cancels it there.
+  const renews = ending && Boolean(me?.subscription?.willRenew);
   const ended = !ending && me?.plan !== "plus" && Boolean(me?.trialEndedAt);
   const when = ending ? me?.subscription?.endsAt : me?.trialEndedAt;
   const date = when ? formatDate(new Date(when), locale, { withYear: true }) : undefined;
@@ -123,13 +125,19 @@ export default function TrialEndScreen() {
 
         {ending || ended ? (
           <>
-            <Button label={keepLabel} onPress={() => router.push("/plans")} />
+            <Button label={keepLabel} onPress={() => (renews ? close() : router.push("/plans"))} />
             <Button
-              label={t(ending ? "trialEnd.goFree" : "trialEnd.stayFree")}
+              label={t(
+                renews ? "trialEnd.cancel" : ending ? "trialEnd.goFree" : "trialEnd.stayFree",
+              )}
               variant="ghost"
-              onPress={close}
+              onPress={() => (renews ? router.push("/manage-subscription") : close())}
             />
-            {ending ? <Text variant="caption">{t("trialEnd.noCharge")}</Text> : null}
+            {ending ? (
+              <Text variant="caption">
+                {t(renews ? "trialEnd.willCharge" : "trialEnd.noCharge")}
+              </Text>
+            ) : null}
           </>
         ) : (
           <Button label={t("trialEnd.done")} variant="secondary" onPress={close} />

@@ -75,7 +75,7 @@ func TestBillingEventNames(t *testing.T) {
 	}{
 		{billing.Event{Type: "INITIAL_PURCHASE", PeriodType: "TRIAL", ProductID: "plus_month"}, "trial_started"},
 		{billing.Event{Type: "INITIAL_PURCHASE", PeriodType: "NORMAL", ProductID: "plus_year"}, "subscription_started paid"},
-		{billing.Event{Type: "INITIAL_PURCHASE", ProductID: "voyagami_trip_pass"}, "trip_pass_bought paid"},
+		{billing.Event{Type: "NON_RENEWING_PURCHASE", ProductID: "trip_pass_week"}, "trip_pass_bought paid"},
 		{billing.Event{Type: "RENEWAL", ProductID: "plus_month"}, "subscription_renewed paid"},
 		{billing.Event{Type: "CANCELLATION", CancelReason: "CUSTOMER_SUPPORT"}, "purchase_refunded"},
 		{billing.Event{Type: "CANCELLATION", CancelReason: "UNSUBSCRIBE"}, "subscription_cancelled"},

@@ -111,7 +111,9 @@ Ask and the booking import endpoint call Gemini (`gemini-3.8-flash`, low thinkin
 
 ## RevenueCat webhook
 
-RevenueCat tells the API about purchases at `POST /v1/billing/revenuecat` with a shared secret in the `Authorization` header. `apply.sh` prints the value to paste (`Bearer <revenuecat-webhook-secret>`). In RevenueCat (sandbox project from VOY-85), point the webhook at `<api url>/v1/billing/revenuecat` and paste that value. The app must set the RevenueCat user ID to the account ID, and set a `tripId` attribute before a Trip Pass purchase.
+RevenueCat tells the API about purchases at `POST /v1/billing/revenuecat` with a shared secret in the `Authorization` header. `apply.sh` prints the value to paste (`Bearer <revenuecat-webhook-secret>`). In RevenueCat (sandbox project from VOY-85), point the webhook at `<api url>/v1/billing/revenuecat` and paste that value. The app must set the RevenueCat user ID to the account ID, and set a `tripId` attribute before a Trip Pass purchase (`apps/mobile/src/plans/PurchasesProvider.tsx` does both).
+
+The app reads its RevenueCat key from `EXPO_PUBLIC_REVENUECAT_API_KEY`. For the published app that is a GitHub repository variable (Settings, Secrets and variables, Actions, Variables) holding the **Test Store** key (`test_...`), never a secret key (`sk_...`). A change to the variable reaches the app with the next "Publish app (EAS Update)" run. Without it the app works and purchases stay off.
 
 ## Scheduled jobs
 

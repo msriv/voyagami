@@ -6,6 +6,21 @@ jest.mock("expo-notifications", () => ({
   requestPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),
 }));
 
+// The store SDK is native too. Without a key the app never calls it.
+jest.mock("react-native-purchases", () => ({
+  __esModule: true,
+  PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: "1", PAYMENT_PENDING_ERROR: "20" },
+  default: {
+    isConfigured: jest.fn(() => Promise.resolve(false)),
+    configure: jest.fn(),
+    logIn: jest.fn(() => Promise.resolve()),
+    getOfferings: jest.fn(),
+    setAttributes: jest.fn(() => Promise.resolve()),
+    purchasePackage: jest.fn(() => Promise.resolve()),
+    restorePurchases: jest.fn(() => Promise.resolve()),
+  },
+}));
+
 // The native map has no JS implementation; screens only need it to render children.
 jest.mock("react-native-maps", () => {
   const { View, Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
