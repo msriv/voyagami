@@ -1,6 +1,7 @@
 package firestorerepo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -12,9 +13,11 @@ import (
 	"cloud.google.com/go/firestore"
 	"google.golang.org/api/iterator"
 
+	"github.com/msriv/voyagami/services/api/internal/cities"
 	"github.com/msriv/voyagami/services/api/internal/fold"
 	"github.com/msriv/voyagami/services/api/internal/geohash"
 	"github.com/msriv/voyagami/services/api/internal/model"
+	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 )
 
@@ -154,10 +157,10 @@ func placeDocFrom(p model.CatalogPlace) catalogDoc {
 //
 // shortcut: a place that leaves a later import stays in the catalogue, because
 // trips may point at it; add a clean-up when imports run on a schedule (P1).
-func (c *Catalog) PutPlaces(ctx context.Context, places []model.CatalogPlace) error {
+func (c *Catalog) PutPlaces(ctx context.Context, list []model.CatalogPlace) error {
 	w := c.client.BulkWriter(ctx)
-	jobs := make([]*firestore.BulkWriterJob, 0, len(places))
-	for _, p := range places {
+	jobs := make([]*firestore.BulkWriterJob, 0, len(list))
+	for _, p := range list {
 		j, err := w.Set(c.client.Collection(placesCollection).Doc(p.ID), placeDocFrom(p))
 		if err != nil {
 			return mapErr("queue place", err)
@@ -263,6 +266,73 @@ func (c *Catalog) Nearby(ctx context.Context, q model.NearbyQuery) ([]model.Near
 		return found[:q.Limit], true, nil
 	}
 	return found, false, nil
+}
+
+// searchPool is how many places that share the longest word are compared.
+const searchPool = 300
+
+var _ places.Searcher = (*Catalog)(nil)
+
+// Search finds catalogue places whose names hold a word starting with each
+// word of q, without regard to accents. Nearest first when near is given, else
+// the best described first.
+func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]places.Result, error) {
+	words := fold.Words(q)
+	longest := ""
+	for i, w := range words {
+		if r := []rune(w); len(r) > maxToken {
+			words[i] = string(r[:maxToken])
+		}
+		if len(words[i]) > len(longest) {
+			longest = words[i]
+		}
+	}
+	if longest == "" {
+		return nil, nil
+	}
+	snaps, err := c.client.Collection(placesCollection).Where("nameTokens", "array-contains", longest).Limit(searchPool).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, mapErr("search places", err)
+	}
+	type match struct {
+		p     model.CatalogPlace
+		order float64
+	}
+	var found []match
+	for _, s := range snaps {
+		var d catalogDoc
+		if err := s.DataTo(&d); err != nil {
+			return nil, mapErr("decode place", err)
+		}
+		if slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(d.NameTokens, w) }) {
+			continue
+		}
+		m := match{p: d.place(s.Ref.ID), order: -float64(len(d.Photos) + min(len(d.Hours), 1))}
+		if near != nil {
+			m.order = distanceMeters(near.Lat, near.Lng, d.Location.Lat, d.Location.Lng)
+		}
+		found = append(found, m)
+	}
+	slices.SortStableFunc(found, func(a, b match) int { return cmp.Compare(a.order, b.order) })
+	out := make([]places.Result, 0, len(found))
+	for _, m := range found[:min(places.MaxResults, len(found))] {
+		out = append(out, places.Result{
+			Name: m.p.DisplayName("en"), Address: whereIs(m.p), Lat: m.p.Lat, Lng: m.p.Lng, Category: m.p.Group.StopCategory(),
+		})
+	}
+	return out, nil
+}
+
+// whereIs is the address, or at least the city, so two places with one name can be told apart.
+func whereIs(p model.CatalogPlace) string {
+	city, ok := cities.ByID(p.CityID)
+	switch {
+	case !ok:
+		return p.Address
+	case p.Address == "":
+		return city.Name
+	}
+	return p.Address + ", " + city.Name
 }
 
 // distanceMeters is the great-circle distance between two positions.

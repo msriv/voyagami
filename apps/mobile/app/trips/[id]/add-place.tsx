@@ -180,6 +180,11 @@ export default function AddPlaceScreen() {
             ) : null}
           </Pressable>
         ))}
+        {found.length > 0 ? (
+          <Text variant="caption" color="muted">
+            {t("addPlace.search.credit")}
+          </Text>
+        ) : null}
         <Input
           label={t("addPlace.link.label")}
           value={link}

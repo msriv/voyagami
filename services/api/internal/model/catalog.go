@@ -24,6 +24,23 @@ func ValidPlaceGroup(g PlaceGroup) bool {
 	return false
 }
 
+// StopCategory is the kind of place a stop from this group is, one of PlaceCategories.
+func (g PlaceGroup) StopCategory() string {
+	switch g {
+	case GroupSee:
+		return "sights"
+	case GroupEat:
+		return "food"
+	case GroupStay:
+		return "stay"
+	case GroupDo:
+		return "activity"
+	case GroupShop:
+		return "shopping"
+	}
+	return "other"
+}
+
 // PlacePhoto is an openly licensed photo. Its attribution is shown wherever it is.
 type PlacePhoto struct {
 	URL         string

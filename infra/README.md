@@ -78,12 +78,12 @@ If you created the `trial-reminders` or `account-deletions` scheduler jobs by ha
 
 All values live in Secret Manager. Cloud Run reads `latest` when a revision starts.
 
-| Secret                      | API variable                            | Filled by                                    |
-| --------------------------- | --------------------------------------- | -------------------------------------------- |
-| `auth-secret`               | `AUTH_SECRET` (signs sign-in tokens)    | `apply.sh`, random                           |
-| `jobs-secret`               | `JOBS_SECRET` (bearer for `/v1/jobs/*`) | `apply.sh`, random                           |
-| `revenuecat-webhook-secret` | `REVENUECAT_WEBHOOK_SECRET`             | `apply.sh`, random                           |
-| `google-maps-server-key`    | `PLACES_API_KEY`                        | you (API key restricted to Places API (New)) |
+| Secret                      | API variable                            | Filled by                                                      |
+| --------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| `auth-secret`               | `AUTH_SECRET` (signs sign-in tokens)    | `apply.sh`, random                                             |
+| `jobs-secret`               | `JOBS_SECRET` (bearer for `/v1/jobs/*`) | `apply.sh`, random                                             |
+| `revenuecat-webhook-secret` | `REVENUECAT_WEBHOOK_SECRET`             | `apply.sh`, random                                             |
+| `google-maps-server-key`    | `PLACES_API_KEY`                        | you; the API stopped using it in VOY-238, so any value will do |
 
 To rotate one: `openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add <secret> --data-file=-`, then deploy the API again (and re-run `apply.sh` for `jobs-secret`, so the scheduler gets the new value). Rotating `auth-secret` signs everyone out.
 

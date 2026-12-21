@@ -2,36 +2,71 @@ package places
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
-func TestGoogleSearch(t *testing.T) {
+func TestPhotonSearch(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Goog-Api-Key") != "k" {
-			w.WriteHeader(403)
+		if q := r.URL.Query(); q.Get("q") != "lake" || q.Get("lat") != "21.0000" || q.Get("lon") != "105.0000" {
+			w.WriteHeader(400)
 			return
 		}
-		_, _ = w.Write([]byte(`{"places":[{"displayName":{"text":"Pho 10"},"formattedAddress":"10 Ly Quoc Su","location":{"latitude":21.03,"longitude":105.85},"primaryType":"vietnamese_restaurant"},{"displayName":{"text":""}}]}`))
+		_, _ = w.Write([]byte(`{"features":[
+			{"geometry":{"coordinates":[105.8542,21.0285]},"properties":{"name":"Hoan Kiem Lake","city":"Hanoi","state":"Hanoi","country":"Vietnam","osm_value":"park"}},
+			{"geometry":{"coordinates":[105.85,21.03]},"properties":{"housenumber":"10","street":"Ly Quoc Su","city":"Hanoi","osm_value":"house"}},
+			{"geometry":{"coordinates":[1,1]},"properties":{"country":"Nowhere"}}]}`))
 	}))
 	defer srv.Close()
-	rs, err := Google{Key: "k", URL: srv.URL}.Search(context.Background(), "pho", &Near{Lat: 21, Lng: 105})
-	if err != nil || len(rs) != 1 || rs[0].Name != "Pho 10" || rs[0].Category != "food" || rs[0].Lat != 21.03 {
+	rs, err := Photon{URL: srv.URL}.Search(context.Background(), "lake", &Near{Lat: 21, Lng: 105})
+	if err != nil || len(rs) != 2 {
 		t.Fatalf("got %v %v", rs, err)
 	}
-	if _, err := (Google{Key: "bad", URL: srv.URL}).Search(context.Background(), "pho", nil); err == nil {
-		t.Error("want error on 403")
+	if want := (Result{Name: "Hoan Kiem Lake", Address: "Hanoi, Vietnam", Lat: 21.0285, Lng: 105.8542, Category: "sights"}); rs[0] != want {
+		t.Errorf("got %+v", rs[0])
+	}
+	if rs[1].Name != "10 Ly Quoc Su" || rs[1].Address != "Hanoi" {
+		t.Errorf("address only: %+v", rs[1])
+	}
+	if _, err := (Photon{URL: srv.URL}).Search(context.Background(), "other", nil); err == nil {
+		t.Error("want an error when the server refuses")
 	}
 }
 
-func TestOSMSearch(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`[{"name":"","display_name":"Hoan Kiem Lake, Hanoi","lat":"21.0285","lon":"105.8542","type":"park"}]`))
-	}))
-	defer srv.Close()
-	rs, err := OSM{URL: srv.URL}.Search(context.Background(), "lake", nil)
-	if err != nil || len(rs) != 1 || rs[0].Name != "Hoan Kiem Lake" || rs[0].Category != "sights" || rs[0].Lng != 105.8542 {
-		t.Fatalf("got %v %v", rs, err)
+type stub struct {
+	rs    []Result
+	err   error
+	calls int
+}
+
+func (s *stub) Search(context.Context, string, *Near) ([]Result, error) {
+	s.calls++
+	return s.rs, s.err
+}
+
+func TestOwnFirst(t *testing.T) {
+	ctx := context.Background()
+	lake := Result{Name: "Hoan Kiem Lake", Lat: 21.0285, Lng: 105.852}
+	rest := &stub{rs: []Result{{Name: "hoan kiem lake", Lat: 21.0286, Lng: 105.8521}, {Name: "Hoan Kiem Lake", Lat: 10, Lng: 106}}}
+	rs, err := OwnFirst{&stub{rs: []Result{lake}}, rest}.Search(ctx, "x", nil)
+	if err != nil || len(rs) != 2 || rs[0] != lake || rs[1].Lat != 10 {
+		t.Errorf("merged: %v %v", rs, err)
+	}
+
+	rest.calls = 0
+	if _, err := (OwnFirst{&stub{rs: make([]Result, enoughOwn)}, rest}).Search(ctx, "x", nil); err != nil || rest.calls != 0 {
+		t.Errorf("enough of our own: %v, %d calls outside", err, rest.calls)
+	}
+	down := &stub{err: errors.New("down")}
+	if rs, err := (OwnFirst{&stub{rs: []Result{lake}}, down}).Search(ctx, "x", nil); err != nil || len(rs) != 1 {
+		t.Errorf("outside down: %v %v", rs, err)
+	}
+	if _, err := (OwnFirst{&stub{}, down}).Search(ctx, "x", nil); err == nil {
+		t.Error("nothing found and a searcher down must be an error")
+	}
+	if rs, err := (OwnFirst{&stub{}, &stub{}}).Search(ctx, "x", nil); err != nil || len(rs) != 0 {
+		t.Errorf("no match: %v %v", rs, err)
 	}
 }

@@ -38,8 +38,8 @@ type Config struct {
 	VertexModel    string
 	// MediaBucket is the private bucket for booking files. Empty turns the file routes off.
 	MediaBucket string
-	// PlacesAPIKey is the Google Places key (VOY-7). Empty means dev falls back to OpenStreetMap search.
-	PlacesAPIKey string
+	// PhotonURL is the Photon server for place search. Empty means the public one.
+	PhotonURL string
 	// RevenueCatWebhookSecret is the Authorization value RevenueCat sends with
 	// each webhook. Empty turns the webhook off.
 	RevenueCatWebhookSecret string
@@ -105,7 +105,7 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.AuthSecret = getenv("AUTH_SECRET")
 	cfg.VertexLocation = getenv("VERTEX_LOCATION")
 	cfg.VertexModel = getenv("VERTEX_MODEL")
-	cfg.PlacesAPIKey = getenv("PLACES_API_KEY")
+	cfg.PhotonURL = getenv("PHOTON_URL")
 	cfg.MediaBucket = getenv("MEDIA_BUCKET")
 	cfg.RevenueCatWebhookSecret = getenv("REVENUECAT_WEBHOOK_SECRET")
 	cfg.JobsSecret = getenv("JOBS_SECRET")

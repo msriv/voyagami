@@ -316,19 +316,10 @@ func placeTo(p model.PlaceRef) api.PlaceRef {
 	return out
 }
 
-// stopCategory maps a catalogue group to the kinds of place a stop can be.
-var stopCategory = map[model.PlaceGroup]api.PlaceRefCategory{
-	model.GroupSee: "sights", model.GroupEat: "food", model.GroupStay: "stay",
-	model.GroupDo: "activity", model.GroupShop: "shopping", model.GroupNightlife: "other",
-}
-
 // catalogRef is a catalogue place as a stop shows it.
 func catalogRef(p model.CatalogPlace) api.PlaceRef {
-	name, category := p.DisplayName("en"), stopCategory[p.Group]
-	out := api.PlaceRef{PlaceId: &p.ID, Name: &name, Lat: &p.Lat, Lng: &p.Lng}
-	if category != "" {
-		out.Category = &category
-	}
+	name, category := p.DisplayName("en"), api.PlaceRefCategory(p.Group.StopCategory())
+	out := api.PlaceRef{PlaceId: &p.ID, Name: &name, Lat: &p.Lat, Lng: &p.Lng, Category: &category}
 	if p.Address != "" {
 		out.Address = &p.Address
 	}
