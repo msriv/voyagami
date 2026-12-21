@@ -11,6 +11,7 @@ export const hi: Partial_<typeof en> = {
   tabs: {
     home: "होम",
     explore: "खोजें",
+    feed: "फ़ीड",
     profile: "प्रोफ़ाइल",
   },
   home: {

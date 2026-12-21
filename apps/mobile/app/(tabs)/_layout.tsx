@@ -27,6 +27,10 @@ export default function TabsLayout() {
         options={{ title: t("tabs.explore"), tabBarAccessibilityLabel: t("tabs.explore") }}
       />
       <Tabs.Screen
+        name="feed"
+        options={{ title: t("tabs.feed"), tabBarAccessibilityLabel: t("tabs.feed") }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{ title: t("tabs.profile"), tabBarAccessibilityLabel: t("tabs.profile") }}
       />

@@ -36,6 +36,7 @@ type State =
  */
 function DayEntry({
   tripId,
+  place,
   date,
   mine,
   plan,
@@ -43,6 +44,8 @@ function DayEntry({
   onChange,
 }: {
   tripId: string;
+  /** Where the trip goes first, to fill in the share screen. */
+  place: string;
   date: string;
   mine: Entry | undefined;
   plan: Stop[];
@@ -52,6 +55,7 @@ function DayEntry({
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { api } = useAuth();
+  const router = useRouter();
   const [text, setText] = useState(mine?.text ?? "");
   const [mood, setMood] = useState<Mood | undefined>(mine?.mood as Mood | undefined);
   const [priv, setPriv] = useState(mine?.visibility === "private");
@@ -153,6 +157,15 @@ function DayEntry({
         </View>
       </View>
       <Button label={t("journal.save")} loading={busy} onPress={() => void save()} />
+      {mine ? (
+        <Button
+          label={t("journal.shareFeed")}
+          icon="share"
+          variant="secondary"
+          disabled={busy}
+          onPress={() => router.push({ pathname: "/share", params: { text: mine.text, place } })}
+        />
+      ) : null}
       {mine ? (
         <Button
           label={t("journal.remove")}
@@ -309,6 +322,7 @@ export default function JournalScreen() {
             <DayEntry
               key={current}
               tripId={id}
+              place={trip.destinations[0]?.name ?? ""}
               date={current}
               mine={mine}
               plan={plan}

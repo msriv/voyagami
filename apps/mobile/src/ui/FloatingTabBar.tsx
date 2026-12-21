@@ -5,7 +5,12 @@ import { useTheme } from "@/theme";
 
 import { Icon, type IconName } from "./icons";
 
-const icons: Record<string, IconName> = { index: "home", explore: "compass", profile: "person" };
+const icons: Record<string, IconName> = {
+  index: "home",
+  explore: "compass",
+  feed: "globe",
+  profile: "person",
+};
 
 interface Route {
   key: string;
