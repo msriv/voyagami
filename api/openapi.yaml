@@ -1314,6 +1314,184 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/bookings/{bookingId}/files:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listBookingFiles
+      tags: [bookings]
+      summary: A booking's files
+      description: Any member. Uploaded files only, oldest first.
+      responses:
+        "200":
+          description: The files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingFileList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: startBookingFileUpload
+      tags: [bookings]
+      summary: Start uploading a file to a booking
+      description: |
+        Owners and editors only. Answers a short-lived signed URL. PUT the file
+        there with the headers given, then call `.../files/{fileId}/done`. PDFs and
+        JPEG, PNG, HEIC or WebP pictures up to 20 MB. A booking holds up to 20 files.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingFileStart"
+      responses:
+        "201":
+          description: Where to upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingFileUpload"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteBookingFile
+      tags: [bookings]
+      summary: Delete a booking's file
+      description: Owners and editors only. Deleting a file that is already gone succeeds.
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/done:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: finishBookingFileUpload
+      tags: [bookings]
+      summary: Say a file upload finished
+      description: |
+        Owners and editors only. Checks the uploaded file against what was
+        declared and makes it visible. 409 when nothing was uploaded yet; 400
+        when the file is bigger or of another type than declared, and the file
+        is then removed.
+      responses:
+        "200":
+          description: The file, now listed on the booking.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingFile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/download:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getBookingFileDownload
+      tags: [bookings]
+      summary: A short-lived link to a booking's file
+      description: Any member. The link works for 15 minutes.
+      responses:
+        "200":
+          description: The link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/trips/{tripId}/budget:
     parameters:
       - name: tripId
@@ -4139,6 +4317,79 @@ components:
           $ref: "#/components/schemas/BookingPlace"
         price:
           $ref: "#/components/schemas/Money"
+    BookingFile:
+      type: object
+      required: [id, name, contentType, size, createdBy, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: The file name the person picked, for showing.
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: Bytes.
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    BookingFileList:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingFile"
+    BookingFileStart:
+      type: object
+      required: [name, contentType, size]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        contentType:
+          type: string
+          enum: [application/pdf, image/jpeg, image/png, image/heic, image/webp]
+        size:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 20971520
+    BookingFileUpload:
+      type: object
+      required: [fileId, url, method, headers, expiresAt]
+      properties:
+        fileId:
+          type: string
+        url:
+          type: string
+          description: Signed URL. Works until expiresAt.
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          description: Send every one of these headers with the upload, exactly.
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+    SignedLink:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
     Booking:
       allOf:
         - $ref: "#/components/schemas/BookingFields"

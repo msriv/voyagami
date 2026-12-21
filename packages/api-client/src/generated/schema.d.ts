@@ -843,6 +843,110 @@ export interface paths {
         patch: operations["updateBooking"];
         trace?: never;
     };
+    "/v1/trips/{tripId}/bookings/{bookingId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A booking's files
+         * @description Any member. Uploaded files only, oldest first.
+         */
+        get: operations["listBookingFiles"];
+        put?: never;
+        /**
+         * Start uploading a file to a booking
+         * @description Owners and editors only. Answers a short-lived signed URL. PUT the file
+         *     there with the headers given, then call `.../files/{fileId}/done`. PDFs and
+         *     JPEG, PNG, HEIC or WebP pictures up to 20 MB. A booking holds up to 20 files.
+         */
+        post: operations["startBookingFileUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a booking's file
+         * @description Owners and editors only. Deleting a file that is already gone succeeds.
+         */
+        delete: operations["deleteBookingFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say a file upload finished
+         * @description Owners and editors only. Checks the uploaded file against what was
+         *     declared and makes it visible. 409 when nothing was uploaded yet; 400
+         *     when the file is bigger or of another type than declared, and the file
+         *     is then removed.
+         */
+        post: operations["finishBookingFileUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A short-lived link to a booking's file
+         * @description Any member. The link works for 15 minutes.
+         */
+        get: operations["getBookingFileDownload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/{tripId}/budget": {
         parameters: {
             query?: never;
@@ -2482,6 +2586,48 @@ export interface components {
             from?: components["schemas"]["BookingPlace"];
             to?: components["schemas"]["BookingPlace"];
             price?: components["schemas"]["Money"];
+        };
+        BookingFile: {
+            id: string;
+            /** @description The file name the person picked, for showing. */
+            name: string;
+            contentType: string;
+            /**
+             * Format: int64
+             * @description Bytes.
+             */
+            size: number;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BookingFileList: {
+            files: components["schemas"]["BookingFile"][];
+        };
+        BookingFileStart: {
+            name: string;
+            /** @enum {string} */
+            contentType: "application/pdf" | "image/jpeg" | "image/png" | "image/heic" | "image/webp";
+            /** Format: int64 */
+            size: number;
+        };
+        BookingFileUpload: {
+            fileId: string;
+            /** @description Signed URL. Works until expiresAt. */
+            url: string;
+            /** @enum {string} */
+            method: "PUT";
+            /** @description Send every one of these headers with the upload, exactly. */
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        SignedLink: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         Booking: components["schemas"]["BookingFields"] & {
             id: string;
@@ -4193,6 +4339,149 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listBookingFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingFileList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    startBookingFileUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingFileStart"];
+            };
+        };
+        responses: {
+            /** @description Where to upload. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingFileUpload"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteBookingFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    finishBookingFileUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, now listed on the booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingFile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getBookingFileDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                bookingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedLink"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

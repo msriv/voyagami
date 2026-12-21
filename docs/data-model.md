@@ -291,7 +291,22 @@ Write: any member for their own saves.
 | `fileIds`                      | string[]                                                               | Tickets and confirmations in `files`.                                                                 |
 | `extraction`                   | `{ confidence: { [field]: number }, needsReview: boolean }?`           | From the import pipeline; low-confidence fields are flagged for the review screen.                    |
 
-API (VOY-131, first part): `GET/POST /v1/trips/{id}/bookings`, `PATCH/DELETE .../{bookingId}` for hand-typed bookings (`source: "manual"`). Owners and editors write; every member reads. The encrypted `reference`, `fileIds` and signed uploads are not built yet: they need Cloud KMS and the private bucket. Times cannot be cleared by an update yet.
+API (VOY-131, first part): `GET/POST /v1/trips/{id}/bookings`, `PATCH/DELETE .../{bookingId}` for hand-typed bookings (`source: "manual"`). Owners and editors write; every member reads. The encrypted `reference` is not built yet: it needs Cloud KMS. Times cannot be cleared by an update yet.
+
+### `trips/{tripId}/bookings/{bookingId}/files/{fileId}`
+
+Tickets, vouchers and confirmations kept with a booking. The bytes are in the private media bucket at `trips/{tripId}/bookings/{bookingId}/files/{fileId}`; this document only says what they are. **Server** writes; nobody reads it directly.
+
+| Field         | Type      | Notes                                                                                   |
+| ------------- | --------- | --------------------------------------------------------------------------------------- |
+| `name`        | string    | The file name the person picked, up to 200 characters, no slashes. Used when saving it. |
+| `contentType` | string    | `application/pdf`, `image/jpeg`, `image/png`, `image/heic` or `image/webp`.             |
+| `size`        | int       | Declared bytes, up to 20 MB. The upload may be smaller, never bigger.                   |
+| `ready`       | bool      | True once the upload was checked. Only ready files are listed or downloadable.          |
+| `createdBy`   | string    | uid.                                                                                    |
+| `createdAt`   | timestamp | Server time.                                                                            |
+
+API (VOY-131, second part): `POST .../bookings/{bookingId}/files` with `{name, contentType, size}` answers a signed PUT link that works for 15 minutes and the headers to send with it. The headers fix the content type and cap the size (`x-goog-content-length-range`), so the bucket refuses anything bigger. `POST .../files/{fileId}/done` checks the stored object's size and type and marks it ready; a mismatch removes it. `GET .../files` lists ready files to any member, `GET .../files/{fileId}/download` answers a 15-minute signed link that saves under the file's name, and `DELETE .../files/{fileId}` removes the bytes and the record. Deleting a booking removes its files. A booking holds up to 20 files, counting unfinished uploads. Owners and editors write; every member reads. The API signs links as its own service account through IAM (`api_sign_urls` in `infra/modules/app-stack`), and the routes are off until `MEDIA_BUCKET` is set. When an account purge deletes a whole trip, its files in the bucket go too. Not built yet: the plan limit on files per trip (`usage.files`) and cleaning up uploads that were started and never finished.
 
 Write: **server** for imported bookings and for any create past the free limit (5 forwarded bookings); editors may edit fields of an existing booking. Offline plan and tickets are never gated.
 

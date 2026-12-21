@@ -18,6 +18,48 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for BookingFileStartContentType.
+const (
+	Applicationpdf BookingFileStartContentType = "application/pdf"
+	Imageheic      BookingFileStartContentType = "image/heic"
+	Imagejpeg      BookingFileStartContentType = "image/jpeg"
+	Imagepng       BookingFileStartContentType = "image/png"
+	Imagewebp      BookingFileStartContentType = "image/webp"
+)
+
+// Valid indicates whether the value is a known member of the BookingFileStartContentType enum.
+func (e BookingFileStartContentType) Valid() bool {
+	switch e {
+	case Applicationpdf:
+		return true
+	case Imageheic:
+		return true
+	case Imagejpeg:
+		return true
+	case Imagepng:
+		return true
+	case Imagewebp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BookingFileUploadMethod.
+const (
+	PUT BookingFileUploadMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the BookingFileUploadMethod enum.
+func (e BookingFileUploadMethod) Valid() bool {
+	switch e {
+	case PUT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BookingKind.
 const (
 	BookingKindActivity BookingKind = "activity"
@@ -1151,6 +1193,51 @@ type BookingFields struct {
 	To       *BookingPlace `json:"to,omitempty"`
 }
 
+// BookingFile defines model for BookingFile.
+type BookingFile struct {
+	ContentType string    `json:"contentType"`
+	CreatedAt   time.Time `json:"createdAt"`
+	CreatedBy   string    `json:"createdBy"`
+	Id          string    `json:"id"`
+
+	// Name The file name the person picked, for showing.
+	Name string `json:"name"`
+
+	// Size Bytes.
+	Size int64 `json:"size"`
+}
+
+// BookingFileList defines model for BookingFileList.
+type BookingFileList struct {
+	Files []BookingFile `json:"files"`
+}
+
+// BookingFileStart defines model for BookingFileStart.
+type BookingFileStart struct {
+	ContentType BookingFileStartContentType `json:"contentType"`
+	Name        string                      `json:"name"`
+	Size        int64                       `json:"size"`
+}
+
+// BookingFileStartContentType defines model for BookingFileStart.ContentType.
+type BookingFileStartContentType string
+
+// BookingFileUpload defines model for BookingFileUpload.
+type BookingFileUpload struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	FileId    string    `json:"fileId"`
+
+	// Headers Send every one of these headers with the upload, exactly.
+	Headers map[string]string       `json:"headers"`
+	Method  BookingFileUploadMethod `json:"method"`
+
+	// Url Signed URL. Works until expiresAt.
+	Url string `json:"url"`
+}
+
+// BookingFileUploadMethod defines model for BookingFileUpload.Method.
+type BookingFileUploadMethod string
+
 // BookingImportRequest Exactly one of text or pdfBase64.
 type BookingImportRequest struct {
 	// PdfBase64 A PDF, base64 encoded.
@@ -2226,6 +2313,12 @@ type SharedLocationList struct {
 	Locations []SharedLocation `json:"locations"`
 }
 
+// SignedLink defines model for SignedLink.
+type SignedLink struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Url       string    `json:"url"`
+}
+
 // SplitInput defines model for SplitInput.
 type SplitInput struct {
 	Method SplitInputMethod `json:"method"`
@@ -2732,6 +2825,9 @@ type ImportBookingsJSONRequestBody = BookingImportRequest
 // UpdateBookingJSONRequestBody defines body for UpdateBooking for application/json ContentType.
 type UpdateBookingJSONRequestBody = BookingUpdate
 
+// StartBookingFileUploadJSONRequestBody defines body for StartBookingFileUpload for application/json ContentType.
+type StartBookingFileUploadJSONRequestBody = BookingFileStart
+
 // CreateCommentJSONRequestBody defines body for CreateComment for application/json ContentType.
 type CreateCommentJSONRequestBody = CommentCreate
 
@@ -2917,6 +3013,21 @@ type ServerInterface interface {
 	// UpdateBooking Change a booking
 	// (PATCH /v1/trips/{tripId}/bookings/{bookingId})
 	UpdateBooking(w http.ResponseWriter, r *http.Request, tripId string, bookingId string)
+	// ListBookingFiles A booking's files
+	// (GET /v1/trips/{tripId}/bookings/{bookingId}/files)
+	ListBookingFiles(w http.ResponseWriter, r *http.Request, tripId string, bookingId string)
+	// StartBookingFileUpload Start uploading a file to a booking
+	// (POST /v1/trips/{tripId}/bookings/{bookingId}/files)
+	StartBookingFileUpload(w http.ResponseWriter, r *http.Request, tripId string, bookingId string)
+	// DeleteBookingFile Delete a booking's file
+	// (DELETE /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId})
+	DeleteBookingFile(w http.ResponseWriter, r *http.Request, tripId string, bookingId string, fileId string)
+	// FinishBookingFileUpload Say a file upload finished
+	// (POST /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/done)
+	FinishBookingFileUpload(w http.ResponseWriter, r *http.Request, tripId string, bookingId string, fileId string)
+	// GetBookingFileDownload A short-lived link to a booking's file
+	// (GET /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/download)
+	GetBookingFileDownload(w http.ResponseWriter, r *http.Request, tripId string, bookingId string, fileId string)
 	// GetFlightStatus Live status of a flight booking
 	// (GET /v1/trips/{tripId}/bookings/{bookingId}/flight-status)
 	GetFlightStatus(w http.ResponseWriter, r *http.Request, tripId string, bookingId string)
@@ -4035,6 +4146,208 @@ func (siw *ServerInterfaceWrapper) UpdateBooking(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateBooking(w, r, tripId, bookingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBookingFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListBookingFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bookingId" -------------
+	var bookingId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bookingId", r.PathValue("bookingId"), &bookingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bookingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBookingFiles(w, r, tripId, bookingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartBookingFileUpload operation middleware
+func (siw *ServerInterfaceWrapper) StartBookingFileUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bookingId" -------------
+	var bookingId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bookingId", r.PathValue("bookingId"), &bookingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bookingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartBookingFileUpload(w, r, tripId, bookingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBookingFile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBookingFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bookingId" -------------
+	var bookingId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bookingId", r.PathValue("bookingId"), &bookingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bookingId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBookingFile(w, r, tripId, bookingId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishBookingFileUpload operation middleware
+func (siw *ServerInterfaceWrapper) FinishBookingFileUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bookingId" -------------
+	var bookingId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bookingId", r.PathValue("bookingId"), &bookingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bookingId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishBookingFileUpload(w, r, tripId, bookingId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBookingFileDownload operation middleware
+func (siw *ServerInterfaceWrapper) GetBookingFileDownload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bookingId" -------------
+	var bookingId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bookingId", r.PathValue("bookingId"), &bookingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bookingId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBookingFileDownload(w, r, tripId, bookingId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6031,6 +6344,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/import", wrapper.ImportBookings)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}", wrapper.DeleteBooking)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}", wrapper.UpdateBooking)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}/files", wrapper.ListBookingFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}/files", wrapper.StartBookingFileUpload)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}", wrapper.DeleteBookingFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/done", wrapper.FinishBookingFileUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/download", wrapper.GetBookingFileDownload)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/budget", wrapper.GetBudget)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/recap", wrapper.GetRecap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/experiences", wrapper.ListExperiences)
@@ -8574,6 +8892,441 @@ func (response UpdateBooking404JSONResponse) VisitUpdateBookingResponse(w http.R
 type UpdateBooking503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response UpdateBooking503JSONResponse) VisitUpdateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBookingFilesRequestObject struct {
+	TripId    string `json:"tripId"`
+	BookingId string `json:"bookingId"`
+}
+
+type ListBookingFilesResponseObject interface {
+	VisitListBookingFilesResponse(w http.ResponseWriter) error
+}
+
+type ListBookingFiles200JSONResponse BookingFileList
+
+func (response ListBookingFiles200JSONResponse) VisitListBookingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBookingFiles401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListBookingFiles401JSONResponse) VisitListBookingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBookingFiles403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListBookingFiles403JSONResponse) VisitListBookingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBookingFiles404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListBookingFiles404JSONResponse) VisitListBookingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBookingFiles503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ListBookingFiles503JSONResponse) VisitListBookingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBookingFileUploadRequestObject struct {
+	TripId    string `json:"tripId"`
+	BookingId string `json:"bookingId"`
+	Body      *StartBookingFileUploadJSONRequestBody
+}
+
+type StartBookingFileUploadResponseObject interface {
+	VisitStartBookingFileUploadResponse(w http.ResponseWriter) error
+}
+
+type StartBookingFileUpload201JSONResponse BookingFileUpload
+
+func (response StartBookingFileUpload201JSONResponse) VisitStartBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBookingFileUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartBookingFileUpload400JSONResponse) VisitStartBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBookingFileUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartBookingFileUpload401JSONResponse) VisitStartBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBookingFileUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartBookingFileUpload403JSONResponse) VisitStartBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBookingFileUpload404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartBookingFileUpload404JSONResponse) VisitStartBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBookingFileUpload503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response StartBookingFileUpload503JSONResponse) VisitStartBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBookingFileRequestObject struct {
+	TripId    string `json:"tripId"`
+	BookingId string `json:"bookingId"`
+	FileId    string `json:"fileId"`
+}
+
+type DeleteBookingFileResponseObject interface {
+	VisitDeleteBookingFileResponse(w http.ResponseWriter) error
+}
+
+type DeleteBookingFile204Response struct {
+}
+
+func (response DeleteBookingFile204Response) VisitDeleteBookingFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteBookingFile401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteBookingFile401JSONResponse) VisitDeleteBookingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBookingFile403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteBookingFile403JSONResponse) VisitDeleteBookingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBookingFile404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteBookingFile404JSONResponse) VisitDeleteBookingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBookingFile503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response DeleteBookingFile503JSONResponse) VisitDeleteBookingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBookingFileUploadRequestObject struct {
+	TripId    string `json:"tripId"`
+	BookingId string `json:"bookingId"`
+	FileId    string `json:"fileId"`
+}
+
+type FinishBookingFileUploadResponseObject interface {
+	VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error
+}
+
+type FinishBookingFileUpload200JSONResponse BookingFile
+
+func (response FinishBookingFileUpload200JSONResponse) VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBookingFileUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response FinishBookingFileUpload400JSONResponse) VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBookingFileUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response FinishBookingFileUpload401JSONResponse) VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBookingFileUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response FinishBookingFileUpload403JSONResponse) VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBookingFileUpload404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response FinishBookingFileUpload404JSONResponse) VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBookingFileUpload409JSONResponse struct{ ConflictJSONResponse }
+
+func (response FinishBookingFileUpload409JSONResponse) VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBookingFileUpload503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response FinishBookingFileUpload503JSONResponse) VisitFinishBookingFileUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBookingFileDownloadRequestObject struct {
+	TripId    string `json:"tripId"`
+	BookingId string `json:"bookingId"`
+	FileId    string `json:"fileId"`
+}
+
+type GetBookingFileDownloadResponseObject interface {
+	VisitGetBookingFileDownloadResponse(w http.ResponseWriter) error
+}
+
+type GetBookingFileDownload200JSONResponse SignedLink
+
+func (response GetBookingFileDownload200JSONResponse) VisitGetBookingFileDownloadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBookingFileDownload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetBookingFileDownload401JSONResponse) VisitGetBookingFileDownloadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBookingFileDownload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetBookingFileDownload403JSONResponse) VisitGetBookingFileDownloadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBookingFileDownload404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetBookingFileDownload404JSONResponse) VisitGetBookingFileDownloadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBookingFileDownload503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response GetBookingFileDownload503JSONResponse) VisitGetBookingFileDownloadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13100,6 +13853,21 @@ type StrictServerInterface interface {
 	// UpdateBooking Change a booking
 	// (PATCH /v1/trips/{tripId}/bookings/{bookingId})
 	UpdateBooking(ctx context.Context, request UpdateBookingRequestObject) (UpdateBookingResponseObject, error)
+	// ListBookingFiles A booking's files
+	// (GET /v1/trips/{tripId}/bookings/{bookingId}/files)
+	ListBookingFiles(ctx context.Context, request ListBookingFilesRequestObject) (ListBookingFilesResponseObject, error)
+	// StartBookingFileUpload Start uploading a file to a booking
+	// (POST /v1/trips/{tripId}/bookings/{bookingId}/files)
+	StartBookingFileUpload(ctx context.Context, request StartBookingFileUploadRequestObject) (StartBookingFileUploadResponseObject, error)
+	// DeleteBookingFile Delete a booking's file
+	// (DELETE /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId})
+	DeleteBookingFile(ctx context.Context, request DeleteBookingFileRequestObject) (DeleteBookingFileResponseObject, error)
+	// FinishBookingFileUpload Say a file upload finished
+	// (POST /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/done)
+	FinishBookingFileUpload(ctx context.Context, request FinishBookingFileUploadRequestObject) (FinishBookingFileUploadResponseObject, error)
+	// GetBookingFileDownload A short-lived link to a booking's file
+	// (GET /v1/trips/{tripId}/bookings/{bookingId}/files/{fileId}/download)
+	GetBookingFileDownload(ctx context.Context, request GetBookingFileDownloadRequestObject) (GetBookingFileDownloadResponseObject, error)
 	// GetFlightStatus Live status of a flight booking
 	// (GET /v1/trips/{tripId}/bookings/{bookingId}/flight-status)
 	GetFlightStatus(ctx context.Context, request GetFlightStatusRequestObject) (GetFlightStatusResponseObject, error)
@@ -14413,6 +15181,151 @@ func (sh *strictHandler) UpdateBooking(w http.ResponseWriter, r *http.Request, t
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateBookingResponseObject); ok {
 		if err := validResponse.VisitUpdateBookingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBookingFiles operation middleware
+func (sh *strictHandler) ListBookingFiles(w http.ResponseWriter, r *http.Request, tripId string, bookingId string) {
+	var request ListBookingFilesRequestObject
+
+	request.TripId = tripId
+	request.BookingId = bookingId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListBookingFiles(ctx, request.(ListBookingFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBookingFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBookingFilesResponseObject); ok {
+		if err := validResponse.VisitListBookingFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartBookingFileUpload operation middleware
+func (sh *strictHandler) StartBookingFileUpload(w http.ResponseWriter, r *http.Request, tripId string, bookingId string) {
+	var request StartBookingFileUploadRequestObject
+
+	request.TripId = tripId
+	request.BookingId = bookingId
+
+	var body StartBookingFileUploadJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartBookingFileUpload(ctx, request.(StartBookingFileUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartBookingFileUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartBookingFileUploadResponseObject); ok {
+		if err := validResponse.VisitStartBookingFileUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteBookingFile operation middleware
+func (sh *strictHandler) DeleteBookingFile(w http.ResponseWriter, r *http.Request, tripId string, bookingId string, fileId string) {
+	var request DeleteBookingFileRequestObject
+
+	request.TripId = tripId
+	request.BookingId = bookingId
+	request.FileId = fileId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteBookingFile(ctx, request.(DeleteBookingFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteBookingFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteBookingFileResponseObject); ok {
+		if err := validResponse.VisitDeleteBookingFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishBookingFileUpload operation middleware
+func (sh *strictHandler) FinishBookingFileUpload(w http.ResponseWriter, r *http.Request, tripId string, bookingId string, fileId string) {
+	var request FinishBookingFileUploadRequestObject
+
+	request.TripId = tripId
+	request.BookingId = bookingId
+	request.FileId = fileId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.FinishBookingFileUpload(ctx, request.(FinishBookingFileUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishBookingFileUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishBookingFileUploadResponseObject); ok {
+		if err := validResponse.VisitFinishBookingFileUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBookingFileDownload operation middleware
+func (sh *strictHandler) GetBookingFileDownload(w http.ResponseWriter, r *http.Request, tripId string, bookingId string, fileId string) {
+	var request GetBookingFileDownloadRequestObject
+
+	request.TripId = tripId
+	request.BookingId = bookingId
+	request.FileId = fileId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetBookingFileDownload(ctx, request.(GetBookingFileDownloadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBookingFileDownload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBookingFileDownloadResponseObject); ok {
+		if err := validResponse.VisitGetBookingFileDownloadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

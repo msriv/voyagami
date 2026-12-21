@@ -72,6 +72,8 @@ type handlers struct {
 	expenses      ExpenseStore
 	settlements   SettlementStore
 	bookings      BookingStore
+	bookingFiles  repo.BookingFiles
+	media         FileStore
 	flights       flightstatus.Provider
 	journal       JournalStore
 	invites       repo.Invites

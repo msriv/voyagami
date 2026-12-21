@@ -15,6 +15,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/export"
 	"github.com/msriv/voyagami/services/api/internal/importer"
+	"github.com/msriv/voyagami/services/api/internal/media"
 	"github.com/msriv/voyagami/services/api/internal/otp"
 	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/rates"
@@ -108,6 +109,18 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 			server.WithEntitlements(entitlements.New(limitsFor(cfg)), planSource{firestorerepo.NewEntitlements(client), trips, bill, cfg.DevPlan, cfg.Env == "dev"}),
 		},
 		close: func() { _ = client.Close() },
+	}
+	if cfg.MediaBucket != "" {
+		bucket, err := media.New(ctx, cfg.MediaBucket)
+		if err != nil {
+			_ = client.Close()
+			return signInDeps{}, err
+		}
+		deps.options = append(deps.options, server.WithBookingFiles(firestorerepo.NewBookingFiles(client), bucket))
+		deletions.WithMedia(bucket.DeletePrefix)
+		deps.close = func() { _ = bucket.Close(); _ = client.Close() }
+	} else {
+		logger.Warn("MEDIA_BUCKET is not set, so booking files are off")
 	}
 	if cfg.RevenueCatWebhookSecret != "" {
 		deps.options = append(deps.options, server.WithBilling(bill, cfg.RevenueCatWebhookSecret))
