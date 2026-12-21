@@ -84,6 +84,24 @@ func TestEntitlementsRoutes(t *testing.T) {
 	if s := sub.Subscription; s == nil || s.State != api.Subscribed || !s.WillRenew || s.EndsAt == nil || !s.EndsAt.Equal(ends) || s.ProductId == nil || *s.ProductId != "plus_yearly" {
 		t.Fatalf("subscription: %+v", sub.Subscription)
 	}
+	if sub.TrialEndedAt != nil {
+		t.Fatal("trialEndedAt is only for people without Plus")
+	}
+
+	// A trial that ended with no purchase: the app shows the trial-ended screen.
+	endedAt := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	endedH := NewHandler(slog.New(slog.DiscardHandler), v, WithTrips(store),
+		WithEntitlements(entitlements.New(entitlements.Free()), fakePlans{user: entitlements.User{TrialEndedAt: endedAt}}))
+	var ended api.Entitlements
+	_ = json.Unmarshal(call(endedH, "GET", "/v1/me/entitlements", "owner", "").Body.Bytes(), &ended)
+	if ended.Plan != api.Free || ended.TrialEndedAt == nil || !ended.TrialEndedAt.Equal(endedAt) {
+		t.Fatalf("ended trial: %+v", ended)
+	}
+	var endedFree api.Entitlements
+	_ = json.Unmarshal(call(endedH, "GET", "/v1/plans/free", "owner", "").Body.Bytes(), &endedFree)
+	if endedFree.TrialEndedAt != nil {
+		t.Fatal("the free-plan answer never carries trialEndedAt")
+	}
 
 	for _, c := range []struct {
 		name, path, token string

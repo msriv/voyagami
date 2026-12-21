@@ -102,6 +102,13 @@ export default function ManageSubscriptionScreen() {
           />
         </Card>
 
+        {sub?.state === "trial" ? (
+          <Button
+            label={t("manageSub.trialEndLink")}
+            variant="ghost"
+            onPress={() => router.push("/trial-end")}
+          />
+        ) : null}
         <Button label={t("plans.restore")} variant="ghost" onPress={restore} />
         {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
       </ScrollView>

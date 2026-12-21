@@ -1867,6 +1867,13 @@ export interface components {
             };
             pass?: components["schemas"]["PassInfo"];
             subscription?: components["schemas"]["SubscriptionInfo"];
+            /**
+             * Format: date-time
+             * @description When the person's free trial ended. Only while they have had no Plus of
+             *     their own since, so the app can show the trial-ended screen. Left out
+             *     otherwise, and on the free-plan answer.
+             */
+            trialEndedAt?: string;
         };
         /**
          * @description How the signed-in person's own Plus is running. Left out on Free, and when

@@ -46,7 +46,14 @@ Two days before a free trial ends, the person gets "Your free trial ends soon". 
 
 - Who: trials that end within the next 48 hours, for people with no paid Plus. Turning `all` or `trialEnding` off in settings skips the push. In quiet hours the run skips the person without claiming, so a later run sends it.
 - Once: `entitlements/{uid}.trial.reminderFor` holds the end date already reminded. A trial extended later (for example the stamp week) has a new end date and is reminded again.
-- The text names no date or price. Those come from the store and are shown on the plans screen; the push route is `/plans`.
+- The text names no date or price. Those come from the store and are shown on the trial-end screen; the push route is `/trial-end`.
 - The reminder is claimed before sending, so a failed send is not retried. Fine for a reminder.
 
-Not done: the trial-ended screen and the win-back offer (mobile).
+## Trial-end screen
+
+`/trial-end` in the app says what changes on Free: each account limit the person is over (upcoming trips, Ask drafts) and the Plus-only features, with "Nothing you made is deleted". It offers Plus (to the plans screen) or going back to Free.
+
+- Before the end it opens from the reminder push and from Manage subscription while on the trial.
+- After the end, `GET /v1/me/entitlements` carries `trialEndedAt` while the person has had no Plus since. Home opens the screen once per trial end; `voyagami.trialEndSeen` on the phone holds the one already shown.
+
+Not done: the "your week with Plus" numbers from the board (time saved by best order and the like are not counted anywhere yet) and the win-back offer.

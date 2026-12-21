@@ -53,7 +53,7 @@ func TestTrialRemindersRun(t *testing.T) {
 	if len(sender.sent) != 2 || len(sender.sent["b"]) != 0 {
 		t.Errorf("sent to %v, want a and c only (b opted out)", sender.sent)
 	}
-	if m := sender.sent["a"][0]; m.Data["route"] != "/plans" {
+	if m := sender.sent["a"][0]; m.Data["route"] != "/trial-end" {
 		t.Errorf("route %q", m.Data["route"])
 	}
 	if got, _ := r.Run(context.Background()); got != 0 {

@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { localFirst } from "@/local/localFirst";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { useTrialEndedOnce } from "@/plans/trialEnded";
 import { StampBoard } from "@/stamps/StampBoard";
 import { useTheme } from "@/theme";
 import { useProfile } from "@/profile";
@@ -23,6 +24,7 @@ export default function HomeScreen() {
   const [trips, setTrips] = useState<Trip[] | undefined>();
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  useTrialEndedOnce();
 
   const load = useCallback(async () => {
     try {
