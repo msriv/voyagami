@@ -1,4 +1,3 @@
-import type { ComponentProps } from "react";
 import { Redirect, Tabs } from "expo-router";
 
 import { useAuth } from "@/auth";
@@ -16,9 +15,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => (
-        <FloatingTabBar {...(props as unknown as ComponentProps<typeof FloatingTabBar>)} />
-      )}
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.washi } }}
     >
       <Tabs.Screen
