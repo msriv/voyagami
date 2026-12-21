@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -104,38 +105,51 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 	}
 	now := time.Now().UTC()
 	var all []candidate
-	var items []string
-	for _, e := range elements {
-		if cand, ok := toCandidate(e, c, now); ok {
-			all = append(all, cand)
-			if cand.wikidata != "" && !strings.ContainsAny(cand.wikidata, "|; ") {
-				items = append(items, cand.wikidata)
-			}
-		}
-	}
-	files, articles, err := im.itemPhotos(ctx, unique(items))
+	found, err := im.itemsNear(ctx, c)
 	if err != nil {
 		return best, err
 	}
+	for _, e := range elements {
+		if cand, ok := toCandidate(e, c, now); ok {
+			all = append(all, cand)
+			if _, known := found[cand.wikidata]; !known && wikidataID.MatchString(cand.wikidata) {
+				found[cand.wikidata] = item{}
+			}
+		}
+	}
+	if err := im.describe(ctx, found, c.Lang); err != nil {
+		return best, err
+	}
 	for i := range all {
+		if all[i].wikidata == "" {
+			all[i].wikidata = match(all[i].CatalogPlace, found)
+		}
+		it := found[all[i].wikidata]
 		if all[i].file == "" {
-			all[i].file = files[all[i].wikidata]
+			all[i].file = it.file
 		}
 		if all[i].file != "" {
 			all[i].score += 20
 		}
-		all[i].score += min(articles[all[i].wikidata], 30)
+		all[i].score += min(it.articles, 30)
 	}
 	kept := choose(all)
 
-	var wanted []string
+	// Wikimedia slows down clients that ask a lot, so only the best known sights
+	// and activities are looked up one by one.
+	lookups := maxLookups
 	for i, k := range kept {
-		if k.file == "" {
-			if k.file, err = im.photoNamed(ctx, k.CatalogPlace, c.Name); err != nil {
-				return best, err
-			}
-			kept[i].file = k.file
+		if k.file != "" || lookups == 0 || (k.Group != model.GroupSee && k.Group != model.GroupDo) {
+			continue
 		}
+		lookups--
+		if kept[i].file, err = im.photoNamed(ctx, k.CatalogPlace, c.Name); err != nil {
+			im.Log.Warn("photo search stopped early", "city", c.ID, "left", lookups, "error", err)
+			break
+		}
+	}
+	var wanted []string
+	for _, k := range kept {
 		if k.file != "" {
 			wanted = append(wanted, k.file)
 		}
@@ -172,6 +186,11 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 	im.Log.Info("city imported", "city", c.ID, "found", len(all), "kept", len(places), "groups", groups, "withPhoto", photos, "withHours", hours)
 	return best, nil
 }
+
+// maxLookups is how many places per city get their own photo search.
+const maxLookups = 40
+
+var wikidataID = regexp.MustCompile(`^Q\d+$`)
 
 func unique(in []string) []string {
 	seen := map[string]bool{}
@@ -240,6 +259,7 @@ func (im *Importer) do(ctx context.Context, method, u, body string, limit int64)
 		if s, err := strconv.Atoi(res.Header.Get("Retry-After")); err == nil && s > 0 && s <= 120 {
 			wait = time.Duration(s) * time.Second
 		}
+		im.Log.Warn("told to wait", "host", req.URL.Host, "status", res.StatusCode, "wait", wait.String())
 		if err := im.sleep(ctx, wait); err != nil {
 			return nil, err
 		}
