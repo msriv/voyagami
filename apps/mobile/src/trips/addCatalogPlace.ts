@@ -1,24 +1,19 @@
 import type { ApiClient } from "@voyagami/api-client";
 import { track } from "@/analytics/track";
 
-const STOP_CATEGORY = {
-  see: "sights",
-  eat: "food",
-  stay: "stay",
-  do: "activity",
-  shop: "shopping",
-  nightlife: "other",
-} as const;
-
 export interface CatalogPlaceLike {
+  id: string;
   name: string;
   lat: number;
   lng: number;
   address?: string;
-  group: keyof typeof STOP_CATEGORY;
+  group: "see" | "eat" | "stay" | "do" | "shop" | "nightlife";
 }
 
-/** Adds a catalogue place as a stop on `date`, or the trip's first day. Returns false when the trip has no dates. */
+/**
+ * Adds a catalogue place as a stop on `date`, or the trip's first day. Returns false when the trip has
+ * no dates. It sends the id only: the server fills in the name and pin, and the stop keeps its photo.
+ */
 export async function addCatalogPlace(
   api: ApiClient,
   tripId: string,
@@ -35,16 +30,7 @@ export async function addCatalogPlace(
   await api.unwrap(
     api.POST("/v1/trips/{tripId}/stops", {
       params: { path: { tripId } },
-      body: {
-        date: day,
-        place: {
-          name: place.name,
-          lat: place.lat,
-          lng: place.lng,
-          ...(place.address ? { address: place.address } : null),
-          category: STOP_CATEGORY[place.group],
-        },
-      },
+      body: { date: day, place: { placeId: place.id } },
     }),
   );
   track("place_added", { tripId, source, placeGroup: place.group });

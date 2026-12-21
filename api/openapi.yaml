@@ -2090,6 +2090,12 @@ paths:
           required: true
           schema:
             type: string
+        - name: size
+          in: query
+          description: "`small` is 330 px wide, for cards and rows. Without it the photo is 960 px wide."
+          schema:
+            type: string
+            enum: [small]
       responses:
         "200":
           description: The photo.
@@ -3838,6 +3844,8 @@ components:
         note:
           type: string
           description: Why it fits, one short line.
+        photo:
+          $ref: "#/components/schemas/CatalogPlacePhoto"
     AskDraftDay:
       type: object
       required: [day, items]
@@ -4006,11 +4014,16 @@ components:
           $ref: "#/components/schemas/CatalogPlacePhoto"
     CatalogPlacePhoto:
       type: object
-      required: [url, attribution, source, licence]
+      required: [url, smallUrl, attribution, source, licence]
       properties:
         url:
           type: string
           format: uri
+          description: 960 px wide, for a full-width picture.
+        smallUrl:
+          type: string
+          format: uri
+          description: 330 px wide, for cards and rows.
         attribution:
           type: string
           description: Author and credit line. Show it with the photo.
@@ -4347,6 +4360,11 @@ components:
           type: string
           enum: [food, sights, activity, shopping, stay, transport, other]
           description: Optional, for a pin the person dropped.
+        photo:
+          allOf:
+            - $ref: "#/components/schemas/CatalogPlacePhoto"
+          readOnly: true
+          description: Only when stops are listed, for a catalogue place that has one.
     StopFields:
       type: object
       properties:
@@ -4999,6 +5017,9 @@ components:
       type: object
       required: [name, lat, lng]
       properties:
+        placeId:
+          type: string
+          description: Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo.
         name:
           type: string
         address:

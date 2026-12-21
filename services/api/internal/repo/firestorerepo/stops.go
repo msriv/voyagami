@@ -52,9 +52,9 @@ func (s *Stops) ref(tripID, stopID string) *firestore.DocumentRef {
 }
 
 func stopToDoc(st model.Stop) stopDoc {
-	p := placeDoc{Kind: "catalog", PlaceID: st.Place.PlaceID}
+	p := placeDoc{Kind: "catalog", PlaceID: st.Place.PlaceID, Name: st.Place.Name, Lat: st.Place.Lat, Lng: st.Place.Lng, Address: st.Place.Address, Category: st.Place.Category}
 	if st.Place.Custom() {
-		p = placeDoc{Kind: "custom", Name: st.Place.Name, Lat: st.Place.Lat, Lng: st.Place.Lng, Address: st.Place.Address, Category: st.Place.Category}
+		p.Kind = "custom"
 	}
 	return stopDoc{Date: st.Date, Order: st.Order, Place: p, StartLocal: st.StartLocal, DurationMin: st.DurationMin,
 		TimeZone: st.TimeZone, Note: st.Note}

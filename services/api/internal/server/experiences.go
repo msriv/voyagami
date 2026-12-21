@@ -54,10 +54,7 @@ func (h *handlers) ListExperiences(ctx context.Context, req api.ListExperiencesR
 	for _, n := range found {
 		name := n.DisplayName("en")
 		item := api.Experience{PlaceId: n.ID, Name: name, DistanceMeters: int(n.Distance), Links: []api.ExperienceLink{}}
-		if len(n.Photos) > 0 {
-			ph := n.Photos[0]
-			item.Photo = &api.CatalogPlacePhoto{Url: ph.URL, Attribution: ph.Attribution, Source: ph.Source, Licence: ph.Licence}
-		}
+		item.Photo = firstPhoto(n.CatalogPlace)
 		for _, p := range h.expPartners {
 			u, err := stays.Build(p, stays.Search{Destination: name})
 			if err != nil {

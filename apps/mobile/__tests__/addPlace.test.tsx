@@ -116,6 +116,27 @@ describe("Search for a place", () => {
     );
   });
 
+  it("keeps the link to our own place unless the person changes it", async () => {
+    const ours = { placeId: "osm-n1", name: "Hoan Kiem Lake", lat: 21.03, lng: 105.85 };
+    const calls = mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/places/search": () => json(200, { results: [ours] }),
+      "POST /v1/trips/t1/stops": () => json(500, { code: "internal", message: "x" }),
+    });
+    const bodies = () =>
+      calls.filter((c) => c.key === "POST /v1/trips/t1/stops").map((c) => c.body);
+    await renderRouter(routes, { initialUrl: url });
+    await fireEvent.changeText(await screen.findByLabelText("Search for a place"), "lake");
+    await fireEvent.press(await screen.findByRole("button", { name: "Hoan Kiem Lake" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add to itinerary" }));
+    await waitFor(() => expect(bodies()).toHaveLength(1));
+    expect(bodies()[0]).toMatchObject({ place: { placeId: "osm-n1" } });
+    await fireEvent.changeText(screen.getByLabelText("Place name"), "Our meeting spot");
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to itinerary" }));
+    await waitFor(() => expect(bodies()).toHaveLength(2));
+    expect(bodies()[1]).toMatchObject({ place: { name: "Our meeting spot", lat: 21.03 } });
+  });
+
   it("points to hand entry when search is down", async () => {
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),

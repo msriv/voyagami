@@ -1113,6 +1113,21 @@ func (e UnitsTemperature) Valid() bool {
 	}
 }
 
+// Defines values for GetPhotoParamsSize.
+const (
+	Small GetPhotoParamsSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the GetPhotoParamsSize enum.
+func (e GetPhotoParamsSize) Valid() bool {
+	switch e {
+	case Small:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListCommentsParamsTargetType.
 const (
 	ListCommentsParamsTargetTypeStop ListCommentsParamsTargetType = "stop"
@@ -1153,7 +1168,8 @@ type AskDraftItem struct {
 	Name string `json:"name"`
 
 	// Note Why it fits, one short line.
-	Note *string `json:"note,omitempty"`
+	Note  *string            `json:"note,omitempty"`
+	Photo *CatalogPlacePhoto `json:"photo,omitempty"`
 
 	// PlaceId A catalogue place id. Add it as a stop of kind catalog.
 	PlaceId string `json:"placeId"`
@@ -1420,8 +1436,13 @@ type CatalogPlacePhoto struct {
 	// Attribution Author and credit line. Show it with the photo.
 	Attribution string `json:"attribution"`
 	Licence     string `json:"licence"`
-	Source      string `json:"source"`
-	Url         string `json:"url"`
+
+	// SmallUrl 330 px wide, for cards and rows.
+	SmallUrl string `json:"smallUrl"`
+	Source   string `json:"source"`
+
+	// Url 960 px wide, for a full-width picture.
+	Url string `json:"url"`
 }
 
 // CatalogPlaceSource defines model for CatalogPlaceSource.
@@ -2104,7 +2125,10 @@ type PlaceRef struct {
 	Lat      *float64          `json:"lat,omitempty"`
 	Lng      *float64          `json:"lng,omitempty"`
 	Name     *string           `json:"name,omitempty"`
-	PlaceId  *string           `json:"placeId,omitempty"`
+
+	// Photo Only when stops are listed, for a catalogue place that has one.
+	Photo   *CatalogPlacePhoto `json:"photo,omitempty"`
+	PlaceId *string            `json:"placeId,omitempty"`
 }
 
 // PlaceRefCategory Optional, for a pin the person dropped.
@@ -2117,6 +2141,9 @@ type PlaceSearchResult struct {
 	Lat      float64                    `json:"lat"`
 	Lng      float64                    `json:"lng"`
 	Name     string                     `json:"name"`
+
+	// PlaceId Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo.
+	PlaceId *string `json:"placeId,omitempty"`
 }
 
 // PlaceSearchResultCategory defines model for PlaceSearchResult.Category.
@@ -2873,6 +2900,15 @@ type Unauthorized = Error
 // plan limit stopped the request; Plus or a Trip Pass would lift it.
 type Unavailable = Error
 
+// GetPhotoParams defines parameters for GetPhoto.
+type GetPhotoParams struct {
+	// Size `small` is 330 px wide, for cards and rows. Without it the photo is 960 px wide.
+	Size *GetPhotoParamsSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
+// GetPhotoParamsSize defines parameters for GetPhoto.
+type GetPhotoParamsSize string
+
 // ListNearbyPlacesParams defines parameters for ListNearbyPlaces.
 type ListNearbyPlacesParams struct {
 	Lat float64 `form:"lat" json:"lat"`
@@ -3156,7 +3192,7 @@ type ServerInterface interface {
 	ListMyStamps(w http.ResponseWriter, r *http.Request)
 	// GetPhoto One openly licensed place or city photo
 	// (GET /v1/photos/{name})
-	GetPhoto(w http.ResponseWriter, r *http.Request, name string)
+	GetPhoto(w http.ResponseWriter, r *http.Request, name string, params GetPhotoParams)
 	// ListNearbyPlaces Catalogue places near a point
 	// (GET /v1/places/nearby)
 	ListNearbyPlaces(w http.ResponseWriter, r *http.Request, params ListNearbyPlacesParams)
@@ -3791,8 +3827,24 @@ func (siw *ServerInterfaceWrapper) GetPhoto(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPhotoParams
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPhoto(w, r, name)
+		siw.Handler.GetPhoto(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8025,7 +8077,8 @@ func (response ListMyStamps503JSONResponse) VisitListMyStampsResponse(w http.Res
 }
 
 type GetPhotoRequestObject struct {
-	Name string `json:"name"`
+	Name   string `json:"name"`
+	Params GetPhotoParams
 }
 
 type GetPhotoResponseObject interface {
@@ -15834,10 +15887,11 @@ func (sh *strictHandler) ListMyStamps(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetPhoto operation middleware
-func (sh *strictHandler) GetPhoto(w http.ResponseWriter, r *http.Request, name string) {
+func (sh *strictHandler) GetPhoto(w http.ResponseWriter, r *http.Request, name string, params GetPhotoParams) {
 	var request GetPhotoRequestObject
 
 	request.Name = name
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetPhoto(ctx, request.(GetPhotoRequestObject))

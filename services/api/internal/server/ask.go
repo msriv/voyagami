@@ -85,13 +85,14 @@ func (h *handlers) CreateAskDraft(ctx context.Context, req api.CreateAskDraftReq
 	}
 	offered := make([]ask.Place, len(candidates))
 	names := make(map[string]string, len(candidates))
+	photos := make(map[string]*api.CatalogPlacePhoto, len(candidates))
 	for i, p := range candidates {
 		name := p.DisplayName(lang)
 		offered[i] = ask.Place{ID: p.ID, Name: name, Group: string(p.Group), Tags: p.Tags}
 		if c, ok := cities.ByID(p.CityID); ok {
 			offered[i].City = c.Name
 		}
-		names[p.ID] = name
+		names[p.ID], photos[p.ID] = name, firstPhoto(p)
 	}
 
 	start := time.Now()
@@ -108,7 +109,7 @@ func (h *handlers) CreateAskDraft(ctx context.Context, req api.CreateAskDraftReq
 	for _, d := range ask.Clean(offered, raw) {
 		day := api.AskDraftDay{Day: d.Day, Items: []api.AskDraftItem{}}
 		for _, it := range d.Items {
-			item := api.AskDraftItem{PlaceId: it.PlaceID, Name: names[it.PlaceID]}
+			item := api.AskDraftItem{PlaceId: it.PlaceID, Name: names[it.PlaceID], Photo: photos[it.PlaceID]}
 			if it.Note != "" {
 				note := it.Note
 				item.Note = &note

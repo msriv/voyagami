@@ -123,7 +123,7 @@ func toAPIPlace(p model.CatalogPlace, lang string, distance *float64) api.Catalo
 		out.TimeZone = &p.TimeZone
 	}
 	for _, ph := range p.Photos {
-		out.Photos = append(out.Photos, api.CatalogPlacePhoto{Url: ph.URL, Attribution: ph.Attribution, Source: ph.Source, Licence: ph.Licence})
+		out.Photos = append(out.Photos, photoTo(ph))
 	}
 	if len(p.Hours) > 0 {
 		hours := make([]api.OpeningPeriod, 0, len(p.Hours))

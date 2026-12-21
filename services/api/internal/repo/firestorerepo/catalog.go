@@ -321,7 +321,7 @@ func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]pl
 	out := make([]places.Result, 0, len(found))
 	for _, m := range found[:min(places.MaxResults, len(found))] {
 		out = append(out, places.Result{
-			Name: m.p.DisplayName("en"), Address: whereIs(m.p), Lat: m.p.Lat, Lng: m.p.Lng, Category: m.p.Group.StopCategory(),
+			PlaceID: m.p.ID, Name: m.p.DisplayName("en"), Address: whereIs(m.p), Lat: m.p.Lat, Lng: m.p.Lng, Category: m.p.Group.StopCategory(),
 		})
 	}
 	return out, nil
