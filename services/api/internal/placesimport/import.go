@@ -71,18 +71,24 @@ func (im *Importer) Run(ctx context.Context, list []cities.City) error {
 }
 
 func (im *Importer) city(ctx context.Context, c cities.City) error {
-	// A missing city photo is reported but does not stop the places.
-	photoErr := im.destination(ctx, c)
-	if c.Radius == 0 {
-		return photoErr
+	var best model.PlacePhoto
+	var placesErr error
+	if c.Radius > 0 {
+		best, placesErr = im.places(ctx, c)
 	}
-	return errors.Join(photoErr, im.places(ctx, c))
+	return errors.Join(placesErr, im.destination(ctx, c, best))
 }
 
-func (im *Importer) destination(ctx context.Context, c cities.City) error {
+// destination saves the city's Explore card. best is the photo of its best
+// known place, for a city whose article has no free photo.
+func (im *Importer) destination(ctx context.Context, c cities.City, best model.PlacePhoto) error {
 	photo, err := im.cityPhoto(ctx, c)
 	if err != nil {
-		return err
+		if best.URL == "" {
+			return err
+		}
+		im.Log.Warn("using a place's photo for the city", "city", c.ID, "error", err)
+		photo = best
 	}
 	if err := im.Store.PutDestination(ctx, model.CatalogDestination{ID: c.ID, Name: c.Name, CountryCode: c.CountryCode, Photo: photo}); err != nil {
 		return err
@@ -91,10 +97,10 @@ func (im *Importer) destination(ctx context.Context, c cities.City) error {
 	return nil
 }
 
-func (im *Importer) places(ctx context.Context, c cities.City) error {
+func (im *Importer) places(ctx context.Context, c cities.City) (best model.PlacePhoto, err error) {
 	elements, err := im.fetchOSM(ctx, c)
 	if err != nil {
-		return err
+		return best, err
 	}
 	now := time.Now().UTC()
 	var all []candidate
@@ -109,7 +115,7 @@ func (im *Importer) places(ctx context.Context, c cities.City) error {
 	}
 	files, articles, err := im.itemPhotos(ctx, unique(items))
 	if err != nil {
-		return err
+		return best, err
 	}
 	for i := range all {
 		if all[i].file == "" {
@@ -125,8 +131,8 @@ func (im *Importer) places(ctx context.Context, c cities.City) error {
 	var wanted []string
 	for i, k := range kept {
 		if k.file == "" {
-			if k.file, err = im.photoNear(ctx, k.CatalogPlace); err != nil {
-				return err
+			if k.file, err = im.photoNamed(ctx, k.CatalogPlace, c.Name); err != nil {
+				return best, err
 			}
 			kept[i].file = k.file
 		}
@@ -136,7 +142,7 @@ func (im *Importer) places(ctx context.Context, c cities.City) error {
 	}
 	infos, err := im.photoInfos(ctx, unique(wanted))
 	if err != nil {
-		return err
+		return best, err
 	}
 	places := make([]model.CatalogPlace, len(kept))
 	groups, photos, hours := map[model.PlaceGroup]int{}, 0, 0
@@ -149,6 +155,9 @@ func (im *Importer) places(ctx context.Context, c cities.City) error {
 				k.Photos = []model.PlacePhoto{ph}
 				k.Provenance["photos"] = model.PlaceSource{Source: "Wikimedia Commons", Licence: ph.Licence, SourceID: k.file, RetrievedAt: now}
 				photos++
+				if best.URL == "" { // kept is sorted, best known first
+					best = ph
+				}
 			}
 		}
 		if len(k.Hours) > 0 {
@@ -158,10 +167,10 @@ func (im *Importer) places(ctx context.Context, c cities.City) error {
 		places[i] = k.CatalogPlace
 	}
 	if err := im.Store.PutPlaces(ctx, places); err != nil {
-		return err
+		return best, err
 	}
 	im.Log.Info("city imported", "city", c.ID, "found", len(all), "kept", len(places), "groups", groups, "withPhoto", photos, "withHours", hours)
-	return nil
+	return best, nil
 }
 
 func unique(in []string) []string {

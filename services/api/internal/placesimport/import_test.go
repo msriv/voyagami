@@ -72,7 +72,15 @@ func TestRun(t *testing.T) {
 	})
 	mux.HandleFunc("/commons", func(w http.ResponseWriter, r *http.Request) {
 		if r.FormValue("list") == "geosearch" {
-			_, _ = io.WriteString(w, `{"query":{"geosearch":[{"title":"File:Street.jpg"},{"title":"File:Pho 10 in Hanoi.jpg"}]}}`)
+			_, _ = io.WriteString(w, `{"query":{"geosearch":[{"title":"File:Street.jpg"},{"title":"File:Pho.jpg"}]}}`)
+			return
+		}
+		if r.FormValue("list") == "search" {
+			title := "File:Something else.jpg"
+			if r.FormValue("srsearch") == `intitle:"Phở 10" "Hanoi"` {
+				title = "File:Pho 10 in Hanoi.jpg"
+			}
+			_, _ = io.WriteString(w, `{"query":{"search":[{"title":"`+title+`"}]}}`)
 			return
 		}
 		if busy { // the first call is told to wait
@@ -116,7 +124,7 @@ func TestRun(t *testing.T) {
 		t.Errorf("pho %+v", pho)
 	}
 	if len(pho.Photos) != 1 || pho.Photos[0].Attribution != "Unknown author, CC0, Wikimedia Commons" {
-		t.Errorf("photo taken nearby with the name in its title: %+v", pho.Photos)
+		t.Errorf("photo found by name and city: %+v", pho.Photos)
 	}
 	if got := st.places["osm-n4"]; len(got.Photos) != 0 {
 		t.Errorf("a photo without an open licence was kept: %+v", got.Photos)
@@ -126,6 +134,22 @@ func TestRun(t *testing.T) {
 	}
 	if len(st.dests) != 2 || st.dests[0].Name != "Hanoi" || st.dests[0].Photo.URL == "" {
 		t.Errorf("destinations %+v", st.dests)
+	}
+}
+
+func TestCityFallsBackToAPlacePhoto(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"query":{"pages":[{}]}}`)
+	}))
+	defer srv.Close()
+	st := &memStore{}
+	im := New(st, memFiles{}, "", slog.New(slog.DiscardHandler))
+	im.Wikipedia = srv.URL
+	if err := im.destination(context.Background(), cities.City{ID: "x"}, model.PlacePhoto{URL: "u"}); err != nil || len(st.dests) != 1 || st.dests[0].Photo.URL != "u" {
+		t.Errorf("%v %+v", err, st.dests)
+	}
+	if err := im.destination(context.Background(), cities.City{ID: "x"}, model.PlacePhoto{}); err == nil {
+		t.Error("no photo at all must be an error")
 	}
 }
 
