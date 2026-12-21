@@ -76,6 +76,24 @@ func TestReplayAndOutOfOrder(t *testing.T) {
 	}
 }
 
+// Switching from monthly to yearly sends PRODUCT_CHANGE (old product, old expiry)
+// around the purchase of the new one, in either order.
+func TestSwitchPlan(t *testing.T) {
+	const month, year = int64(30_000), int64(365_000)
+	start, _ := Next(Plus{}, mustParse(t, body("INITIAL_PURCHASE", "a", 1000, month, ``)))
+	change := mustParse(t, body("PRODUCT_CHANGE", "b", 2001, month, `,"new_product_id":"plus_yearly"`))
+	yearly := mustParse(t, body("RENEWAL", "c", 2000, year, `,"product_id":"plus_yearly"`))
+	for _, order := range [][]Event{{change, yearly}, {yearly, change}} {
+		p := start
+		for _, e := range order {
+			p, _ = Next(p, e)
+		}
+		if !p.Active || !p.WillRenew || p.ProductID != "plus_yearly" || p.ExpiresAt.UnixMilli() != year {
+			t.Fatalf("%s first: %+v", order[0].Type, p)
+		}
+	}
+}
+
 func TestIgnoredTypes(t *testing.T) {
 	if _, changed := Next(Plus{}, mustParse(t, body("TEST", "t", 1000, 0, ``))); changed {
 		t.Fatal("TEST must change nothing")

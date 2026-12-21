@@ -51,6 +51,12 @@ export default function ManageSubscriptionScreen() {
     return t(s.willRenew ? "manageSub.renews" : "manageSub.endsOn", { date });
   };
 
+  const period = sub?.productId?.includes("monthly")
+    ? t("manageSub.monthly")
+    : sub?.productId?.includes("yearly")
+      ? t("manageSub.yearly")
+      : undefined;
+
   const restore = () =>
     prices.restore
       ? void prices
@@ -81,6 +87,7 @@ export default function ManageSubscriptionScreen() {
             {plan === "plus" ? t("plans.plus") : t("plans.free")}
           </Text>
           <Text>{plan === "plus" ? t("manageSub.plusNote") : t("manageSub.freeNote")}</Text>
+          {sub && period ? <Text>{period}</Text> : null}
           {sub ? <Text accessibilityLiveRegion="polite">{subLine(sub)}</Text> : null}
           {sub?.billingIssue ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">

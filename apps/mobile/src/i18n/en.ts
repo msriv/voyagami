@@ -156,6 +156,8 @@ export const en = {
   manageSub: {
     title: "Your subscription",
     current: "Your plan",
+    monthly: "Billed every month.",
+    yearly: "Billed every year.",
     plusNote:
       "Plus is on. The whole crew gets best order, currencies and the live map on your trips.",
     freeNote:
@@ -257,7 +259,9 @@ export const en = {
       currencies: "Split money in the trip's currency",
     },
     plus: "Voyagami Plus",
+    plusMonthly: "Per month",
     plusYearly: "Per year",
+    priceLine: "{{name}}: {{price}}",
     trial: "7 days free",
     plusFeatures: {
       offlineMaps: "Offline maps, every city",
@@ -1295,7 +1299,7 @@ export const en = {
     articles: {
       trial: {
         title: "How does the free trial work?",
-        body: "Plus starts with a 7-day free trial. You see the price and the renewal date before you start. Cancel before the trial ends in your store's subscription settings and you pay nothing.",
+        body: "Yearly Plus starts with a 7-day free trial. Monthly Plus has no trial. You see the price and the renewal date before you start. Cancel before the trial ends in your store's subscription settings and you pay nothing.",
       },
       cancel: {
         title: "How do I cancel Plus?",

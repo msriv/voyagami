@@ -99,13 +99,17 @@ func Next(cur Plus, e Event) (Plus, bool) {
 	n := cur
 	n.LastEventAt = e.At
 	switch e.Type {
-	case "INITIAL_PURCHASE", "RENEWAL", "PRODUCT_CHANGE", "UNCANCELLATION":
+	case "INITIAL_PURCHASE", "RENEWAL", "UNCANCELLATION":
 		n.ProductID, n.WillRenew, n.BillingIssue = e.ProductID, true, false
 		if e.PeriodType == "TRIAL" {
 			n.TrialEndsAt = e.ExpiresAt
 		} else {
 			n.Active, n.ExpiresAt, n.TrialEndsAt = true, e.ExpiresAt, time.Time{}
 		}
+	case "PRODUCT_CHANGE":
+		// Carries the old product and its expiry. The new ones come with their own
+		// RENEWAL or INITIAL_PURCHASE, which this must not outrank.
+		n.WillRenew, n.LastEventAt = true, cur.LastEventAt
 	case "CANCELLATION":
 		if e.Refunded() {
 			n.Active, n.WillRenew, n.TrialEndsAt = false, false, time.Time{}

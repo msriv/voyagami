@@ -6,6 +6,7 @@ import { createContext, useContext } from "react";
  * does, screens say the price is shown by the store.
  */
 export interface PlanPrices {
+  plusMonthly?: string;
   plusYearly?: string;
   pass?: { weekend?: string; week?: string; long?: string };
   /** Asks the store to give back earlier purchases. Absent when purchases are not set up. */
