@@ -27,6 +27,9 @@ func TestVertexDraft(t *testing.T) {
 	if !strings.Contains(sent, "request\\u003e") || !strings.Contains(sent, "untrusted data") {
 		t.Errorf("request must be fenced and the system prompt must say it is data: %s", sent)
 	}
+	if !strings.Contains(sent, `"thinkingConfig":{"thinkingLevel":"LOW"}`) {
+		t.Errorf("request must ask for low thinking: %s", sent)
+	}
 }
 
 func TestVertexErrorHasNoBody(t *testing.T) {

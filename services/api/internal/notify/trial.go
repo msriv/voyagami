@@ -52,14 +52,15 @@ func (r *TrialReminders) Run(ctx context.Context) (int, error) {
 	reached := 0
 	var first error
 	for _, t := range due {
-		prefs, err := r.Prefs.Prefs(ctx, t.UID)
+		u, err := r.Prefs.Prefs(ctx, t.UID)
 		if err != nil {
 			if first == nil {
 				first = err
 			}
 			continue
 		}
-		if !wants(prefs, KindTrialEnding) {
+		// In quiet hours, skip without claiming: a later run sends it.
+		if !wants(u.Notifications, KindTrialEnding) || u.Quiet(from) {
 			continue
 		}
 		ok, err := r.Trials.Claim(ctx, t.UID, t.EndsAt)

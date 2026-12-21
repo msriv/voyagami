@@ -72,6 +72,23 @@ func TestUpdateMe(t *testing.T) {
 			t.Errorf("body %s", rec.Body)
 		}
 	})
+	t.Run("saves quiet hours, time zone, muted trips and trialEnding", func(t *testing.T) {
+		f := &fakeProfile{}
+		rec := patchMe(NewHandler(quiet(), verifier, WithProfile(f)), `{"notifications":{"trialEnding":false},"quietHours":{"enabled":true,"start":"22:00","end":"07:00"},"timeZone":"Asia/Kolkata","mutedTrips":["t1"]}`)
+		if rec.Code != 200 {
+			t.Fatalf("status %d: %s", rec.Code, rec.Body)
+		}
+		p := f.gotPatch
+		if p.QuietHours == nil || !p.QuietHours.Enabled || p.QuietHours.Start != "22:00" || *p.TimeZone != "Asia/Kolkata" || len(*p.MutedTrips) != 1 {
+			t.Errorf("patch %+v", p)
+		}
+	})
+	t.Run("bad quiet hours is 400", func(t *testing.T) {
+		rec := patchMe(NewHandler(quiet(), verifier, WithProfile(&fakeProfile{})), `{"quietHours":{"enabled":true,"start":"7pm","end":"07:00"}}`)
+		if rec.Code != 400 {
+			t.Errorf("status %d: %s", rec.Code, rec.Body)
+		}
+	})
 	t.Run("bad region is 400", func(t *testing.T) {
 		rec := patchMe(NewHandler(quiet(), verifier, WithProfile(&fakeProfile{})), `{"homeRegion":"vn"}`)
 		if rec.Code != 400 {

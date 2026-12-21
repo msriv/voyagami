@@ -1715,11 +1715,20 @@ type Me struct {
 	// Id Stable account ID. Not the phone number.
 	Id string `json:"id"`
 
-	// Notifications Push settings. Keys are `all` and the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint. A missing key means on. `all: false` mutes everything.
+	// MutedTrips Trip IDs the person muted. No pushes come from these trips. The whole list is replaced on update.
+	MutedTrips *[]string `json:"mutedTrips,omitempty"`
+
+	// Notifications Push settings. Keys are `all`, the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint, and trialEnding. A missing key means on. `all: false` mutes everything.
 	Notifications *map[string]bool `json:"notifications,omitempty"`
+
+	// QuietHours No pushes between start and end, in the person's own time zone. The window may cross midnight (22:00 to 07:00).
+	QuietHours *QuietHours `json:"quietHours,omitempty"`
 
 	// RegionSource `device` when guessed from the phone, `confirmed` once the person chose.
 	RegionSource *MeRegionSource `json:"regionSource,omitempty"`
+
+	// TimeZone IANA time zone of the person's phone, used for quiet hours.
+	TimeZone *string `json:"timeZone,omitempty"`
 
 	// TravelStyle The chips picked in onboarding. Any part may be left empty.
 	TravelStyle *TravelStyle `json:"travelStyle,omitempty"`
@@ -1741,11 +1750,20 @@ type MeUpdate struct {
 	// HomeRegion ISO 3166-1 alpha-2 code of the person's home country.
 	HomeRegion *string `json:"homeRegion,omitempty"`
 
-	// Notifications Push settings. Keys are `all` and the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint. A missing key means on. `all: false` mutes everything.
+	// MutedTrips Trip IDs the person muted. No pushes come from these trips. The whole list is replaced on update.
+	MutedTrips *[]string `json:"mutedTrips,omitempty"`
+
+	// Notifications Push settings. Keys are `all`, the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint, and trialEnding. A missing key means on. `all: false` mutes everything.
 	Notifications *map[string]bool `json:"notifications,omitempty"`
+
+	// QuietHours No pushes between start and end, in the person's own time zone. The window may cross midnight (22:00 to 07:00).
+	QuietHours *QuietHours `json:"quietHours,omitempty"`
 
 	// RegionSource `device` when guessed from the phone, `confirmed` once the person chose.
 	RegionSource *MeUpdateRegionSource `json:"regionSource,omitempty"`
+
+	// TimeZone IANA time zone of the person's phone, used for quiet hours.
+	TimeZone *string `json:"timeZone,omitempty"`
 
 	// TravelStyle The chips picked in onboarding. Any part may be left empty.
 	TravelStyle *TravelStyle `json:"travelStyle,omitempty"`
@@ -2007,6 +2025,17 @@ type PollResultDecidedBy string
 // PollVote defines model for PollVote.
 type PollVote struct {
 	OptionIds []string `json:"optionIds"`
+}
+
+// QuietHours No pushes between start and end, in the person's own time zone. The window may cross midnight (22:00 to 07:00).
+type QuietHours struct {
+	Enabled bool `json:"enabled"`
+
+	// End 24-hour HH:MM.
+	End string `json:"end"`
+
+	// Start 24-hour HH:MM.
+	Start string `json:"start"`
 }
 
 // Rate Original to settlement currency, as a ratio of minor units:
