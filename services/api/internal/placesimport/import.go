@@ -1,0 +1,232 @@
+// Package placesimport fills the places catalogue from OpenStreetMap, with
+// photos from Wikimedia Commons found through Wikidata. Running it again
+// updates the same documents.
+package placesimport
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/msriv/voyagami/services/api/internal/cities"
+	"github.com/msriv/voyagami/services/api/internal/model"
+)
+
+// Store keeps the results. firestorerepo.Catalog implements it.
+type Store interface {
+	PutPlaces(ctx context.Context, places []model.CatalogPlace) error
+	PutDestination(ctx context.Context, d model.CatalogDestination) error
+}
+
+// Files keeps the photos. media.Bucket implements it.
+type Files interface {
+	// Stat answers repo.ErrNotFound for a missing object.
+	Stat(ctx context.Context, object string) (int64, string, error)
+	Put(ctx context.Context, object, contentType string, data []byte) error
+}
+
+// Importer runs the import. New fills in the public servers.
+type Importer struct {
+	Store     Store
+	Files     Files
+	PhotoBase string // public address of the API, which serves the photos
+	Log       *slog.Logger
+
+	Overpass                     []string
+	Wikidata, Wikipedia, Commons string
+	HTTP                         *http.Client
+	Sleep                        func(context.Context, time.Duration) error // for tests
+}
+
+// New returns an importer that uses the public servers.
+func New(store Store, files Files, photoBase string, log *slog.Logger) *Importer {
+	return &Importer{
+		Store: store, Files: files, PhotoBase: photoBase, Log: log,
+		Overpass:  []string{"https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"},
+		Wikidata:  "https://www.wikidata.org/w/api.php",
+		Wikipedia: "https://en.wikipedia.org/w/api.php",
+		Commons:   "https://commons.wikimedia.org/w/api.php",
+		HTTP:      &http.Client{Timeout: 3 * time.Minute},
+	}
+}
+
+// Run imports the cities one by one. A city that fails does not stop the others.
+func (im *Importer) Run(ctx context.Context, list []cities.City) error {
+	var errs []error
+	for _, c := range list {
+		if err := im.city(ctx, c); err != nil {
+			im.Log.Error("city failed", "city", c.ID, "error", err)
+			errs = append(errs, fmt.Errorf("%s: %w", c.ID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (im *Importer) city(ctx context.Context, c cities.City) error {
+	// A missing city photo is reported but does not stop the places.
+	photoErr := im.destination(ctx, c)
+	if c.Radius == 0 {
+		return photoErr
+	}
+	return errors.Join(photoErr, im.places(ctx, c))
+}
+
+func (im *Importer) destination(ctx context.Context, c cities.City) error {
+	photo, err := im.cityPhoto(ctx, c)
+	if err != nil {
+		return err
+	}
+	if err := im.Store.PutDestination(ctx, model.CatalogDestination{ID: c.ID, Name: c.Name, CountryCode: c.CountryCode, Photo: photo}); err != nil {
+		return err
+	}
+	im.Log.Info("city photo saved", "city", c.ID, "source", photo.Source, "licence", photo.Licence)
+	return nil
+}
+
+func (im *Importer) places(ctx context.Context, c cities.City) error {
+	elements, err := im.fetchOSM(ctx, c)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	var all []candidate
+	var items []string
+	for _, e := range elements {
+		if cand, ok := toCandidate(e, c, now); ok {
+			all = append(all, cand)
+			if cand.wikidata != "" && !strings.ContainsAny(cand.wikidata, "|; ") {
+				items = append(items, cand.wikidata)
+			}
+		}
+	}
+	files, articles, err := im.itemPhotos(ctx, unique(items))
+	if err != nil {
+		return err
+	}
+	for i := range all {
+		if all[i].file == "" {
+			all[i].file = files[all[i].wikidata]
+		}
+		if all[i].file != "" {
+			all[i].score += 20
+		}
+		all[i].score += min(articles[all[i].wikidata], 30)
+	}
+	kept := choose(all)
+
+	var wanted []string
+	for _, k := range kept {
+		if k.file != "" {
+			wanted = append(wanted, k.file)
+		}
+	}
+	infos, err := im.photoInfos(ctx, unique(wanted))
+	if err != nil {
+		return err
+	}
+	places := make([]model.CatalogPlace, len(kept))
+	groups, photos, hours := map[model.PlaceGroup]int{}, 0, 0
+	for i, k := range kept {
+		if info, ok := infos[k.file]; ok {
+			ph, err := im.savePhoto(ctx, k.file, info)
+			if err != nil {
+				im.Log.Warn("photo skipped", "place", k.ID, "error", err)
+			} else {
+				k.Photos = []model.PlacePhoto{ph}
+				k.Provenance["photos"] = model.PlaceSource{Source: "Wikimedia Commons", Licence: ph.Licence, SourceID: k.file, RetrievedAt: now}
+				photos++
+			}
+		}
+		if len(k.Hours) > 0 {
+			hours++
+		}
+		groups[k.Group]++
+		places[i] = k.CatalogPlace
+	}
+	if err := im.Store.PutPlaces(ctx, places); err != nil {
+		return err
+	}
+	im.Log.Info("city imported", "city", c.ID, "found", len(all), "kept", len(places), "groups", groups, "withPhoto", photos, "withHours", hours)
+	return nil
+}
+
+func unique(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range in {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (im *Importer) sleep(ctx context.Context, d time.Duration) error {
+	if im.Sleep != nil {
+		return im.Sleep(ctx, d)
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+func (im *Importer) post(ctx context.Context, u string, form url.Values) ([]byte, error) {
+	return im.do(ctx, http.MethodPost, u, form.Encode(), 64<<20)
+}
+
+func (im *Importer) get(ctx context.Context, u string) ([]byte, error) {
+	return im.do(ctx, http.MethodGet, u, "", maxPhoto)
+}
+
+// do sends one request, waiting and trying again when the server says it is busy.
+func (im *Importer) do(ctx context.Context, method, u, body string, limit int64) ([]byte, error) {
+	for try := 1; ; try++ {
+		req, err := http.NewRequestWithContext(ctx, method, u, strings.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", "places-import/0.1 (open data import; Go net/http)")
+		if body != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		res, err := im.HTTP.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		var buf bytes.Buffer
+		n, err := io.Copy(&buf, io.LimitReader(res.Body, limit+1))
+		_ = res.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		if res.StatusCode == http.StatusOK {
+			if n > limit {
+				return nil, fmt.Errorf("answer is larger than %d bytes", limit)
+			}
+			return buf.Bytes(), nil
+		}
+		busy := res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500
+		if !busy || try == 4 {
+			return nil, fmt.Errorf("HTTP %d", res.StatusCode)
+		}
+		wait := time.Duration(try) * 5 * time.Second
+		if s, err := strconv.Atoi(res.Header.Get("Retry-After")); err == nil && s > 0 && s <= 120 {
+			wait = time.Duration(s) * time.Second
+		}
+		if err := im.sleep(ctx, wait); err != nil {
+			return nil, err
+		}
+	}
+}
