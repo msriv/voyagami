@@ -249,7 +249,7 @@ func TestPostIsSeenOnlyAfterTheCheck(t *testing.T) {
 	}
 
 	got := f.feed("b", "").Posts
-	if len(got) != 1 || got[0].Mine || got[0].AuthorName != "Traveller a" || len(got[0].Photos) != 2 || !strings.Contains(got[0].Photos[0], d.PostId) {
+	if len(got) != 1 || got[0].Mine || got[0].AvatarSeed != model.AvatarSeed("u-a") || got[0].AuthorName != "Traveller a" || len(got[0].Photos) != 2 || !strings.Contains(got[0].Photos[0], d.PostId) {
 		t.Fatalf("feed: %+v", got)
 	}
 	if !f.feed("a", "").Posts[0].Mine {

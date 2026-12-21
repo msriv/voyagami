@@ -6,7 +6,7 @@ import { formatDate } from "@voyagami/locale";
 
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Card, IconButton, Text } from "@/ui";
+import { Avatar, Card, IconButton, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 export type Post = components["schemas"]["Post"];
@@ -22,7 +22,7 @@ export function PostCard({
   onMore: () => void;
 }) {
   const { t } = useTranslation();
-  const { colors, radius } = useTheme();
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const name = post.authorName || t("feed.someone");
   return (
@@ -31,22 +31,7 @@ export function PostCard({
         style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       >
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: radius.pill,
-            backgroundColor: colors.indigo,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Text variant="bodyStrong" color="white">
-            {name.slice(0, 1).toUpperCase()}
-          </Text>
-        </View>
+        <Avatar seed={post.avatarSeed} />
         <View style={{ flex: 1 }}>
           <Text variant="bodyStrong">{name}</Text>
           <Text variant="caption">

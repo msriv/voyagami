@@ -39,4 +39,9 @@ jest.mock("react-native-maps", () => {
 
 // Every test starts with an empty device store and never touches native SQLite.
 import { memoryStore, setLocalStore } from "../src/local/store";
-beforeEach(() => setLocalStore(memoryStore()));
+beforeEach(() => {
+  const store = memoryStore();
+  setLocalStore(store);
+  // Most tests are not about the question for a name, so it counts as put off. name.test.tsx undoes this.
+  return store.put("nameLater", true);
+});

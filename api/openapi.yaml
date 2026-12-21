@@ -3408,9 +3408,14 @@ components:
         isNewUser:
           type: boolean
           description: True when this sign-in created the account. Always false on refresh.
+    AvatarSeed:
+      type: string
+      description: >-
+        The phone draws the person's avatar from this. It is the same for one
+        person everywhere, and their account ID cannot be read from it.
     Me:
       type: object
-      required: [id]
+      required: [id, avatarSeed]
       properties:
         id:
           type: string
@@ -3418,6 +3423,8 @@ components:
         displayName:
           type: string
           description: Name the person chose, if any.
+        avatarSeed:
+          $ref: "#/components/schemas/AvatarSeed"
         travelStyle:
           $ref: "#/components/schemas/TravelStyle"
         notifications:
@@ -3573,13 +3580,15 @@ components:
     Post:
       type: object
       description: A travel log everyone can see. It says nothing about the trip it came from.
-      required: [id, authorName, text, photos, publishedAt, mine]
+      required: [id, authorName, avatarSeed, text, photos, publishedAt, mine]
       properties:
         id:
           type: string
         authorName:
           type: string
           description: The name the author had when sharing. Empty when they had not chosen one.
+        avatarSeed:
+          $ref: "#/components/schemas/AvatarSeed"
         text:
           type: string
         place:
@@ -5337,7 +5346,7 @@ components:
             $ref: "#/components/schemas/Comment"
     Member:
       type: object
-      required: [uid, role, status, displayName, joinedAt]
+      required: [uid, role, status, displayName, avatarSeed, joinedAt]
       properties:
         uid:
           type: string
@@ -5349,6 +5358,8 @@ components:
           enum: [active, left, removed]
         displayName:
           type: string
+        avatarSeed:
+          $ref: "#/components/schemas/AvatarSeed"
         photoUrl:
           type: string
         joinedAt:

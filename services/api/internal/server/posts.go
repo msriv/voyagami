@@ -118,7 +118,7 @@ func (p *posts) postsFrom(list []model.Post, uid string) ([]api.Post, error) {
 	var firstErr error
 	for i, m := range list {
 		out[i] = api.Post{
-			Id: m.ID, AuthorName: m.AuthorName, Text: m.Text, Place: strPtr(m.Place), PublishedAt: m.PublishedAt,
+			Id: m.ID, AuthorName: m.AuthorName, AvatarSeed: model.AvatarSeed(m.AuthorUID), Text: m.Text, Place: strPtr(m.Place), PublishedAt: m.PublishedAt,
 			Mine: m.AuthorUID == uid, Photos: make([]string, len(m.PhotoIDs)),
 		}
 		for j, id := range m.PhotoIDs {

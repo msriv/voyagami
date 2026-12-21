@@ -53,6 +53,7 @@ beforeEach(() => {
 const post = (id: string, more: object = {}) => ({
   id,
   authorName: "Asha",
+  avatarSeed: `seed-${id}`,
   text: `Words of ${id}`,
   place: "Hanoi",
   photos: [],
@@ -79,6 +80,7 @@ describe("Feed", () => {
     });
     await renderRouter(routes, { initialUrl: "/feed" });
     expect(await screen.findByText("Words of p1")).toBeTruthy();
+    expect(screen.getByTestId("avatar-seed-p1", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getAllByText("A traveller")).toHaveLength(1);
 
     await act(async () =>
@@ -136,7 +138,6 @@ describe("Share", () => {
     });
     const calls = mockApi({
       "GET /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
-      "PATCH /v1/me": () => json(200, { id: "u1", displayName: "Asha R" }),
       "GET /v1/posts": () => json(200, { posts: [post("d1", { mine: true })] }),
       "POST /v1/posts": () => json(201, draft),
       "POST /v1/posts/d1/publish": () => json(200, { published: true }),
@@ -149,11 +150,12 @@ describe("Share", () => {
     expect(screen.getByDisplayValue("Egg coffee")).toBeTruthy();
     await press("Add photos");
     expect(await screen.findByLabelText("Photo 2")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Your name"), "Asha R");
+    // The name comes from the profile, so there is nothing to type.
+    expect(screen.getByText("Sharing as Asha")).toBeTruthy();
+    expect(screen.queryByLabelText("Your name")).toBeNull();
     await press("Share with everyone");
     await waitFor(() => expect(view.getPathname()).toBe("/feed"));
 
-    expect(calls.find((c) => c.key === "PATCH /v1/me")?.body).toEqual({ displayName: "Asha R" });
     expect(calls.find((c) => c.key === "POST /v1/posts")?.body).toEqual({
       text: "Egg coffee",
       place: "Hanoi",

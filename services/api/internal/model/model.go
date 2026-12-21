@@ -3,6 +3,8 @@
 package model
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
 	"github.com/google/uuid"
@@ -103,6 +105,13 @@ type User struct {
 	OnboardedAt     *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+}
+
+// AvatarSeed is what the phone draws a person's avatar from. It is worked out
+// from the account ID so everyone gets the same picture, without showing the ID.
+func AvatarSeed(uid string) string {
+	sum := sha256.Sum256([]byte("avatar:" + uid))
+	return hex.EncodeToString(sum[:6])
 }
 
 // UserPatch changes some fields of a User. Nil means leave alone.

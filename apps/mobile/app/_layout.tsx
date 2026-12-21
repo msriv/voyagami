@@ -79,6 +79,7 @@ function Screens() {
           <Stack.Screen name="gallery" />
           <Stack.Screen name="privacy" />
           <Stack.Screen name="onboarding/region" />
+          <Stack.Screen name="onboarding/name" />
           <Stack.Screen name="onboarding/style" />
           <Stack.Screen name="onboarding/connect" />
           <Stack.Screen name="trips/new" options={{ presentation: "modal" }} />

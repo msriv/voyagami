@@ -250,6 +250,21 @@ func (s *Trips) SetMemberRole(ctx context.Context, tripID, uid string, role mode
 	return mapErr("set member role", err)
 }
 
+// RenameMember changes the copy of the person's name on every trip they are active on.
+func (s *Trips) RenameMember(ctx context.Context, uid, name string) error {
+	trips, err := s.ListForMember(ctx, uid)
+	if err != nil {
+		return err
+	}
+	for _, t := range trips {
+		_, err := s.memberRef(t.ID, uid).Update(ctx, []firestore.Update{{Path: "displayName", Value: name}})
+		if err != nil && !isNotFound(err) { // memberUids can lag a moment behind
+			return mapErr("rename member", err)
+		}
+	}
+	return nil
+}
+
 // EndMembership marks a member left or removed. The owner cannot be removed.
 func (s *Trips) EndMembership(ctx context.Context, tripID, uid string, st model.MemberStatus) error {
 	if st != model.MemberLeft && st != model.MemberRemoved {

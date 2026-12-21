@@ -12,7 +12,7 @@ import { localStore } from "@/local/store";
 import { useConsent } from "@/privacy/Consent";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Input, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, Input, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 const MAX_PHOTOS = 4;
@@ -27,20 +27,18 @@ export default function ShareScreen() {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const { api } = useAuth();
-  const { displayName, reload } = useProfile();
+  const { displayName, avatarSeed } = useProfile();
   const { choices } = useConsent();
   const router = useRouter();
   const from = useLocalSearchParams<{ text?: string; place?: string }>();
   const [agreed, setAgreed] = useState<boolean | undefined>();
   const [text, setText] = useState((from.text ?? "").slice(0, MAX_TEXT));
   const [place, setPlace] = useState(from.place ?? "");
-  const [typedName, setTypedName] = useState<string | undefined>();
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState<"photos" | "uploading" | "checking" | undefined>();
   const [error, setError] = useState<string | undefined>();
   // A draft whose photos are already uploaded, so a check that failed can be retried as it is.
   const draft = useRef<string | undefined>(undefined);
-  const name = typedName ?? displayName ?? "";
 
   useEffect(() => {
     localStore()
@@ -48,6 +46,11 @@ export default function ShareScreen() {
       .then((v) => setAgreed(v === RULES_VERSION))
       .catch(() => setAgreed(false));
   }, []);
+
+  // The server copies the name into a draft, so a new name needs a new draft.
+  useEffect(() => {
+    draft.current = undefined;
+  }, [displayName]);
 
   const changed = () => {
     draft.current = undefined;
@@ -76,11 +79,8 @@ export default function ShareScreen() {
     setError(undefined);
     setBusy("uploading");
     try {
-      if (!draft.current) {
-        if (name.trim() && name.trim() !== displayName) {
-          await api.unwrap(api.PATCH("/v1/me", { body: { displayName: name.trim() } }));
-          void reload();
-        }
+      let postId = draft.current;
+      if (!postId) {
         const d = await api.unwrap(
           api.POST("/v1/posts", {
             body: {
@@ -93,11 +93,11 @@ export default function ShareScreen() {
         );
         for (const [i, u] of d.uploads.entries())
           await uploadPhoto(photos[i] as string, u.url, u.headers);
-        draft.current = d.postId;
+        draft.current = postId = d.postId;
       }
       setBusy("checking");
       const result = await api.unwrap(
-        api.POST("/v1/posts/{postId}/publish", { params: { path: { postId: draft.current } } }),
+        api.POST("/v1/posts/{postId}/publish", { params: { path: { postId } } }),
       );
       if (result.published) return router.dismissTo("/feed");
       draft.current = undefined; // the server deleted it
@@ -224,17 +224,20 @@ export default function ShareScreen() {
               }}
               maxLength={80}
             />
-            <Input
-              label={t("share.nameLabel")}
-              hint={t("share.nameHint")}
-              value={name}
-              editable={busy === undefined}
-              onChangeText={(v) => {
-                changed();
-                setTypedName(v);
-              }}
-              maxLength={80}
-            />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Avatar seed={avatarSeed} />
+              <Text style={{ flex: 1 }}>
+                {t("share.as", { name: displayName || t("profile.traveller") })}
+              </Text>
+            </View>
+            {displayName ? null : (
+              <Button
+                label={t("share.addName")}
+                variant="secondary"
+                disabled={busy !== undefined}
+                onPress={() => router.push("/onboarding/name")}
+              />
+            )}
             {error ? (
               <Text color="vermilion" accessibilityLiveRegion="polite">
                 {error}

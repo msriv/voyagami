@@ -22,6 +22,7 @@ type TripStore interface {
 	Members(ctx context.Context, tripID string) ([]model.Member, error)
 	AddMember(ctx context.Context, tripID string, m model.Member) error
 	SetMemberRole(ctx context.Context, tripID, uid string, role model.Role) error
+	RenameMember(ctx context.Context, uid, name string) error
 	EndMembership(ctx context.Context, tripID, uid string, status model.MemberStatus) error
 }
 

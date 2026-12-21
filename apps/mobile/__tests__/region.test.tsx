@@ -30,7 +30,7 @@ beforeEach(() => {
 function api() {
   return mockApi({
     "GET /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
-    "PATCH /v1/me": () => json(200, { id: "u1" }),
+    "PATCH /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
   });
 }
 
