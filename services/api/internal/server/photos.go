@@ -7,6 +7,7 @@ import (
 	"regexp"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/placesimport"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 )
@@ -33,7 +34,15 @@ func (h *handlers) GetPhoto(ctx context.Context, req api.GetPhotoRequestObject) 
 	if !photoName.MatchString(req.Name) {
 		return missing, nil
 	}
-	body, size, err := h.photos.Open(ctx, placesimport.PhotoPrefix+req.Name)
+	var body io.ReadCloser
+	var size int64
+	err := repo.ErrNotFound
+	if req.Params.Size != nil {
+		body, size, err = h.photos.Open(ctx, placesimport.SmallPhotoPrefix+req.Name)
+	}
+	if errors.Is(err, repo.ErrNotFound) { // the full size stands in for a missing small one
+		body, size, err = h.photos.Open(ctx, placesimport.PhotoPrefix+req.Name)
+	}
 	if errors.Is(err, repo.ErrNotFound) {
 		return missing, nil
 	}
@@ -47,6 +56,19 @@ func (h *handlers) GetPhoto(ctx context.Context, req api.GetPhotoRequestObject) 
 	}, nil
 }
 
+func photoTo(p model.PlacePhoto) api.CatalogPlacePhoto {
+	return api.CatalogPlacePhoto{Url: p.URL, SmallUrl: p.URL + "?size=small", Attribution: p.Attribution, Source: p.Source, Licence: p.Licence}
+}
+
+// firstPhoto is the photo that stands for a place, or nil when it has none.
+func firstPhoto(p model.CatalogPlace) *api.CatalogPlacePhoto {
+	if len(p.Photos) == 0 {
+		return nil
+	}
+	ph := photoTo(p.Photos[0])
+	return &ph
+}
+
 // ListDestinations lists the cities that have a photo.
 func (h *handlers) ListDestinations(ctx context.Context, _ api.ListDestinationsRequestObject) (api.ListDestinationsResponseObject, error) {
 	if h.catalog == nil {
@@ -58,9 +80,7 @@ func (h *handlers) ListDestinations(ctx context.Context, _ api.ListDestinationsR
 	}
 	out := api.DestinationCardList{Destinations: make([]api.DestinationCard, len(all))}
 	for i, d := range all {
-		out.Destinations[i] = api.DestinationCard{Name: d.Name, CountryCode: d.CountryCode, Photo: api.CatalogPlacePhoto{
-			Url: d.Photo.URL, Attribution: d.Photo.Attribution, Source: d.Photo.Source, Licence: d.Photo.Licence,
-		}}
+		out.Destinations[i] = api.DestinationCard{Name: d.Name, CountryCode: d.CountryCode, Photo: photoTo(d.Photo)}
 	}
 	return api.ListDestinations200JSONResponse(out), nil
 }

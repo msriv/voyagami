@@ -23,15 +23,19 @@ var PlaceCategories = []string{"food", "sights", "activity", "shopping", "stay",
 // PlaceRef points at a place: a catalogue place by ID, or a pin the person dropped.
 type PlaceRef struct {
 	PlaceID  string // set for a catalogue place
-	Name     string // set for a custom place
+	Name     string // for a catalogue place, copied from it when the stop is made
 	Lat      float64
 	Lng      float64
-	Address  string // custom place, optional
-	Category string // custom place, optional; one of PlaceCategories
+	Address  string // optional
+	Category string // optional; one of PlaceCategories
 }
 
 // Custom reports whether this is a dropped pin rather than a catalogue place.
 func (p PlaceRef) Custom() bool { return p.PlaceID == "" }
+
+// HasPosition reports whether we know where it is. A catalogue place added
+// before stops kept a copy of its position has none.
+func (p PlaceRef) HasPosition() bool { return p.Custom() || p.Lat != 0 || p.Lng != 0 }
 
 func (p PlaceRef) validate(pr *problems) {
 	if !p.Custom() {

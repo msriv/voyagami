@@ -24,6 +24,7 @@ const categories = [
 ] as const;
 type Category = (typeof categories)[number];
 type SearchResult = {
+  placeId?: string;
   name: string;
   address?: string;
   lat: number;
@@ -44,6 +45,8 @@ export default function AddPlaceScreen() {
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [note, setNote] = useState("");
+  // The place of ours that was picked. Changing its name or pin makes it a place of the person's own.
+  const [picked, setPicked] = useState<SearchResult | undefined>();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<SearchResult[]>([]);
   const [link, setLink] = useState("");
@@ -86,6 +89,7 @@ export default function AddPlaceScreen() {
     setCategory(r.category);
     setLat(String(r.lat));
     setLng(String(r.lng));
+    setPicked(r.placeId ? r : undefined);
     setQuery("");
     setFound([]);
   }
@@ -105,6 +109,13 @@ export default function AddPlaceScreen() {
     if (!name.trim()) return setError(t("addPlace.errors.name"));
     const pin = parsePin(lat, lng);
     if (!pin) return setError(t("addPlace.errors.pin"));
+    const same =
+      picked?.name === name.trim() &&
+      picked.lat === pin.lat &&
+      picked.lng === pin.lng &&
+      (picked.address ?? "") === address.trim() &&
+      picked.category === category;
+    const placeId = same ? picked.placeId : undefined;
     setBusy(true);
     setError(undefined);
     try {
@@ -113,12 +124,14 @@ export default function AddPlaceScreen() {
           params: { path: { tripId: id } },
           body: {
             date,
-            place: {
-              name: name.trim(),
-              ...pin,
-              ...(address.trim() ? { address: address.trim() } : null),
-              ...(category ? { category } : null),
-            },
+            place: placeId
+              ? { placeId }
+              : {
+                  name: name.trim(),
+                  ...pin,
+                  ...(address.trim() ? { address: address.trim() } : null),
+                  ...(category ? { category } : null),
+                },
             ...(note.trim() ? { note: note.trim() } : null),
           },
         }),

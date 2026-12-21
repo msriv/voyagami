@@ -66,8 +66,8 @@ func (h *handlers) SuggestBestOrder(ctx context.Context, req api.SuggestBestOrde
 	points := map[string]bestorder.Point{}
 	in := make([]bestorder.Stop, len(day))
 	for i, s := range day {
-		in[i] = bestorder.Stop{ID: s.ID, Pinned: s.StartLocal != "" || !s.Place.Custom()}
-		if s.Place.Custom() {
+		in[i] = bestorder.Stop{ID: s.ID, Pinned: s.StartLocal != "" || !s.Place.HasPosition()}
+		if s.Place.HasPosition() {
 			points[s.ID] = bestorder.Point{Lat: s.Place.Lat, Lng: s.Place.Lng}
 		} else {
 			points[s.ID] = bestorder.Point{} // pinned, so its position is never used to move it

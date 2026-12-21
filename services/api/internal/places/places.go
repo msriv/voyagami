@@ -18,6 +18,7 @@ import (
 
 // Result is one match.
 type Result struct {
+	PlaceID  string // set for a place in our catalogue
 	Name     string
 	Address  string
 	Lat, Lng float64

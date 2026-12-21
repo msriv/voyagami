@@ -38,6 +38,10 @@ func (h *handlers) SearchPlaces(ctx context.Context, req api.SearchPlacesRequest
 			break
 		}
 		item := api.PlaceSearchResult{Name: r.Name, Lat: r.Lat, Lng: r.Lng}
+		if r.PlaceID != "" {
+			id := r.PlaceID
+			item.PlaceId = &id
+		}
 		if r.Address != "" {
 			a := r.Address
 			item.Address = &a
