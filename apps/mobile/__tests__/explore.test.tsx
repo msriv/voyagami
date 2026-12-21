@@ -22,6 +22,21 @@ beforeEach(() => {
   mockApi({
     "GET /v1/me": () => json(200, { id: "u1" }),
     "GET /v1/trips": () => json(200, { trips: [] }),
+    "GET /v1/destinations": () =>
+      json(200, {
+        destinations: [
+          {
+            name: "Hanoi",
+            countryCode: "VN",
+            photo: {
+              url: "https://api.example/v1/photos/a.jpg",
+              attribution: "Ann, CC BY-SA 4.0, Wikimedia Commons",
+              source: "x",
+              licence: "CC BY-SA 4.0",
+            },
+          },
+        ],
+      }),
   });
 });
 
@@ -34,6 +49,13 @@ describe("Explore tab", () => {
     expect(screen.queryByRole("button", { name: "Plan a trip to Hanoi" })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Search places"), "zzz");
     expect(screen.getByText("Nothing matches that yet.")).toBeTruthy();
+  });
+
+  it("shows a city's photo with its credit, and still lists cities without one", async () => {
+    await renderRouter(routes, { initialUrl: "/explore" });
+    expect(await screen.findByText("Photo: Ann, CC BY-SA 4.0, Wikimedia Commons")).toBeTruthy();
+    expect(screen.getAllByText(/^Photo:/)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Plan a trip to Hoi An" })).toBeTruthy();
   });
 
   it("starts a new trip with the place already picked", async () => {

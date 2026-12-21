@@ -54,6 +54,21 @@ describe("Ask", () => {
     expect(stops.map((c) => c.body)).toEqual([{ date: "2026-12-01", place: { placeId: "p1" } }]);
   });
 
+  it("says so when we have no places where the trip goes", async () => {
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "POST /v1/trips/t1/ask/drafts": () => json(200, { days: [], remaining: -1, covered: false }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/ask" });
+    await fireEvent.changeText(
+      await screen.findByLabelText("What do you want to do?"),
+      "Food walk",
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Make a draft" }));
+    expect(await screen.findByText(/We don't have places where this trip goes yet/)).toBeTruthy();
+    expect(screen.queryByText(/This is a draft/)).toBeNull();
+  });
+
   it("shows the paywall when the monthly limit is used up", async () => {
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),

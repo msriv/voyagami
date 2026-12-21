@@ -5,10 +5,22 @@ import { i18n } from "@/i18n";
 export type Destination = components["schemas"]["Destination"];
 
 // shortcut: a fixed list until place search arrives (VOY-125); then the picker uses search results
-// and this file goes away. Hanoi first because it is the pilot city.
+// and this file goes away. Vietnam first because that is where we have places. The names match
+// services/api/internal/cities, which holds their photos.
 export const suggestedDestinations: Destination[] = [
   { name: "Hanoi", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
   { name: "Ha Long Bay", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
+  { name: "Ninh Binh", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
+  { name: "Sapa", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
+  { name: "Hue", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
+  { name: "Da Nang", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
+  { name: "Hoi An", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
+  {
+    name: "Ho Chi Minh City",
+    countryCode: "VN",
+    timeZone: "Asia/Ho_Chi_Minh",
+    localCurrency: "VND",
+  },
   { name: "Bengaluru", countryCode: "IN", timeZone: "Asia/Kolkata", localCurrency: "INR" },
   { name: "Goa", countryCode: "IN", timeZone: "Asia/Kolkata", localCurrency: "INR" },
   { name: "Tokyo", countryCode: "JP", timeZone: "Asia/Tokyo", localCurrency: "JPY" },
