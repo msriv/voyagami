@@ -62,12 +62,10 @@ func billingEventNames(ev billing.Event) []string {
 			return []string{"trip_pass_bought", "paid"}
 		}
 	case "INITIAL_PURCHASE":
-		switch {
-		case ev.PeriodType == "TRIAL":
+		if ev.PeriodType == "TRIAL" {
 			return []string{"trial_started"}
-		default:
-			return []string{"subscription_started", "paid"}
 		}
+		return []string{"subscription_started", "paid"}
 	case "RENEWAL":
 		return []string{"subscription_renewed", "paid"}
 	case "CANCELLATION":
