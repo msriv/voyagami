@@ -12,7 +12,7 @@ import { useTranslation } from "@/i18n";
 import { useTripPlan } from "@/plans/useTripPlan";
 import { useTheme } from "@/theme";
 import type { Trip } from "@/trips/summary";
-import { Button, Card, Chip, IconButton, Sheet, Text } from "@/ui";
+import { Avatar, Button, Card, Chip, IconButton, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Member = components["schemas"]["Member"];
@@ -213,6 +213,7 @@ export default function CrewScreen() {
         {active.map((m) => (
           <Card key={m.uid}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Avatar seed={m.avatarSeed} size={48} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">
                   {m.uid === me

@@ -153,6 +153,9 @@ type Trips interface {
 	// SetMemberRole changes an active editor or viewer to editor or viewer.
 	// The owner's role cannot be changed (ErrForbidden).
 	SetMemberRole(ctx context.Context, tripID, uid string, role model.Role) error
+	// RenameMember changes the copy of the person's name on every trip they are
+	// active on.
+	RenameMember(ctx context.Context, uid, name string) error
 	// EndMembership marks a member left or removed. The owner cannot be
 	// removed (ErrForbidden).
 	EndMembership(ctx context.Context, tripID, uid string, status model.MemberStatus) error

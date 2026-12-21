@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { displayTime } from "@/trips/stops";
-import { Text } from "@/ui";
+import { Avatar, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 import { DEMO_CREW, DEMO_CURRENCY, DEMO_EXPENSES, demoMoney, type DemoStop } from "./demoTrip";
@@ -55,30 +55,13 @@ export function DemoStopRow({ stop, compact = false }: { stop: DemoStop; compact
   );
 }
 
-/** Overlapping initials of the sample crew. */
+/** Overlapping avatars of the sample crew. */
 export function DemoCrew({ ring }: { ring: string }) {
-  const { colors } = useTheme();
-  const fills = [colors.vermilion, colors.gold, colors.matcha, colors.white];
   return (
     <View accessible accessibilityLabel={DEMO_CREW.join(", ")} style={{ flexDirection: "row" }}>
       {DEMO_CREW.map((name, i) => (
-        <View
-          key={name}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            borderWidth: 2,
-            borderColor: ring,
-            marginLeft: i === 0 ? 0 : -10,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: fills[i],
-          }}
-        >
-          <Text variant="caption" color="ink" style={{ fontWeight: "800" }}>
-            {name.charAt(0)}
-          </Text>
+        <View key={name} style={{ marginLeft: i === 0 ? 0 : -10 }}>
+          <Avatar seed={name} size={36} ring={ring} />
         </View>
       ))}
     </View>

@@ -9,13 +9,14 @@ import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { useTour } from "@/tour/Tour";
-import { Button, Card, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, Text } from "@/ui";
+import { Icon } from "@/ui/icons";
 
 export default function ProfileScreen() {
   const { t } = useTranslation();
-  const { colors, radius } = useTheme();
+  const { colors } = useTheme();
   const { signOut, resetDevice } = useAuth();
-  const { region, currency, locale, units, displayName } = useProfile();
+  const { region, currency, locale, units, displayName, avatarSeed } = useProfile();
   const router = useRouter();
   const tour = useTour();
   const replayTour = () => {
@@ -35,25 +36,17 @@ export default function ProfileScreen() {
     >
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: radius.pill,
-              backgroundColor: colors.indigo,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text variant="title" color="white">
-              {name.slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
-          <Text variant="title" heading style={{ flexShrink: 1 }}>
+          <Avatar seed={avatarSeed} size={72} />
+          <Text variant="title" heading style={{ flex: 1 }}>
             {name}
           </Text>
+          <IconButton
+            accessibilityLabel={t("profile.editName")}
+            variant="secondary"
+            onPress={() => router.push("/onboarding/name")}
+          >
+            <Icon name="pencil" color={colors.ink} />
+          </IconButton>
         </View>
 
         <Text variant="caption" heading>

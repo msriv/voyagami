@@ -10,7 +10,7 @@ import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -24,6 +24,7 @@ type State =
       balances: Balances;
       settlements: Settlement[];
       names: Record<string, string>;
+      avatars: Record<string, string>;
       me: string;
     }
   | { kind: "notFound" }
@@ -51,7 +52,8 @@ export default function SettleScreen() {
         api.unwrap(api.GET("/v1/me")),
       ]);
       const names = Object.fromEntries(members.map((m) => [m.uid, m.displayName ?? ""]));
-      setState({ kind: "ready", balances, settlements, names, me: me.id });
+      const avatars = Object.fromEntries(members.map((m) => [m.uid, m.avatarSeed]));
+      setState({ kind: "ready", balances, settlements, names, avatars, me: me.id });
     } catch (e) {
       setState(
         e instanceof ApiError && e.code === "not_found" ? { kind: "notFound" } : { kind: "error" },
@@ -91,7 +93,7 @@ export default function SettleScreen() {
     );
   }
 
-  const { balances, settlements, names, me } = state;
+  const { balances, settlements, names, avatars, me } = state;
   const { currency } = balances;
   const money = (n: number) => formatMoney(n, currency, locale);
   const who = (uid: string) => (uid === me ? t("settle.you") : names[uid] || t("members.former"));
@@ -170,8 +172,9 @@ export default function SettleScreen() {
             <View
               key={b.uid}
               accessible
-              style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
+              <Avatar seed={avatars[b.uid]} size={32} />
               <Text style={{ flex: 1 }}>{who(b.uid)}</Text>
               <Text color={b.amountMinor < 0 ? "vermilion" : "muted"}>
                 {b.amountMinor === 0

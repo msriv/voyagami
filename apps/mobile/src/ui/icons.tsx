@@ -29,7 +29,8 @@ export type IconName =
   | "star"
   | "sparkle"
   | "film"
-  | "play";
+  | "play"
+  | "pencil";
 
 // Stroke icons on a 24x24 grid, paths from design/boards/Main.dc.html. Bundled so no icon font is needed.
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color: string }) {
@@ -52,6 +53,7 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
           <Path d="M8.5 12l2.5 2.5 4.5-5" />
         </>
       ) : null}
+      {name === "pencil" ? <Path d="M4 20l1-4L16.5 4.5l3 3L8 19zM14 7l3 3" /> : null}
       {name === "up" ? <Path d="M5 15l7-7 7 7" /> : null}
       {name === "down" ? <Path d="M5 9l7 7 7-7" /> : null}
       {name === "trash" ? <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /> : null}

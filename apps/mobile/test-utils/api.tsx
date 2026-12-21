@@ -9,6 +9,7 @@ import ManageSubscription from "../app/manage-subscription";
 import Plans from "../app/plans";
 import TrialEnd from "../app/trial-end";
 import Connect from "../app/onboarding/connect";
+import Name from "../app/onboarding/name";
 import Region from "../app/onboarding/region";
 import Style from "../app/onboarding/style";
 import SignIn from "../app/(auth)/sign-in";
@@ -57,6 +58,7 @@ export const routes: Record<string, ComponentType> = {
   plans: Plans,
   "manage-subscription": ManageSubscription,
   "trial-end": TrialEnd,
+  "onboarding/name": Name,
   "onboarding/region": Region,
   "onboarding/style": Style,
   "(auth)/code": Code,

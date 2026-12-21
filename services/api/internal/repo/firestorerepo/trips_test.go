@@ -247,6 +247,16 @@ func TestTripsMembershipKeepsMirrorInStep(t *testing.T) {
 		t.Errorf("role = %s, want viewer", m.Role)
 	}
 
+	if err := s.RenameMember(ctx, friend, "Asha"); err != nil {
+		t.Fatalf("RenameMember: %v", err)
+	}
+	if m, _ := s.Member(ctx, tr.ID, friend); m.DisplayName != "Asha" || m.Role != model.RoleViewer {
+		t.Errorf("after a rename the member is %+v", m)
+	}
+	if m, _ := s.Member(ctx, tr.ID, owner); m.DisplayName == "Asha" {
+		t.Error("the rename changed someone else's name")
+	}
+
 	if err := s.EndMembership(ctx, tr.ID, friend, model.MemberRemoved); err != nil {
 		t.Fatalf("EndMembership: %v", err)
 	}
