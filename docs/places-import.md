@@ -1,0 +1,34 @@
+# Places import
+
+Fills `places` and `destinations` in Firestore, and the photos in the media bucket (VOY-177 to VOY-179).
+
+## Run it
+
+GitHub, Actions, **Import places (dev)**, Run workflow. Leave the box empty for every city, or type city IDs such as `hanoi hoi-an`. It is safe to run again: places keep their IDs and each photo is downloaded once.
+
+The workflow runs `infra/scripts/import-places-dev.sh`: it builds the API image, points the `places-import` Cloud Run job at it, waits, and prints the job's log. The job runs as the API's own service account and is not in Terraform.
+
+## Where the data comes from
+
+| Data                                                 | Source                                                   | Licence                                                         |
+| ---------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| Names, positions, addresses, opening hours, cuisines | OpenStreetMap, through Overpass                          | ODbL 1.0                                                        |
+| Which photo belongs to a place                       | Wikidata, by the ID on the OpenStreetMap place           | CC0                                                             |
+| Photos                                               | Wikimedia Commons, 960 px copies                         | per photo; only CC0, CC BY, CC BY-SA and public domain are kept |
+| City photos                                          | The lead photo of a landmark's English Wikipedia article | same                                                            |
+
+No source needs a key or an account, and none charges. Each field keeps its source and licence, each photo its author, licence and page.
+
+## What it keeps
+
+Up to 520 places per city, the best described first: 200 to eat, 120 to see, 60 to stay, 60 to shop, 40 to do, 40 for nightlife. The same name twice within 150 m counts once. Opening hours it cannot read in full are left out rather than guessed.
+
+## Add a city
+
+Add a row to `services/api/internal/cities/cities.go` and run the workflow with its ID. A row without a radius gets a photo and no places.
+
+## Not done
+
+- Foursquare Open Source Places. It moved behind an account and an access token, so it needs one from Mihir.
+- Most cafes and restaurants have no photo, because Wikimedia rarely has one.
+- A schedule, and cleaning up places that disappear from the sources (P1).

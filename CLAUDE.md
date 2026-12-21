@@ -23,7 +23,7 @@ Rules:
 - Work phases in order. Do not start a P-phase ticket until the Dogfood gate ticket is Done.
 - D-phase uses **dev-only infrastructure**: one GCP project (`voyagami-dev`), emulators, stubs for SMS (code 123456), payments (RevenueCat sandbox, D4 only) and partners. Do not create staging/prod, Sentry, store listings or paid third-party accounts.
 - All limits are unlimited in dev until the D4 limits epic; the entitlements service exists from D1. Never skip the service.
-- Places data covers one pilot city (Hanoi) until P1.
+- Places data covers the pilot city (Hanoi) and seven other places in Vietnam, Mihir's test trip, until P1 (`services/api/internal/cities`).
 - Epics (label `epic`) are containers. Never implement an epic directly; work its sub-issues in order (1/3, 2/3, ...). P-phase tickets are coarse on purpose: when one is next, split it into 1 to 3 point sub-issues first, then work those.
 
 ## How to pick up work

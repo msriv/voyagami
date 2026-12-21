@@ -21,7 +21,7 @@ import (
 type PostMedia interface {
 	FileStore
 	Read(ctx context.Context, object string, maxSize int64) ([]byte, error)
-	Write(ctx context.Context, object, contentType string, data []byte) error
+	Put(ctx context.Context, object, contentType string, data []byte) error
 	DeletePrefix(ctx context.Context, prefix string) error
 }
 
@@ -361,7 +361,7 @@ func (h *handlers) PublishPost(ctx context.Context, req api.PublishPostRequestOb
 		return out, nil
 	}
 	for i, photo := range post.PhotoIDs {
-		if err := h.posts.media.Write(ctx, post.Photo(photo), "image/jpeg", photos[i]); err != nil {
+		if err := h.posts.media.Put(ctx, post.Photo(photo), "image/jpeg", photos[i]); err != nil {
 			return nil, err
 		}
 	}
