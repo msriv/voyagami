@@ -143,12 +143,12 @@ func tripDays(t model.Trip, stops []model.Stop) int {
 }
 
 // distanceMeters adds straight-line legs between consecutive pinned stops on
-// each day. Stops from the catalogue have no coordinates here and are skipped.
+// each day. Stops with no position are skipped.
 // shortcut: straight lines, not routes; swap for the directions service (VOY-128).
 func distanceMeters(stops []model.Stop) int64 {
 	byDay := map[string][]model.Stop{}
 	for _, s := range stops {
-		if s.Place.Custom() {
+		if s.Place.HasPosition() {
 			byDay[s.Date] = append(byDay[s.Date], s)
 		}
 	}

@@ -21,11 +21,14 @@ import (
 
 const (
 	wikiBatch = 50 // the most titles or items Wikimedia takes in one call
-	// photoWidth is one of Wikimedia's standard thumbnail widths; others are refused.
+	// Two of Wikimedia's standard thumbnail widths; others are refused.
 	photoWidth = "960"
+	smallWidth = "330"
 	maxPhoto   = 3 << 20
 	// PhotoPrefix is the folder in the media bucket that the API serves openly.
 	PhotoPrefix = "place-photos/"
+	// SmallPhotoPrefix holds the same photos 330 px wide, for cards and rows.
+	SmallPhotoPrefix = "place-photos-small/"
 )
 
 // openLicence matches the licences we may show with a credit line.
@@ -238,21 +241,32 @@ func plain(s string) string {
 func (im *Importer) savePhoto(ctx context.Context, file string, info photoInfo) (model.PlacePhoto, error) {
 	sum := sha256.Sum256([]byte(file))
 	name := hex.EncodeToString(sum[:12]) + ".jpg"
-	if _, _, err := im.Files.Stat(ctx, PhotoPrefix+name); errors.Is(err, repo.ErrNotFound) {
-		data, err := im.get(ctx, info.thumb)
-		if err != nil {
-			return model.PlacePhoto{}, fmt.Errorf("download photo: %w", err)
-		}
-		if err := im.Files.Put(ctx, PhotoPrefix+name, "image/jpeg", data); err != nil {
+	if err := im.copyOnce(ctx, PhotoPrefix+name, info.thumb); err != nil {
+		return model.PlacePhoto{}, err
+	}
+	// A photo narrower than photoWidth has no width in its address and stays as it is.
+	if small := strings.Replace(info.thumb, "/"+photoWidth+"px-", "/"+smallWidth+"px-", 1); small != info.thumb {
+		if err := im.copyOnce(ctx, SmallPhotoPrefix+name, small); err != nil {
 			return model.PlacePhoto{}, err
 		}
-	} else if err != nil {
-		return model.PlacePhoto{}, err
 	}
 	return model.PlacePhoto{
 		URL: strings.TrimSuffix(im.PhotoBase, "/") + "/v1/photos/" + name, Attribution: info.author + ", " + info.licence + ", Wikimedia Commons",
 		Source: info.page, Licence: info.licence,
 	}, nil
+}
+
+// copyOnce downloads a picture into our bucket unless it is there already.
+func (im *Importer) copyOnce(ctx context.Context, object, from string) error {
+	_, _, err := im.Files.Stat(ctx, object)
+	if !errors.Is(err, repo.ErrNotFound) {
+		return err
+	}
+	data, err := im.get(ctx, from)
+	if err != nil {
+		return fmt.Errorf("download photo: %w", err)
+	}
+	return im.Files.Put(ctx, object, "image/jpeg", data)
 }
 
 // cityPhoto finds and saves the photo that stands for a city.

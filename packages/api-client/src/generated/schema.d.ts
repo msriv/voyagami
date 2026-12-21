@@ -2392,6 +2392,7 @@ export interface components {
             name: string;
             /** @description Why it fits, one short line. */
             note?: string;
+            photo?: components["schemas"]["CatalogPlacePhoto"];
         };
         AskDraftDay: {
             /** @description Day 1, 2, ... of the draft. The app maps it onto the trip's dates. */
@@ -2482,8 +2483,16 @@ export interface components {
             photo: components["schemas"]["CatalogPlacePhoto"];
         };
         CatalogPlacePhoto: {
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description 960 px wide, for a full-width picture.
+             */
             url: string;
+            /**
+             * Format: uri
+             * @description 330 px wide, for cards and rows.
+             */
+            smallUrl: string;
             /** @description Author and credit line. Show it with the photo. */
             attribution: string;
             source: string;
@@ -2670,6 +2679,8 @@ export interface components {
              * @enum {string}
              */
             category?: "food" | "sights" | "activity" | "shopping" | "stay" | "transport" | "other";
+            /** @description Only when stops are listed, for a catalogue place that has one. */
+            readonly photo?: components["schemas"]["CatalogPlacePhoto"];
         };
         StopFields: {
             /** @description Start time as HH:mm, in the stop's time zone. */
@@ -3030,6 +3041,8 @@ export interface components {
             results: components["schemas"]["PlaceSearchResult"][];
         };
         PlaceSearchResult: {
+            /** @description Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo. */
+            placeId?: string;
             name: string;
             address?: string;
             /** Format: double */
@@ -5295,7 +5308,10 @@ export interface operations {
     };
     getPhoto: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `small` is 330 px wide, for cards and rows. Without it the photo is 960 px wide. */
+                size?: "small";
+            };
             header?: never;
             path: {
                 name: string;

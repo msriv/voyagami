@@ -36,7 +36,7 @@ func (h *handlers) tripAnchors(ctx context.Context, tripID string) ([]bestorder.
 		out = append(out, bestorder.Point{Lat: lat, Lng: lng})
 	}
 	for _, s := range stops {
-		if s.Place.Custom() {
+		if s.Place.HasPosition() {
 			add(s.Place.Lat, s.Place.Lng)
 			continue
 		}

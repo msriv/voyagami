@@ -69,7 +69,7 @@ describe("Picks for you", () => {
     await waitFor(() =>
       expect(calls.find((c) => c.key === "POST /v1/trips/t1/stops")?.body).toMatchObject({
         date: "2099-11-19",
-        place: { name: "Bun Cha Huong Lien", category: "food" },
+        place: { placeId: "p1" },
       }),
     );
     expect(await screen.findByText("Added Bun Cha Huong Lien to the trip.")).toBeTruthy();

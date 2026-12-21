@@ -89,10 +89,12 @@ func TestRun(t *testing.T) {
 			return
 		}
 		_, _ = io.WriteString(w, `{"query":{"normalized":[{"from":"File:Lake_a.jpg","to":"File:Lake a.jpg"}],"pages":[
-			{"title":"File:Lake a.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/lake.jpg","descriptionurl":"https://commons.example/Lake","extmetadata":{"Artist":{"value":"<a href=\"x\">Ann &amp; Bo</a>"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]},
+			{"title":"File:Lake a.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/960px-lake.jpg","descriptionurl":"https://commons.example/Lake","extmetadata":{"Artist":{"value":"<a href=\"x\">Ann &amp; Bo</a>"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]},
 			{"title":"File:Pho 10 in Hanoi.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/lake.jpg","descriptionurl":"y","extmetadata":{"LicenseShortName":{"value":"CC0"}}}]},
 			{"title":"File:Secret.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/secret.jpg","descriptionurl":"x","extmetadata":{"LicenseShortName":{"value":"Fair use"}}}]}]}}`)
 	})
+	mux.HandleFunc("/960px-lake.jpg", func(w http.ResponseWriter, _ *http.Request) { downloads++; _, _ = io.WriteString(w, "big") })
+	mux.HandleFunc("/330px-lake.jpg", func(w http.ResponseWriter, _ *http.Request) { downloads++; _, _ = io.WriteString(w, "small") })
 	mux.HandleFunc("/lake.jpg", func(w http.ResponseWriter, _ *http.Request) { downloads++; _, _ = io.WriteString(w, "jpeg") })
 
 	st, files := &memStore{places: map[string]model.CatalogPlace{}}, memFiles{}
@@ -129,8 +131,8 @@ func TestRun(t *testing.T) {
 	if got := st.places["osm-n4"]; len(got.Photos) != 0 {
 		t.Errorf("a photo without an open licence was kept: %+v", got.Photos)
 	}
-	if downloads != 2 || len(files) != 2 {
-		t.Errorf("%d downloads, %d files, want 2 and 2", downloads, len(files))
+	if downloads != 3 || len(files) != 3 { // the lake in two sizes, and the small original of the restaurant
+		t.Errorf("%d downloads, %d files, want 3 and 3", downloads, len(files))
 	}
 	if len(st.dests) != 2 || st.dests[0].Name != "Hanoi" || st.dests[0].Photo.URL == "" {
 		t.Errorf("destinations %+v", st.dests)

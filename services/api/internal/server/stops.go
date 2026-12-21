@@ -117,6 +117,20 @@ func (h *handlers) CreateStop(ctx context.Context, req api.CreateStopRequestObje
 	if msg := dateOutsideTrip(trip, b.Date); msg != "" {
 		return api.CreateStop400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, msg)}, nil
 	}
+	if !stop.Place.Custom() {
+		// Our own copy, never the caller's, so best order and the recap know where it is.
+		stop.Place = model.PlaceRef{PlaceID: stop.Place.PlaceID}
+		if h.catalog != nil {
+			p, err := h.catalog.Get(ctx, stop.Place.PlaceID)
+			if errors.Is(err, repo.ErrNotFound) {
+				return api.CreateStop400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "No such place.")}, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			stop.Place = model.PlaceRef{PlaceID: p.ID, Name: p.DisplayName("en"), Lat: p.Lat, Lng: p.Lng, Address: p.Address, Category: p.Group.StopCategory()}
+		}
+	}
 	if stop.Order, err = h.orderFor(ctx, trip.ID, b.Date, strOr(b.BeforeStopId), ""); err != nil {
 		return h.createStopError(ctx, err)
 	}
@@ -319,7 +333,7 @@ func placeTo(p model.PlaceRef) api.PlaceRef {
 // catalogRef is a catalogue place as a stop shows it.
 func catalogRef(p model.CatalogPlace) api.PlaceRef {
 	name, category := p.DisplayName("en"), api.PlaceRefCategory(p.Group.StopCategory())
-	out := api.PlaceRef{PlaceId: &p.ID, Name: &name, Lat: &p.Lat, Lng: &p.Lng, Category: &category}
+	out := api.PlaceRef{PlaceId: &p.ID, Name: &name, Lat: &p.Lat, Lng: &p.Lng, Category: &category, Photo: firstPhoto(p)}
 	if p.Address != "" {
 		out.Address = &p.Address
 	}

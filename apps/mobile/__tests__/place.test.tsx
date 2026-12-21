@@ -62,7 +62,7 @@ describe("Place detail", () => {
     await waitFor(() =>
       expect(calls.find((c) => c.key === "POST /v1/trips/t1/stops")?.body).toMatchObject({
         date: "2099-11-19",
-        place: { name: "Hoan Kiem Lake", category: "sights" },
+        place: { placeId: "p1" },
       }),
     );
     expect(await screen.findByText("Added to the trip.")).toBeTruthy();
