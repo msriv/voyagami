@@ -1,0 +1,21 @@
+name: Smoke test (dev)
+
+# Manual check that the dev API gives a Vietnam trip places, photos and an Ask
+# draft. It makes two small Gemini calls.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Places, photos and Ask
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: infra/scripts/smoke-dev.sh
+        env:
+          API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}

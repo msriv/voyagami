@@ -220,11 +220,8 @@ func (c *Catalog) Get(ctx context.Context, id string) (model.CatalogPlace, error
 func (c *Catalog) Nearby(ctx context.Context, q model.NearbyQuery) ([]model.NearbyPlace, bool, error) {
 	var found []model.NearbyPlace
 	for _, prefix := range geohash.Cover(q.Lat, q.Lng, q.Radius, geohash.MaxPrecision) {
-		query := c.client.Collection(placesCollection).Where("geohash", ">=", prefix).Where("geohash", "<", prefix+"{")
-		if q.Group != "" {
-			query = query.Where("group", "==", string(q.Group))
-		}
-		it := query.Limit(perCellCap).Documents(ctx)
+		// The group is filtered here and not in the query, so no composite index is needed.
+		it := c.client.Collection(placesCollection).Where("geohash", ">=", prefix).Where("geohash", "<", prefix+"{").Limit(perCellCap).Documents(ctx)
 		for {
 			snap, err := it.Next()
 			if errors.Is(err, iterator.Done) {
@@ -240,7 +237,7 @@ func (c *Catalog) Nearby(ctx context.Context, q model.NearbyQuery) ([]model.Near
 				return nil, false, mapErr("decode place", err)
 			}
 			dist := distanceMeters(q.Lat, q.Lng, d.Location.Lat, d.Location.Lng)
-			if dist > q.Radius {
+			if dist > q.Radius || (q.Group != "" && d.Group != string(q.Group)) {
 				continue
 			}
 			found = append(found, model.NearbyPlace{CatalogPlace: d.place(snap.Ref.ID), Distance: dist})

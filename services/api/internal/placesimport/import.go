@@ -123,7 +123,13 @@ func (im *Importer) places(ctx context.Context, c cities.City) error {
 	kept := choose(all)
 
 	var wanted []string
-	for _, k := range kept {
+	for i, k := range kept {
+		if k.file == "" {
+			if k.file, err = im.photoNear(ctx, k.CatalogPlace); err != nil {
+				return err
+			}
+			kept[i].file = k.file
+		}
 		if k.file != "" {
 			wanted = append(wanted, k.file)
 		}

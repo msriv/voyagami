@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/msriv/voyagami/services/api/internal/cities"
+	"github.com/msriv/voyagami/services/api/internal/fold"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 )
@@ -159,6 +160,47 @@ func (im *Importer) photoInfos(ctx context.Context, files []string) (map[string]
 		files = files[n:]
 	}
 	return infos, nil
+}
+
+// photoNear finds a Commons photo taken within 300 m of a place whose title
+// holds the place's name, for places that Wikidata has no photo for.
+func (im *Importer) photoNear(ctx context.Context, p model.CatalogPlace) (string, error) {
+	body, err := im.post(ctx, im.Commons, url.Values{
+		"action": {"query"}, "format": {"json"}, "formatversion": {"2"}, "list": {"geosearch"},
+		"gsnamespace": {"6"}, "gsradius": {"300"}, "gslimit": {"200"}, "gscoord": {fmt.Sprintf("%f|%f", p.Lat, p.Lng)},
+	})
+	if err != nil {
+		return "", fmt.Errorf("commons nearby: %w", err)
+	}
+	var out struct {
+		Query struct{ Geosearch []struct{ Title string } }
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return "", fmt.Errorf("commons nearby: %w", err)
+	}
+	for _, g := range out.Query.Geosearch { // nearest first
+		if file, ok := strings.CutPrefix(g.Title, "File:"); ok && titleNames(file, p.Name) {
+			return file, nil
+		}
+	}
+	return "", nil
+}
+
+// titleNames reports whether a photo's title holds one of a place's names. A
+// single short word, such as "Park", says too little to count.
+func titleNames(title string, names map[string]string) bool {
+	low := strings.ToLower(title)
+	if !strings.HasSuffix(low, ".jpg") && !strings.HasSuffix(low, ".jpeg") {
+		return false
+	}
+	words := " " + strings.Join(fold.Words(title), " ") + " "
+	for _, n := range names {
+		w := fold.Words(n)
+		if name := strings.Join(w, " "); (len(w) > 1 || len(name) > 6) && strings.Contains(words, " "+name+" ") {
+			return true
+		}
+	}
+	return false
 }
 
 var htmlTag = regexp.MustCompile(`<[^>]*>`)
