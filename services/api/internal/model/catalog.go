@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 // PlaceGroup is one of our six groups for the places catalogue.
 type PlaceGroup string
 
@@ -35,6 +37,8 @@ type PlaceSource struct {
 	Source   string
 	Licence  string
 	SourceID string
+	// RetrievedAt is when the pipeline read it.
+	RetrievedAt time.Time
 }
 
 // OpeningPeriod is one stretch the place is open on a weekday, in the place's
@@ -49,6 +53,7 @@ type OpeningPeriod struct {
 // the places pipeline. It is not Google data.
 type CatalogPlace struct {
 	ID          string
+	CityID      string            // the city whose import wrote it
 	Name        map[string]string // by BCP 47 language
 	Lat, Lng    float64
 	Address     string
@@ -105,4 +110,12 @@ type NearbyCursor struct {
 type NearbyPlace struct {
 	CatalogPlace
 	Distance float64 // metres
+}
+
+// CatalogDestination is a city on Explore with the photo that stands for it.
+type CatalogDestination struct {
+	ID          string
+	Name        string
+	CountryCode string
+	Photo       PlacePhoto
 }

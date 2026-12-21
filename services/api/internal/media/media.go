@@ -102,8 +102,8 @@ func (b *Bucket) Read(ctx context.Context, object string, maxSize int64) ([]byte
 	return data, nil
 }
 
-// Write stores data as object, replacing what was there.
-func (b *Bucket) Write(ctx context.Context, object, contentType string, data []byte) error {
+// Put stores data under object, replacing what was there.
+func (b *Bucket) Put(ctx context.Context, object, contentType string, data []byte) error {
 	w := b.client.Bucket(b.name).Object(object).NewWriter(ctx)
 	w.ContentType = contentType
 	if _, err := w.Write(data); err != nil {

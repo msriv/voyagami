@@ -121,7 +121,7 @@ func (b *postBucket) Read(_ context.Context, object string, _ int64) ([]byte, er
 	}
 	return d, nil
 }
-func (b *postBucket) Write(_ context.Context, object, _ string, data []byte) error {
+func (b *postBucket) Put(_ context.Context, object, _ string, data []byte) error {
 	b.bytes[object] = data
 	return nil
 }
