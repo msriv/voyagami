@@ -4,12 +4,12 @@ Every photo is an openly licensed copy from Wikimedia Commons, served by our API
 
 A photo always has this shape (`CatalogPlacePhoto`):
 
-| Field               | Use                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `smallUrl`          | 330 px wide. Cards, rows and thumbnails.                                                                                             |
-| `url`               | 960 px wide. A full-width picture.                                                                                                   |
-| `attribution`       | Author, licence and source in one line. **Show it wherever the photo is**, through i18n, such as `t("explore.photoBy", { credit })`. |
-| `source`, `licence` | The photo's Commons page and licence, for a credits screen.                                                                          |
+| Field               | Use                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `smallUrl`          | 330 px wide. Cards, rows and thumbnails.                                                                              |
+| `url`               | 960 px wide. A full-width picture.                                                                                    |
+| `attribution`       | Author, licence and source in one line. **It must be reachable wherever the photo is.** The components below do that. |
+| `source`, `licence` | The photo's Commons page and licence, for a credits screen.                                                           |
 
 ## Where to get one
 
@@ -21,6 +21,17 @@ A photo always has this shape (`CatalogPlacePhoto`):
 | Picks                | `GET /v1/trips/{tripId}/recommendations` | `place.photos[0]`                                                         |
 | Things to do         | `GET /v1/trips/{tripId}/experiences`     | `items[].photo`                                                           |
 | One place            | `GET /v1/places/{placeId}`               | `photos`                                                                  |
+
+## How to show one
+
+| Component (`apps/mobile/src/photos`) | Use                                                                                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PlacePhoto`                         | A big photo. It keeps its height while it loads, draws a `Scene` when there is none, runs into the page with a wave when given `ground`, and has an "i" for the credit. |
+| `PhotoStamp`                         | A place in a list, as a postage stamp. It shows the place's icon when there is no photo. Put `PhotoCredits` on the same screen.                                         |
+| `PhotoCredits`                       | One "Photo credits" line that opens the credits of all the stamps on a screen.                                                                                          |
+| `useCityPhotos`                      | Finds a city's photo from `/v1/destinations`, kept on the phone.                                                                                                        |
+
+Home, the trip page, new trip, Explore, the itinerary, the map, the journal, picks, places, things to do, Ask, the recap and the sample trip show place photos. The feed, bookings, stays, crew, polls, comments and money do not: they are about people and their own pictures, so they get drawings.
 
 ## When there is none
 

@@ -2,7 +2,7 @@ import { defaultCurrency, formatDate, formatMoney, minorDigits } from "@voyagami
 import { getLocales } from "expo-localization";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, Share, View } from "react-native";
+import { ScrollView, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, NetworkError, type components } from "@voyagami/api-client";
@@ -15,10 +15,25 @@ import { useTheme } from "@/theme";
 import { LiveRate, RateEstimate, rateSides } from "@/trips/LiveRate";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { isoToDate } from "@/trips/dates";
+import { kindIcon } from "@/trips/kindIcons";
 import { parseAmount } from "@/trips/money";
 import type { Trip } from "@/trips/summary";
 import { useRate } from "@/trips/useRate";
-import { Button, Card, Chip, IconButton, Input, Sheet, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  Chip,
+  Fab,
+  FAB_SPACE,
+  IconButton,
+  Input,
+  ListGroup,
+  ListRow,
+  ScreenHeader,
+  Sheet,
+  Text,
+  Tiles,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Expense = components["schemas"]["Expense"];
@@ -40,7 +55,7 @@ type State =
 /** Spending on a trip, newest day first. Adding comes from its own screen. */
 export default function MoneyScreen() {
   const { t } = useTranslation();
-  const { colors, radius, hitArea } = useTheme();
+  const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const { currency: home } = useProfile();
@@ -208,18 +223,18 @@ export default function MoneyScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("money.title")}
-          </Text>
-        </View>
-        <Text color="muted">{trip.title}</Text>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: FAB_SPACE, gap: 16 }}>
+        <ScreenHeader
+          title={t("money.title")}
+          subtitle={trip.title}
+          backLabel={t("money.back")}
+          onBack={() => router.back()}
+          scene="coins"
+        />
 
-        <Card>
+        <Card style={{ gap: 6 }}>
           <Text variant="caption">{t("money.total")}</Text>
-          <Text variant="title" heading>
+          <Text variant="display" heading numberOfLines={1} adjustsFontSizeToFit>
             {formatMoney(total, currency, locale)}
           </Text>
           <RateEstimate minor={total} quote={homeRate} />
@@ -239,19 +254,56 @@ export default function MoneyScreen() {
                   })}
             </Text>
           ) : null}
-          {trip.role === "owner" ? (
-            <Button
-              label={t(
-                budget.targetMinor === undefined ? "money.budget.set" : "money.budget.change",
-              )}
-              variant="secondary"
-              onPress={() => {
-                setError(undefined);
-                setSetting(true);
-              }}
+          {budget.targetMinor ? (
+            <Bar
+              part={total / budget.targetMinor}
+              color={budget.overBudget ? colors.vermilion : colors.indigo}
             />
           ) : null}
         </Card>
+
+        <Tiles
+          columns={3}
+          tiles={[
+            {
+              key: "settle",
+              label: t("settle.open"),
+              icon: "check",
+              onPress: () => router.push(`/trips/${id}/settle`),
+            },
+            ...(trip.role === "owner"
+              ? [
+                  {
+                    key: "budget",
+                    label: t(
+                      budget.targetMinor === undefined ? "money.budget.set" : "money.budget.change",
+                    ),
+                    icon: "wallet" as const,
+                    onPress: () => {
+                      setError(undefined);
+                      setSetting(true);
+                    },
+                  },
+                ]
+              : []),
+            ...(expenses.length > 0
+              ? [
+                  {
+                    key: "export",
+                    label: t("money.export.button"),
+                    icon: "share" as const,
+                    busy,
+                    onPress: () => void exportCsv(),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {error && !open && !setting ? (
+          <Text color="vermilion" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
 
         {others.length > 0 ? (
           <Card>
@@ -264,21 +316,27 @@ export default function MoneyScreen() {
         ) : null}
 
         {budget.byCategory.length > 0 ? (
-          <Card>
+          <Card style={{ gap: 12 }}>
             <Text variant="bodyStrong">{t("money.budget.byCategory")}</Text>
             {budget.byCategory.map((c) => (
               <View
                 key={c.category}
                 accessible
                 accessibilityLabel={`${c.category ? t(`addExpense.categories.${c.category}`, { defaultValue: c.category }) : t("money.budget.noCategory")}, ${formatMoney(c.spentMinor, currency, locale)}`}
-                style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
               >
-                <Text>
-                  {c.category
-                    ? t(`addExpense.categories.${c.category}`, { defaultValue: c.category })
-                    : t("money.budget.noCategory")}
-                </Text>
-                <Text>{formatMoney(c.spentMinor, currency, locale)}</Text>
+                <Icon name={kindIcon(c.category)} size={20} color={colors.ink} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    <Text style={{ flexGrow: 1 }}>
+                      {c.category
+                        ? t(`addExpense.categories.${c.category}`, { defaultValue: c.category })
+                        : t("money.budget.noCategory")}
+                    </Text>
+                    <Text>{formatMoney(c.spentMinor, currency, locale)}</Text>
+                  </View>
+                  <Bar part={total > 0 ? c.spentMinor / total : 0} color={colors.vermilion} />
+                </View>
               </View>
             ))}
           </Card>
@@ -290,78 +348,47 @@ export default function MoneyScreen() {
         {days.map((iso) => (
           <View key={iso} style={{ gap: 8 }}>
             <Text variant="bodyStrong">{day(iso)}</Text>
-            {expenses
-              .filter((x) => x.date === iso)
-              .map((x) => {
-                const amount = formatMoney(x.settlement.amountMinor, currency, locale);
-                return (
-                  <Card key={x.id}>
-                    <Pressable
-                      accessibilityRole="button"
+            <ListGroup>
+              {expenses
+                .filter((x) => x.date === iso)
+                .map((x) => {
+                  const amount = formatMoney(x.settlement.amountMinor, currency, locale);
+                  return (
+                    <ListRow
+                      key={x.id}
+                      label={x.description}
+                      detail={
+                        x.paidByUid === me
+                          ? t("money.paidByYou")
+                          : t("money.paidByName", {
+                              name: names[x.paidByUid] || t("members.former"),
+                            })
+                      }
                       accessibilityLabel={t("money.expenseLabel", {
                         name: x.description,
                         amount,
                         date: day(x.date),
                       })}
-                      disabled={!canEdit}
-                      onPress={() => {
-                        setError(undefined);
-                        setOpen(x);
-                      }}
-                      style={{
-                        minHeight: hitArea.min,
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                        gap: 12,
-                        borderRadius: radius.button,
-                      }}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text variant="bodyStrong">{x.description}</Text>
-                        <Text variant="caption">
-                          {x.paidByUid === me
-                            ? t("money.paidByYou")
-                            : t("money.paidByName", {
-                                name: names[x.paidByUid] || t("members.former"),
-                              })}
-                        </Text>
-                      </View>
-                      <Text variant="bodyStrong">{amount}</Text>
-                    </Pressable>
-                  </Card>
-                );
-              })}
+                      icon={kindIcon(x.category)}
+                      end={<Text variant="bodyStrong">{amount}</Text>}
+                      {...(canEdit
+                        ? {
+                            onPress: () => {
+                              setError(undefined);
+                              setOpen(x);
+                            },
+                          }
+                        : null)}
+                    />
+                  );
+                })}
+            </ListGroup>
           </View>
         ))}
-
-        {expenses.length > 0 ? (
-          <>
-            <Button
-              label={t("money.export.button")}
-              variant="secondary"
-              loading={busy}
-              onPress={() => void exportCsv()}
-            />
-            {error && !open && !setting ? (
-              <Text color="vermilion" accessibilityLiveRegion="polite">
-                {error}
-              </Text>
-            ) : null}
-          </>
-        ) : null}
-        <Button
-          label={t("settle.open")}
-          variant="secondary"
-          onPress={() => router.push(`/trips/${id}/settle`)}
-        />
-        {canEdit ? (
-          <Button
-            label={t("money.add")}
-            icon="plus"
-            onPress={() => router.push(`/trips/${id}/add-expense`)}
-          />
-        ) : null}
       </ScrollView>
+      {canEdit ? (
+        <Fab label={t("money.add")} onPress={() => router.push(`/trips/${id}/add-expense`)} />
+      ) : null}
 
       <Sheet
         visible={open !== undefined}
@@ -380,13 +407,15 @@ export default function MoneyScreen() {
               })}
             </Text>
           ) : null}
-          <Button
-            label={t("money.remove")}
-            icon="trash"
-            variant="secondary"
-            loading={busy}
-            onPress={() => open && void remove(open)}
-          />
+          <ListGroup>
+            <ListRow
+              label={t("money.remove")}
+              icon="trash"
+              tint={colors.gold}
+              loading={busy}
+              onPress={() => open && void remove(open)}
+            />
+          </ListGroup>
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">
               {error}
@@ -420,7 +449,12 @@ export default function MoneyScreen() {
               />
             ))}
           </View>
-          <Button label={t("money.budget.save")} loading={busy} onPress={() => void saveBudget()} />
+          <Button
+            label={t("money.budget.save")}
+            fullWidth
+            loading={busy}
+            onPress={() => void saveBudget()}
+          />
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">
               {error}
@@ -429,5 +463,31 @@ export default function MoneyScreen() {
         </View>
       </Sheet>
     </SafeAreaView>
+  );
+}
+
+/** How much of a whole, as a bar. The numbers next to it say the same. */
+function Bar({ part, color }: { part: number; color: string }) {
+  const { colors, radius } = useTheme();
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        height: 8,
+        borderRadius: radius.pill,
+        backgroundColor: colors.line,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          width: `${Math.max(2, Math.min(1, part) * 100)}%`,
+          height: 8,
+          borderRadius: radius.pill,
+          backgroundColor: color,
+        }}
+      />
+    </View>
   );
 }

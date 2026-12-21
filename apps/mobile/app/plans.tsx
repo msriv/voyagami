@@ -14,7 +14,7 @@ import { passFor } from "@/plans/useTripPlan";
 import { useTheme } from "@/theme";
 import { daysBetween } from "@/trips/dates";
 import { partitionTrips, todayIso, type Trip } from "@/trips/summary";
-import { Button, Card, IconButton, Text } from "@/ui";
+import { Button, Card, ListGroup, ListRow, ScreenHeader, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Plan = "free" | "plus" | "pass";
@@ -171,18 +171,12 @@ export default function PlansScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("plans.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("plans.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("plans.title")}
+          backLabel={t("plans.back")}
+          onBack={() => router.back()}
+          scene="balloon"
+        />
 
         <View style={{ gap: 10 }}>
           {current("plus")}
@@ -292,12 +286,15 @@ export default function PlansScreen() {
         <CompareTable />
 
         <Text variant="caption">{t("plans.alwaysFree")}</Text>
-        <Button label={t("plans.restore")} variant="ghost" onPress={restore} />
-        <Button
-          label={t("manageSub.title")}
-          variant="ghost"
-          onPress={() => router.push("/manage-subscription")}
-        />
+        <ListGroup>
+          <ListRow label={t("plans.restore")} icon="refresh" onPress={restore} />
+          <ListRow
+            label={t("manageSub.title")}
+            icon="crown"
+            tint={colors.gold}
+            onPress={() => router.push("/manage-subscription")}
+          />
+        </ListGroup>
       </ScrollView>
       {notice ? (
         <Text accessibilityLiveRegion="polite" style={{ padding: 16 }}>

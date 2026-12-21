@@ -1,10 +1,11 @@
 import { formatBytes } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useCallback, useEffect, useState } from "react";
-import { View } from "react-native";
 
 import { useTranslation } from "@/i18n";
-import { Button, Text } from "@/ui";
+import { useTheme } from "@/theme";
+import { IconButton, ListRow } from "@/ui";
+import { Icon } from "@/ui/icons";
 
 import { failedWrites, pendingWrites } from "./queue";
 import { localStore } from "./store";
@@ -20,6 +21,7 @@ export async function clearSavedCopies() {
 /** How much the phone keeps for offline use, with a way to clear it. Always free. */
 export function SavedOnPhone() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [bytes, setBytes] = useState<number | undefined>();
   const locale = getLocales()[0]?.languageTag ?? "en";
 
@@ -27,19 +29,23 @@ export function SavedOnPhone() {
   useEffect(read, [read]);
 
   return (
-    <View style={{ gap: 8 }}>
-      <Text variant="bodyStrong">{t("storage.title")}</Text>
-      <Text variant="caption" accessibilityLiveRegion="polite">
-        {bytes === undefined
+    <ListRow
+      label={t("storage.title")}
+      detail={`${
+        bytes === undefined
           ? t("storage.loading")
-          : t("storage.used", { size: formatBytes(bytes, locale) })}
-      </Text>
-      <Text variant="caption">{t("storage.note")}</Text>
-      <Button
-        label={t("storage.clear")}
-        variant="secondary"
-        onPress={() => void clearSavedCopies().then(read)}
-      />
-    </View>
+          : t("storage.used", { size: formatBytes(bytes, locale) })
+      }. ${t("storage.note")}`}
+      icon="phone"
+      tint={colors.gold}
+      end={
+        <IconButton
+          accessibilityLabel={t("storage.clear")}
+          onPress={() => void clearSavedCopies().then(read)}
+        >
+          <Icon name="trash" color={colors.ink} />
+        </IconButton>
+      }
+    />
   );
 }

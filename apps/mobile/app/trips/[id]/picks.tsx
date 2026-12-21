@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "@voyagami/api-client";
@@ -9,14 +9,24 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { usePaywall } from "@/plans/Paywall";
 import { useTripPlan } from "@/plans/useTripPlan";
+import { PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
+import type { Photo } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { SponsoredCard } from "@/sponsored/SponsoredCard";
 import { addCatalogPlace } from "@/trips/addCatalogPlace";
-import { Button, Card, Chip, IconButton, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, Chip, IconButton, ScreenHeader, Text } from "@/ui";
+import { Icon, type IconName } from "@/ui/icons";
 
 const GROUPS = ["see", "eat", "stay", "do", "shop", "nightlife"] as const;
 type Group = (typeof GROUPS)[number];
+const GROUP_ICONS: Record<Group, IconName> = {
+  see: "camera",
+  eat: "food",
+  stay: "bed",
+  do: "ticket",
+  shop: "bag",
+  nightlife: "star",
+};
 type Reason = "style" | "quality" | "distance" | "popularity";
 
 interface Pick {
@@ -27,7 +37,7 @@ interface Pick {
     lng: number;
     address?: string;
     group: Group;
-    photos: { url: string; attribution: string }[];
+    photos: Photo[];
   };
   reasons: Reason[];
 }
@@ -44,7 +54,7 @@ type State =
  */
 export default function PicksScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const paywall = usePaywall();
@@ -98,18 +108,12 @@ export default function PicksScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("picks.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("picks.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("picks.title")}
+          backLabel={t("picks.back")}
+          onBack={() => router.back()}
+          scene="market"
+        />
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {GROUPS.map((g) => (
@@ -141,46 +145,58 @@ export default function PicksScreen() {
           ? state.items.map((p) => {
               const photo = p.place.photos[0];
               return (
-                <Card key={p.place.id} style={{ gap: 8 }}>
-                  {photo ? (
-                    <View style={{ gap: 4 }}>
-                      <Image
-                        source={{ uri: photo.url }}
-                        accessibilityIgnoresInvertColors
-                        style={{ height: 140, borderRadius: 12, backgroundColor: colors.matcha }}
-                      />
-                      <Text variant="caption" color="muted">
-                        {t("picks.photoBy", { credit: photo.attribution })}
-                      </Text>
-                    </View>
-                  ) : null}
-                  <Text variant="bodyStrong" heading>
-                    {p.place.name}
-                  </Text>
-                  {p.place.address ? (
-                    <Text variant="caption" color="muted">
-                      {p.place.address}
-                    </Text>
-                  ) : null}
-                  {p.reasons.map((r) => (
-                    <Text key={r}>{t(`picks.reasons.${r}`)}</Text>
-                  ))}
-                  <Button
-                    label={t("picks.details", { name: p.place.name })}
-                    variant="ghost"
-                    onPress={() => router.push(`/trips/${id}/place?placeId=${p.place.id}`)}
-                  />
-                  <Button
-                    label={t("picks.add", { name: p.place.name })}
-                    variant="secondary"
-                    onPress={() => void add(p)}
-                  />
-                </Card>
+                <View
+                  key={p.place.id}
+                  style={{
+                    borderRadius: radius.card,
+                    overflow: "hidden",
+                    backgroundColor: colors.white,
+                  }}
+                >
+                  {photo ? <PlacePhoto photo={photo} height={170} fallback="market" /> : null}
+                  <View
+                    style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 16 }}
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("picks.details", { name: p.place.name })}
+                      onPress={() => router.push(`/trips/${id}/place?placeId=${p.place.id}`)}
+                      style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 14 }}
+                    >
+                      {photo ? null : (
+                        <PhotoStamp
+                          photo={null}
+                          icon={GROUP_ICONS[p.place.group]}
+                          size={68}
+                          tilt={-3}
+                        />
+                      )}
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text variant="bodyStrong" heading>
+                          {p.place.name}
+                        </Text>
+                        {p.place.address ? <Text variant="caption">{p.place.address}</Text> : null}
+                        {p.reasons.map((r) => (
+                          <Text key={r} variant="caption" color="indigo">
+                            {t(`picks.reasons.${r}`)}
+                          </Text>
+                        ))}
+                      </View>
+                    </Pressable>
+                    <IconButton
+                      accessibilityLabel={t("picks.add", { name: p.place.name })}
+                      variant="accent"
+                      onPress={() => void add(p)}
+                    >
+                      <Icon name="plus" color={colors.ink} />
+                    </IconButton>
+                  </View>
+                </View>
               );
             })
           : null}
         {state.kind === "ready" && state.hasMore ? (
-          <Button label={t("picks.seeMore")} variant="secondary" onPress={seeMore} />
+          <Button label={t("picks.seeMore")} variant="ghost" fullWidth onPress={seeMore} />
         ) : null}
       </ScrollView>
     </SafeAreaView>

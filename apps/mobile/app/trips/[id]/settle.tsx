@@ -13,7 +13,7 @@ import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { RateEstimate, RateLine } from "@/trips/LiveRate";
 import { useRate } from "@/trips/useRate";
-import { Avatar, Button, Card, IconButton, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, ScreenHeader, Text, useLargeText } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -37,6 +37,7 @@ type State =
 export default function SettleScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const large = useLargeText();
   const { api } = useAuth();
   const router = useRouter();
   const { currency: home } = useProfile();
@@ -127,12 +128,12 @@ export default function SettleScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("settle.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("settle.title")}
+          backLabel={t("settle.back")}
+          onBack={() => router.back()}
+          scene="coins"
+        />
 
         {balances.transfers.length === 0 ? (
           <Card>
@@ -145,7 +146,7 @@ export default function SettleScreen() {
               const key = `${x.fromUid}>${x.toUid}`;
               const mine = x.fromUid === me || x.toUid === me;
               return (
-                <Card key={key}>
+                <Card key={key} style={{ gap: 12 }}>
                   <Text>
                     {t("settle.transfer", {
                       from: who(x.fromUid),
@@ -157,7 +158,8 @@ export default function SettleScreen() {
                   {mine ? (
                     <Button
                       label={t("settle.markPaid")}
-                      variant="secondary"
+                      icon="check"
+                      fullWidth
                       loading={busy === key}
                       onPress={() => void markPaid(x.fromUid, x.toUid, x.amountMinor)}
                     />
@@ -179,7 +181,7 @@ export default function SettleScreen() {
           </Text>
         ) : null}
 
-        <Card>
+        <Card style={{ gap: 10 }}>
           <Text variant="bodyStrong">{t("settle.balances")}</Text>
           {balances.balances.map((b) => (
             <View
@@ -188,14 +190,22 @@ export default function SettleScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
               <Avatar seed={avatars[b.uid]} size={32} />
-              <Text style={{ flex: 1 }}>{who(b.uid)}</Text>
-              <Text color={b.amountMinor < 0 ? "vermilion" : "muted"}>
-                {b.amountMinor === 0
-                  ? t("settle.even")
-                  : t(b.amountMinor > 0 ? "settle.getsBack" : "settle.owes", {
-                      amount: money(Math.abs(b.amountMinor)),
-                    })}
-              </Text>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: large ? "column" : "row",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Text>{who(b.uid)}</Text>
+                <Text color={b.amountMinor < 0 ? "vermilion" : "muted"}>
+                  {b.amountMinor === 0
+                    ? t("settle.even")
+                    : t(b.amountMinor > 0 ? "settle.getsBack" : "settle.owes", {
+                        amount: money(Math.abs(b.amountMinor)),
+                      })}
+                </Text>
+              </View>
             </View>
           ))}
         </Card>

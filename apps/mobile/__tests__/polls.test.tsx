@@ -83,7 +83,7 @@ describe("Polls", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Close poll" }));
     expect(await screen.findByText(/pick the winner/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Bun cha: 1" }));
-    expect(await screen.findByText("Winner, Bun cha: 1")).toBeTruthy();
+    expect(await screen.findByLabelText("Winner, Bun cha: 1")).toBeTruthy();
     expect(calls.filter((c) => c.key === "POST /v1/trips/t1/polls/p1/close").at(-1)?.body).toEqual({
       optionId: "a",
     });

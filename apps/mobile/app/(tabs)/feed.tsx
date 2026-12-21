@@ -8,7 +8,7 @@ import { PostCard, type Post } from "@/feed/PostCard";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { Button, Card, RouteDoodle, Sheet, Text } from "@/ui";
+import { Button, Card, Fab, FAB_SPACE, ListGroup, ListRow, Scene, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 const reasons = ["nudity", "violence", "hate", "spam", "private", "other"] as const;
@@ -16,7 +16,7 @@ const reasons = ["nudity", "violence", "hate", "spam", "private", "other"] as co
 /** Travel logs shared by everyone who uses the app, newest first. */
 export default function FeedScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
   const { api } = useAuth();
   const { locale } = useProfile();
   const router = useRouter();
@@ -85,7 +85,7 @@ export default function FeedScreen() {
       <FlatList
         data={posts ?? []}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={{ padding: 20, gap: 16 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: FAB_SPACE, gap: 16 }}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.6}
         refreshControl={
@@ -104,7 +104,9 @@ export default function FeedScreen() {
               {t("feed.title")}
             </Text>
             <Text color="muted">{t("feed.intro")}</Text>
-            <Button label={t("feed.share")} icon="plus" onPress={() => router.push("/share")} />
+            <View style={{ marginHorizontal: -20 }}>
+              <Scene name="balloon" />
+            </View>
             {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
             {failed ? (
               <Card style={{ gap: 8 }}>
@@ -116,13 +118,21 @@ export default function FeedScreen() {
         }
         ListEmptyComponent={
           posts ? (
-            <Card style={{ gap: 8, alignItems: "flex-start" }}>
-              <RouteDoodle width={220} />
-              <Text variant="title" heading>
-                {t("feed.emptyTitle")}
-              </Text>
-              <Text color="muted">{t("feed.emptyBody")}</Text>
-            </Card>
+            <View
+              style={{
+                borderRadius: radius.card,
+                overflow: "hidden",
+                backgroundColor: colors.white,
+              }}
+            >
+              <Scene name="memories" height={140} ground={colors.white} />
+              <View style={{ padding: 20, paddingTop: 8, gap: 6 }}>
+                <Text variant="title" heading>
+                  {t("feed.emptyTitle")}
+                </Text>
+                <Text color="muted">{t("feed.emptyBody")}</Text>
+              </View>
+            </View>
           ) : failed ? undefined : (
             <Text color="muted">{t("feed.loading")}</Text>
           )
@@ -139,6 +149,7 @@ export default function FeedScreen() {
           />
         )}
       />
+      <Fab label={t("feed.share")} icon="camera" onPress={() => router.push("/share")} />
       <Sheet
         visible={open !== undefined}
         onClose={close}
@@ -149,55 +160,62 @@ export default function FeedScreen() {
         {!open || !path ? null : open.mine ? (
           <>
             {step === "delete" ? <Text>{t("feed.deleteConfirm")}</Text> : null}
-            <Button
-              label={t(step === "delete" ? "feed.deleteYes" : "feed.delete")}
-              icon="trash"
-              variant="secondary"
-              onPress={() =>
-                step === "delete"
-                  ? void act(
-                      () => api.unwrap(api.DELETE("/v1/posts/{postId}", path)),
-                      t("feed.deleted"),
-                      isOpen,
-                    )
-                  : setStep("delete")
-              }
-            />
+            <ListGroup>
+              <ListRow
+                label={t(step === "delete" ? "feed.deleteYes" : "feed.delete")}
+                icon="trash"
+                tint={colors.gold}
+                onPress={() =>
+                  step === "delete"
+                    ? void act(
+                        () => api.unwrap(api.DELETE("/v1/posts/{postId}", path)),
+                        t("feed.deleted"),
+                        isOpen,
+                      )
+                    : setStep("delete")
+                }
+              />
+            </ListGroup>
           </>
         ) : step === "report" ? (
           <>
             <Text color="muted">{t("feed.reportBody")}</Text>
-            {reasons.map((reason) => (
-              <Button
-                key={reason}
-                label={t(`feed.reasons.${reason}`)}
-                variant="secondary"
-                fullWidth
-                onPress={() =>
-                  void act(
-                    () =>
-                      api.unwrap(
-                        api.POST("/v1/posts/{postId}/report", { ...path, body: { reason } }),
-                      ),
-                    t("feed.reported"),
-                    isOpen,
-                  )
-                }
-              />
-            ))}
+            <ListGroup>
+              {reasons.map((reason) => (
+                <ListRow
+                  key={reason}
+                  label={t(`feed.reasons.${reason}`)}
+                  icon="flag"
+                  tint={colors.gold}
+                  onPress={() =>
+                    void act(
+                      () =>
+                        api.unwrap(
+                          api.POST("/v1/posts/{postId}/report", { ...path, body: { reason } }),
+                        ),
+                      t("feed.reported"),
+                      isOpen,
+                    )
+                  }
+                />
+              ))}
+            </ListGroup>
           </>
         ) : (
-          <>
-            <Button
+          <ListGroup>
+            <ListRow
               label={t("feed.report")}
-              variant="secondary"
-              fullWidth
+              icon="flag"
+              tint={colors.gold}
               onPress={() => setStep("report")}
             />
-            <Button
+            <ListRow
               label={t("feed.block", { name: open.authorName || t("feed.thisPerson") })}
-              variant="secondary"
-              fullWidth
+              detail={t("feed.blockHint")}
+              icon="block"
+              accessibilityLabel={t("feed.block", {
+                name: open.authorName || t("feed.thisPerson"),
+              })}
               onPress={() =>
                 void act(
                   () => api.unwrap(api.POST("/v1/posts/{postId}/block", path)),
@@ -206,8 +224,7 @@ export default function FeedScreen() {
                 ).then(load)
               }
             />
-            <Text variant="caption">{t("feed.blockHint")}</Text>
-          </>
+          </ListGroup>
         )}
       </Sheet>
     </SafeAreaView>

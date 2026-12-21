@@ -8,8 +8,9 @@ import { SavedOnPhone } from "@/local/SavedOnPhone";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
+import { countryName } from "@/trips/destinations";
 import { useTour } from "@/tour/Tour";
-import { Avatar, Button, Card, IconButton, Text } from "@/ui";
+import { Avatar, IconButton, ListGroup, ListRow, Scene, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 export default function ProfileScreen() {
@@ -23,6 +24,13 @@ export default function ProfileScreen() {
     tour.restart();
     router.replace("/");
   };
+  // Hermes cannot name countries, so regionName gives back the code there.
+  const named = region ? regionName(region, locale) : "";
+  const home = !region
+    ? t("onboarding.region.notSet")
+    : named === region
+      ? countryName(region)
+      : named;
   const name = displayName || t("profile.traveller");
   const unitLine = [
     t(`profile.unit_${units.distance}`),
@@ -49,67 +57,58 @@ export default function ProfileScreen() {
           </IconButton>
         </View>
 
-        <Text variant="caption" heading>
-          {t("profile.sectionHome")}
-        </Text>
-        <Card>
-          <View style={{ gap: 12 }}>
-            <View style={{ gap: 2 }}>
-              <Text variant="caption">{t("profile.homeRegion")}</Text>
-              <Text variant="bodyStrong">
-                {region ? regionName(region, locale) : t("onboarding.region.notSet")}
-                {currency ? ` · ${currency}` : ""}
-              </Text>
-            </View>
-            <View style={{ gap: 2 }}>
-              <Text variant="caption">{t("profile.units")}</Text>
-              <Text variant="body">{unitLine}</Text>
-            </View>
-            <Button
-              label={t("onboarding.region.change")}
-              variant="secondary"
-              onPress={() => router.push("/onboarding/region")}
-            />
-          </View>
-        </Card>
+        <ListGroup title={t("profile.sectionHome")}>
+          <ListRow
+            label={home}
+            detail={[t("profile.homeRegion"), currency].filter(Boolean).join(" · ")}
+            accessibilityLabel={[t("onboarding.region.change"), home, currency]
+              .filter(Boolean)
+              .join(", ")}
+            icon="home"
+            onPress={() => router.push("/onboarding/region")}
+          />
+          <ListRow label={t("profile.units")} detail={unitLine} icon="compass" tint={colors.gold} />
+        </ListGroup>
 
-        <Button
-          label={t("profile.plan")}
-          variant="secondary"
-          onPress={() => router.push("/plans")}
-        />
-        <Button label={t("tour.replay")} variant="secondary" onPress={replayTour} />
-        <Button
-          label={t("profile.privacy")}
-          variant="secondary"
-          onPress={() => router.push("/privacy")}
-        />
-        <Button
-          label={t("profile.help")}
-          variant="secondary"
-          onPress={() => router.push("/help")}
-        />
-        <Button
-          label={t("profile.notifications")}
-          variant="secondary"
-          onPress={() => router.push("/notifications")}
-        />
+        <ListGroup title={t("profile.sectionApp")}>
+          <ListRow
+            label={t("profile.plan")}
+            icon="crown"
+            tint={colors.gold}
+            onPress={() => router.push("/plans")}
+          />
+          <ListRow
+            label={t("profile.notifications")}
+            icon="bell"
+            onPress={() => router.push("/notifications")}
+          />
+          <ListRow
+            label={t("profile.privacy")}
+            icon="lock"
+            tint={colors.gold}
+            onPress={() => router.push("/privacy")}
+          />
+          <ListRow label={t("profile.help")} icon="help" onPress={() => router.push("/help")} />
+          <ListRow label={t("tour.replay")} icon="play" tint={colors.gold} onPress={replayTour} />
+        </ListGroup>
 
-        <Text variant="caption" heading>
-          {t("profile.sectionData")}
-        </Text>
-        <Card>
-          <View style={{ gap: 4 }}>
-            <Text variant="bodyStrong">{t("profile.dataRegion")}</Text>
-            <Text variant="caption">{t("profile.dataNote")}</Text>
-          </View>
-        </Card>
-        <Card>
+        <ListGroup title={t("profile.sectionData")}>
+          <ListRow label={t("profile.dataRegion")} detail={t("profile.dataNote")} icon="globe" />
           <SavedOnPhone />
-        </Card>
+        </ListGroup>
 
-        <Button label={t("profile.signOut")} variant="secondary" onPress={() => void signOut()} />
-        <Button label={t("profile.resetApp")} variant="ghost" onPress={() => void resetDevice()} />
+        <ListGroup>
+          <ListRow label={t("profile.signOut")} icon="signOut" onPress={() => void signOut()} />
+          <ListRow
+            label={t("profile.resetApp")}
+            icon="refresh"
+            tint={colors.gold}
+            onPress={() => void resetDevice()}
+          />
+        </ListGroup>
+        <View style={{ marginHorizontal: -20, marginBottom: -20 }}>
+          <Scene name="balloon" height={130} />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

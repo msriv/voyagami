@@ -7,9 +7,10 @@ import type { components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
-import { Button, Card, IconButton, Input, Text } from "@/ui";
+import { Button, Card, Input, ScreenHeader, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -107,18 +108,12 @@ export default function AskScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("ask.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("ask.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("ask.title")}
+          backLabel={t("ask.back")}
+          onBack={() => router.back()}
+          scene="balloon"
+        />
         <Text>{t("ask.intro")}</Text>
         <Input
           label={t("ask.label")}
@@ -130,6 +125,8 @@ export default function AskScreen() {
         />
         <Button
           label={busy && !draft ? t("ask.working") : t("ask.go")}
+          icon="sparkle"
+          fullWidth
           disabled={busy}
           onPress={() => void ask()}
         />
@@ -158,15 +155,16 @@ export default function AskScreen() {
                     style={{
                       flexDirection: "row",
                       gap: 12,
-                      alignItems: "flex-start",
+                      alignItems: "center",
                       minHeight: 44,
                     }}
                   >
-                    <Icon name={on ? "check" : "plus"} color={colors.indigo} />
+                    <PhotoStamp photo={item.photo} icon="pin" size={64} tilt={-3} />
                     <View style={{ flex: 1 }}>
                       <Text variant="bodyStrong">{item.name}</Text>
                       {item.note ? <Text variant="caption">{item.note}</Text> : null}
                     </View>
+                    <Icon name={on ? "check" : "plus"} color={colors.indigo} />
                   </Pressable>
                 );
               })}
@@ -176,8 +174,16 @@ export default function AskScreen() {
         {draft && picked.size > 0 ? (
           <Button
             label={t("ask.add", { count: picked.size })}
+            fullWidth
             disabled={busy}
             onPress={() => void add()}
+          />
+        ) : null}
+        {draft ? (
+          <PhotoCredits
+            photos={draft.days.flatMap((d) =>
+              d.items.map((x) => ({ name: x.name, photo: x.photo })),
+            )}
           />
         ) : null}
         {draft && draft.days.length > 0 ? <Text variant="caption">{t("ask.preview")}</Text> : null}

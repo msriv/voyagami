@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Image, ScrollView, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, NetworkError } from "@voyagami/api-client";
@@ -12,7 +12,7 @@ import { localStore } from "@/local/store";
 import { useConsent } from "@/privacy/Consent";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { Avatar, Button, Card, IconButton, Input, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, Input, ScreenHeader, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 const MAX_PHOTOS = 4;
@@ -123,18 +123,12 @@ export default function ShareScreen() {
   }
 
   const header = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <IconButton
-        accessibilityLabel={t("share.back")}
-        variant="secondary"
-        onPress={() => router.back()}
-      >
-        <Icon name="back" color={colors.ink} />
-      </IconButton>
-      <Text variant="title" heading style={{ flex: 1 }}>
-        {t(agreed === false ? "share.rulesTitle" : "share.title")}
-      </Text>
-    </View>
+    <ScreenHeader
+      title={t(agreed === false ? "share.rulesTitle" : "share.title")}
+      backLabel={t("share.back")}
+      onBack={() => router.back()}
+      {...(photos.length > 0 ? null : { scene: "memories" as const })}
+    />
   );
 
   return (
@@ -147,13 +141,17 @@ export default function ShareScreen() {
         {agreed === undefined ? null : !agreed ? (
           <>
             <Text>{t("share.rulesIntro")}</Text>
-            <Card style={{ gap: 12 }}>
+            <Card style={{ gap: 14 }}>
               {rules.map((r) => (
-                <Text key={r}>{t(`share.rules.${r}`)}</Text>
+                <View key={r} style={{ flexDirection: "row", gap: 12 }}>
+                  <Icon name="check" size={20} color={colors.indigo} />
+                  <Text style={{ flex: 1 }}>{t(`share.rules.${r}`)}</Text>
+                </View>
               ))}
             </Card>
             <Button
               label={t("share.agree")}
+              fullWidth
               onPress={() => {
                 setAgreed(true);
                 void localStore()
@@ -192,16 +190,50 @@ export default function ShareScreen() {
               ))}
             </View>
             {photos.length < MAX_PHOTOS ? (
-              <Button
-                label={t("share.addPhotos")}
-                icon="plus"
-                variant="secondary"
-                loading={busy === "photos"}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("share.addPhotos")}
+                accessibilityHint={t("share.photoHint", { count: MAX_PHOTOS })}
+                accessibilityState={{ disabled: busy !== undefined, busy: busy === "photos" }}
                 disabled={busy !== undefined}
                 onPress={() => void addPhotos()}
-              />
-            ) : null}
-            <Text variant="caption">{t("share.photoHint", { count: MAX_PHOTOS })}</Text>
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 14,
+                  padding: 16,
+                  borderRadius: radius.card,
+                  borderWidth: 2,
+                  borderStyle: "dashed",
+                  borderColor: colors.indigo,
+                  backgroundColor: colors.white,
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: 58,
+                    height: 58,
+                    borderRadius: 20,
+                    backgroundColor: colors.gold,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {busy === "photos" ? (
+                    <ActivityIndicator color={colors.ink} />
+                  ) : (
+                    <Icon name="camera" size={28} color={colors.ink} />
+                  )}
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="bodyStrong">{t("share.addPhotos")}</Text>
+                  <Text variant="caption">{t("share.photoHint", { count: MAX_PHOTOS })}</Text>
+                </View>
+              </Pressable>
+            ) : (
+              <Text variant="caption">{t("share.photoHint", { count: MAX_PHOTOS })}</Text>
+            )}
             <Input
               label={t("share.textLabel")}
               value={text}
@@ -252,6 +284,7 @@ export default function ShareScreen() {
                     : "share.submit",
               )}
               icon="send"
+              fullWidth
               loading={busy === "uploading" || busy === "checking"}
               disabled={busy !== undefined}
               onPress={() => void share()}

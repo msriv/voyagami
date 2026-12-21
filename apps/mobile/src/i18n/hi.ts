@@ -72,6 +72,7 @@ export const hi: Partial_<typeof en> = {
     traveller: "यात्री",
     editName: "अपना नाम बदलें",
     sectionHome: "घर और क्षेत्र",
+    sectionApp: "ऐप",
     sectionData: "आपका डेटा",
     units: "इकाइयाँ",
     unit_km: "किलोमीटर",

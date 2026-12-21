@@ -53,8 +53,12 @@ describe("Explore tab", () => {
 
   it("shows a city's photo with its credit, and still lists cities without one", async () => {
     await renderRouter(routes, { initialUrl: "/explore" });
-    expect(await screen.findByText("Photo: Ann, CC BY-SA 4.0, Wikimedia Commons")).toBeTruthy();
-    expect(screen.getAllByText(/^Photo:/)).toHaveLength(1);
+    const credit = await screen.findByRole("button", {
+      name: "Photo: Ann, CC BY-SA 4.0, Wikimedia Commons",
+    });
+    expect(screen.getAllByRole("button", { name: /^Photo:/ })).toHaveLength(1);
+    await fireEvent.press(credit);
+    expect(screen.getByText("Photo: Ann, CC BY-SA 4.0, Wikimedia Commons")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Plan a trip to Hoi An" })).toBeTruthy();
   });
 

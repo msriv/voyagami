@@ -12,8 +12,7 @@ import { daysInRange } from "@/trips/dates";
 import { isValidTime } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
 import { zonedToUtc } from "@/trips/zoned";
-import { Button, Chip, IconButton, Input, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Chip, Input, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
 
 const kinds = ["flight", "stay", "train", "bus", "activity", "other"] as const;
@@ -90,18 +89,12 @@ export default function AddBookingScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("addBooking.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("addBooking.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("addBooking.title")}
+          backLabel={t("addBooking.back")}
+          onBack={() => router.back()}
+          scene="flight"
+        />
 
         <View style={{ gap: 6 }}>
           <Text variant="bodyStrong">{t("addBooking.kindLabel")}</Text>
@@ -162,7 +155,7 @@ export default function AddBookingScreen() {
             {error}
           </Text>
         ) : null}
-        <Button label={t("addBooking.save")} loading={busy} onPress={() => void save()} />
+        <Button label={t("addBooking.save")} fullWidth loading={busy} onPress={() => void save()} />
       </ScrollView>
     </SafeAreaView>
   );

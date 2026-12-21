@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { track } from "@/analytics/track";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, NetworkError } from "@voyagami/api-client";
@@ -9,8 +9,7 @@ import { ApiError, NetworkError } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, IconButton, Input, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Input, ScreenHeader, Text } from "@/ui";
 
 /**
  * Join a trip with the code from an invite link. The link opens this screen with the code filled in.
@@ -58,18 +57,12 @@ export default function JoinScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("join.back")}
-            variant="secondary"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("join.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("join.title")}
+          backLabel={t("join.back")}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+          scene="camp"
+        />
         <Text color="muted">{t("join.intro")}</Text>
         <Input
           label={t("join.codeLabel")}
@@ -84,7 +77,7 @@ export default function JoinScreen() {
             {error}
           </Text>
         ) : null}
-        <Button label={t("join.button")} loading={busy} onPress={() => void join()} />
+        <Button label={t("join.button")} fullWidth loading={busy} onPress={() => void join()} />
       </ScrollView>
     </SafeAreaView>
   );

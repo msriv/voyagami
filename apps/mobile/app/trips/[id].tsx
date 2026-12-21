@@ -11,6 +11,8 @@ import { ApiError, NetworkError } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
+import { PlacePhoto } from "@/photos/PlacePhoto";
+import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { countryName } from "@/trips/destinations";
@@ -19,7 +21,20 @@ import type { Trip } from "@/trips/summary";
 import { TripTasks } from "@/trips/TripTasks";
 import { passFor, useTripPlan } from "@/plans/useTripPlan";
 import { SyncStatus } from "@/local/SyncStatus";
-import { Avatar, Button, Card, IconButton, Input, RiseIn, Sheet, Text, WavePattern } from "@/ui";
+import {
+  Avatar,
+  Button,
+  Card,
+  IconButton,
+  Input,
+  ListGroup,
+  ListRow,
+  RiseIn,
+  Sheet,
+  Text,
+  Tiles,
+  WavePattern,
+} from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 
 const SECTIONS = [
@@ -35,6 +50,9 @@ const SECTIONS = [
   ["experiences", "compass"],
   ["recap", "film"],
 ] as const satisfies readonly (readonly [string, IconName])[];
+
+/** The city photo at the top of the trip. */
+const HERO_HEIGHT = 230;
 
 type State =
   { kind: "loading" } | { kind: "ready"; trip: Trip } | { kind: "notFound" } | { kind: "error" };
@@ -55,6 +73,7 @@ export default function TripScreen() {
   const [formError, setFormError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const { plan, readOnly, pass } = useTripPlan(id);
+  const cityPhoto = useCityPhotos();
 
   const load = useCallback(async () => {
     try {
@@ -148,7 +167,7 @@ export default function TripScreen() {
   const buyer = pass ? names[pass.boughtBy] : undefined;
   const archived = trip.status === "past";
   const canEdit = trip.role !== "viewer";
-  const tileFills = [colors.matcha, colors.gold, colors.white];
+  const photo = cityPhoto(trip.destinations);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.indigo }}>
@@ -156,166 +175,170 @@ export default function TripScreen() {
         <View
           style={{
             backgroundColor: colors.indigo,
-            padding: 20,
-            gap: 12,
             borderBottomLeftRadius: 32,
             borderBottomRightRadius: 32,
             overflow: "hidden",
           }}
         >
           <WavePattern opacity={0.09} />
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <GlassButton label={t("trip.back")} icon="back" onPress={() => router.back()} />
-            <GlassButton label={t("trip.menu")} icon="more" onPress={() => setMenu(true)} />
-          </View>
-          <View style={{ gap: 6 }}>
-            {archived ? (
-              <Text variant="caption" color="white" style={{ fontWeight: "800" }}>
-                {t("trip.archived").toUpperCase()}
-              </Text>
-            ) : null}
-            {kicker ? (
-              <Text
-                variant="caption"
-                color="white"
-                style={{ fontWeight: "800", letterSpacing: 1.5 }}
-              >
-                {kicker}
-              </Text>
-            ) : null}
-            <Text variant="display" color="white" heading style={{ fontSize: 34, lineHeight: 36 }}>
-              {trip.title}
-            </Text>
-            <Text color="white">
-              {trip.destinations.map((d) => d.name).join(t("home.listSeparator"))}
-            </Text>
-            <Text variant="caption" color="white">
-              {dates}
-            </Text>
-            <SyncStatus onDark onPress={() => router.push(`/trips/${id}/sync`)} />
-            {plan === "pass" || plan === "plus" ? (
-              <Text variant="caption" color="white">
-                {plan === "pass" && pass
-                  ? [
-                      buyer ? t("trip.passBoughtBy", { name: buyer }) : t("trip.passActive"),
-                      pass.endsOn
-                        ? t("trip.passEnds", {
-                            date: formatDate(isoToDate(pass.endsOn), locale, {
-                              timeZone: "UTC",
-                              withYear: true,
-                            }),
-                          })
-                        : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")
-                  : t(plan === "pass" ? "trip.passActive" : "trip.plusActive")}
-              </Text>
-            ) : plan === "free" && days > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("trip.passSuggest", {
-                  name: t(`plans.tiers.${passFor(days)}`),
-                })}
-                onPress={() => router.push("/plans")}
-                hitSlop={8}
-                style={{ minHeight: 44, justifyContent: "center" }}
-              >
-                <Text variant="caption" color="white" style={{ textDecorationLine: "underline" }}>
-                  {t("trip.passSuggest", { name: t(`plans.tiers.${passFor(days)}`) })}
-                </Text>
-              </Pressable>
-            ) : null}
-            {readOnly ? (
-              <Text variant="caption" color="white" style={{ fontWeight: "800" }}>
-                {t("trip.readOnly")}
-              </Text>
-            ) : null}
-            <Text variant="caption" color="white">
-              {t("trip.roleLine", { role: t(`trip.roles.${trip.role}`) })}
-            </Text>
-          </View>
-          <View
-            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("trip.crewLabel", {
-                names: crew
-                  .map((m) => m.displayName)
-                  .filter(Boolean)
-                  .join(", "),
-              })}
-              onPress={() => router.push(`/trips/${trip.id}/crew`)}
-              style={{ flexDirection: "row", minHeight: 44, alignItems: "center" }}
+          <View>
+            <PlacePhoto photo={photo} height={HERO_HEIGHT} fallback="bay" ground={colors.indigo} />
+            <View
+              pointerEvents="box-none"
+              style={{
+                position: "absolute",
+                top: 16,
+                left: 16,
+                right: 16,
+                flexDirection: "row",
+                justifyContent: "space-between",
+              }}
             >
-              {crew.slice(0, 4).map((m, i) => (
-                <View key={m.uid} style={{ marginLeft: i === 0 ? 0 : -10 }}>
-                  <Avatar seed={m.avatarSeed} size={36} ring={colors.indigo} />
-                </View>
-              ))}
-            </Pressable>
-            {trip.role === "owner" ? (
+              <IconButton
+                accessibilityLabel={t("trip.back")}
+                variant="secondary"
+                onPress={() => router.back()}
+              >
+                <Icon name="back" color={colors.ink} />
+              </IconButton>
+              <IconButton
+                accessibilityLabel={t("trip.menu")}
+                variant="secondary"
+                onPress={() => setMenu(true)}
+              >
+                <Icon name="more" color={colors.ink} />
+              </IconButton>
+            </View>
+          </View>
+          <View style={{ padding: 20, paddingTop: 6, gap: 12 }}>
+            <View style={{ gap: 6 }}>
+              {archived ? (
+                <Text variant="caption" color="white" style={{ fontWeight: "800" }}>
+                  {t("trip.archived").toUpperCase()}
+                </Text>
+              ) : null}
+              {kicker ? (
+                <Text
+                  variant="caption"
+                  color="white"
+                  style={{ fontWeight: "800", letterSpacing: 1.5 }}
+                >
+                  {kicker}
+                </Text>
+              ) : null}
+              <Text
+                variant="display"
+                color="white"
+                heading
+                style={{ fontSize: 34, lineHeight: 36 }}
+              >
+                {trip.title}
+              </Text>
+              <Text color="white">
+                {trip.destinations.map((d) => d.name).join(t("home.listSeparator"))}
+              </Text>
+              <Text variant="caption" color="white">
+                {dates}
+              </Text>
+              <SyncStatus onDark onPress={() => router.push(`/trips/${id}/sync`)} />
+              {plan === "pass" || plan === "plus" ? (
+                <Text variant="caption" color="white">
+                  {plan === "pass" && pass
+                    ? [
+                        buyer ? t("trip.passBoughtBy", { name: buyer }) : t("trip.passActive"),
+                        pass.endsOn
+                          ? t("trip.passEnds", {
+                              date: formatDate(isoToDate(pass.endsOn), locale, {
+                                timeZone: "UTC",
+                                withYear: true,
+                              }),
+                            })
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")
+                    : t(plan === "pass" ? "trip.passActive" : "trip.plusActive")}
+                </Text>
+              ) : plan === "free" && days > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("trip.passSuggest", {
+                    name: t(`plans.tiers.${passFor(days)}`),
+                  })}
+                  onPress={() => router.push("/plans")}
+                  hitSlop={8}
+                  style={{ minHeight: 44, justifyContent: "center" }}
+                >
+                  <Text variant="caption" color="white" style={{ textDecorationLine: "underline" }}>
+                    {t("trip.passSuggest", { name: t(`plans.tiers.${passFor(days)}`) })}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {readOnly ? (
+                <Text variant="caption" color="white" style={{ fontWeight: "800" }}>
+                  {t("trip.readOnly")}
+                </Text>
+              ) : null}
+              <Text variant="caption" color="white">
+                {t("trip.roleLine", { role: t(`trip.roles.${trip.role}`) })}
+              </Text>
+            </View>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t("trip.invite")}
+                accessibilityLabel={t("trip.crewLabel", {
+                  names: crew
+                    .map((m) => m.displayName)
+                    .filter(Boolean)
+                    .join(", "),
+                })}
                 onPress={() => router.push(`/trips/${trip.id}/crew`)}
-                style={{
-                  minHeight: 44,
-                  paddingHorizontal: 16,
-                  borderRadius: 99,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  backgroundColor: colors.white,
-                }}
+                style={{ flexDirection: "row", minHeight: 44, alignItems: "center" }}
               >
-                <Icon name="plus" size={18} color={colors.ink} />
-                <Text variant="bodyStrong">{t("trip.invite")}</Text>
+                {crew.slice(0, 4).map((m, i) => (
+                  <View key={m.uid} style={{ marginLeft: i === 0 ? 0 : -10 }}>
+                    <Avatar seed={m.avatarSeed} size={36} ring={colors.indigo} />
+                  </View>
+                ))}
               </Pressable>
-            ) : null}
+              {trip.role === "owner" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("trip.invite")}
+                  onPress={() => router.push(`/trips/${trip.id}/crew`)}
+                  style={{
+                    minHeight: 44,
+                    paddingHorizontal: 16,
+                    borderRadius: 99,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    backgroundColor: colors.white,
+                  }}
+                >
+                  <Icon name="plus" size={18} color={colors.ink} />
+                  <Text variant="bodyStrong">{t("trip.invite")}</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
         </View>
 
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            rowGap: 14,
-            paddingHorizontal: 12,
-            paddingTop: 18,
-          }}
-        >
-          {SECTIONS.map(([key, icon], i) => (
-            <RiseIn key={key} delay={i * 35} style={{ width: "25%", alignItems: "center" }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t(`trip.${key}`)}
-                onPress={() => router.push(`/trips/${trip.id}/${key}` as never)}
-                style={{ alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 4 }}
-              >
-                <View
-                  style={{
-                    width: 54,
-                    height: 54,
-                    borderRadius: 18,
-                    backgroundColor: tileFills[i % tileFills.length],
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon name={icon} color={colors.ink} />
-                </View>
-                <Text
-                  variant="caption"
-                  color="ink"
-                  style={{ fontWeight: "700", textAlign: "center" }}
-                >
-                  {t(`trip.${key}`)}
-                </Text>
-              </Pressable>
-            </RiseIn>
-          ))}
+        <View style={{ paddingHorizontal: 12, paddingTop: 18 }}>
+          <Tiles
+            tiles={SECTIONS.map(([key, icon]) => ({
+              key,
+              icon,
+              label: t(`trip.${key}`),
+              onPress: () => router.push(`/trips/${trip.id}/${key}` as never),
+            }))}
+          />
         </View>
 
         <View style={{ padding: 20, gap: 18 }}>
@@ -369,6 +392,7 @@ export default function TripScreen() {
             <Input label={t("trip.nameLabel")} value={name} onChangeText={setName} maxLength={80} />
             <Button
               label={t("trip.save")}
+              fullWidth
               loading={busy}
               onPress={() =>
                 name.trim()
@@ -377,15 +401,16 @@ export default function TripScreen() {
               }
             />
             {trip.role === "owner" ? (
-              <>
-                <Button
+              <ListGroup>
+                <ListRow
                   label={archived ? t("trip.unarchive") : t("trip.archive")}
-                  variant="secondary"
+                  accessibilityLabel={archived ? t("trip.unarchive") : t("trip.archive")}
+                  detail={archived ? undefined : t("trip.archiveHint")}
+                  icon="book"
                   loading={busy}
                   onPress={() => void change({ status: archived ? "planned" : "past" })}
                 />
-                {archived ? null : <Text variant="caption">{t("trip.archiveHint")}</Text>}
-              </>
+              </ListGroup>
             ) : null}
             {formError ? (
               <Text color="vermilion" accessibilityLiveRegion="polite">
@@ -398,33 +423,5 @@ export default function TripScreen() {
         )}
       </Sheet>
     </SafeAreaView>
-  );
-}
-
-function GlassButton({
-  label,
-  icon,
-  onPress,
-}: {
-  label: string;
-  icon: "back" | "more";
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: "rgba(255,255,255,0.18)",
-      }}
-    >
-      <Icon name={icon} color="#FFFFFF" />
-    </Pressable>
   );
 }

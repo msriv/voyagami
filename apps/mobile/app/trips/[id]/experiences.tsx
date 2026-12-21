@@ -1,7 +1,7 @@
 import { formatDistance } from "@voyagami/locale";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Linking, ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, type components } from "@voyagami/api-client";
@@ -9,11 +9,12 @@ import { ApiError, type components } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
+import { PlacePhoto } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { isValidTime } from "@/trips/stops";
-import { Button, Card, IconButton, Input, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, IconButton, Input, ListRow, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
+import { Icon } from "@/ui/icons";
 
 type Experience = components["schemas"]["Experience"];
 type Link = Experience["links"][number];
@@ -29,7 +30,7 @@ type State =
  */
 export default function ExperiencesScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
   const { api } = useAuth();
   const { locale, units } = useProfile();
   const router = useRouter();
@@ -101,18 +102,12 @@ export default function ExperiencesScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("experiences.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("experiences.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("experiences.title")}
+          backLabel={t("experiences.back")}
+          onBack={() => router.back()}
+          scene="market"
+        />
         <Text>{t("experiences.note")}</Text>
 
         {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
@@ -135,55 +130,71 @@ export default function ExperiencesScreen() {
         ) : null}
         {state.kind === "ready"
           ? state.items.map((item) => (
-              <Card key={item.placeId} style={{ gap: 8 }}>
-                {item.photo ? (
-                  <View style={{ gap: 4 }}>
-                    <Image
-                      source={{ uri: item.photo.url }}
-                      accessibilityIgnoresInvertColors
-                      style={{ height: 140, borderRadius: 12, backgroundColor: colors.matcha }}
-                    />
-                    <Text variant="caption" color="muted">
-                      {t("experiences.photoBy", { credit: item.photo.attribution })}
-                    </Text>
+              <View
+                key={item.placeId}
+                style={{
+                  borderRadius: radius.card,
+                  overflow: "hidden",
+                  backgroundColor: colors.white,
+                }}
+              >
+                <PlacePhoto
+                  photo={item.photo ?? null}
+                  height={170}
+                  fallback="market"
+                  ground={colors.white}
+                />
+                <View style={{ padding: 16, paddingTop: 6, gap: 10 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyStrong" heading>
+                        {item.name}
+                      </Text>
+                      <Text variant="caption">
+                        {t("experiences.away", {
+                          distance: formatDistance(item.distanceMeters, units.distance, locale),
+                        })}
+                      </Text>
+                    </View>
+                    {adding === item.placeId ? null : (
+                      <IconButton
+                        accessibilityLabel={t("experiences.add", { name: item.name })}
+                        variant="accent"
+                        onPress={() => {
+                          setNote(undefined);
+                          setAdding(item.placeId);
+                        }}
+                      >
+                        <Icon name="plus" color={colors.ink} />
+                      </IconButton>
+                    )}
                   </View>
-                ) : null}
-                <Text variant="bodyStrong" heading>
-                  {item.name}
-                </Text>
-                <Text variant="caption" color="muted">
-                  {t("experiences.away", {
-                    distance: formatDistance(item.distanceMeters, units.distance, locale),
-                  })}
-                </Text>
+                  {adding === item.placeId ? (
+                    <>
+                      <Input
+                        label={t("experiences.timeLabel")}
+                        value={time}
+                        onChangeText={setTime}
+                        keyboardType="numbers-and-punctuation"
+                      />
+                      <Button
+                        label={t("experiences.confirm")}
+                        fullWidth
+                        onPress={() => void add(item)}
+                      />
+                    </>
+                  ) : null}
+                </View>
                 {item.links.map((link) => (
-                  <Button
+                  <ListRow
                     key={link.partnerId}
                     label={t("experiences.openPartner", { name: link.name })}
+                    icon="open"
+                    tint={colors.gold}
                     onPress={() => open(link)}
                   />
                 ))}
-                {adding === item.placeId ? (
-                  <>
-                    <Input
-                      label={t("experiences.timeLabel")}
-                      value={time}
-                      onChangeText={setTime}
-                      keyboardType="numbers-and-punctuation"
-                    />
-                    <Button label={t("experiences.confirm")} onPress={() => void add(item)} />
-                  </>
-                ) : (
-                  <Button
-                    label={t("experiences.add", { name: item.name })}
-                    variant="secondary"
-                    onPress={() => {
-                      setNote(undefined);
-                      setAdding(item.placeId);
-                    }}
-                  />
-                )}
-              </Card>
+              </View>
             ))
           : null}
       </ScrollView>

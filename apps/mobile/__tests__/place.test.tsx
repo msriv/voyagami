@@ -54,7 +54,7 @@ describe("Place detail", () => {
       "POST /v1/trips/t1/stops": () => json(201, { id: "s1" }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/place?placeId=p1&date=2099-11-19" });
-    expect(await screen.findByText("Photo: Ann on Wikimedia")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Photo: Ann on Wikimedia" })).toBeTruthy();
     expect(screen.getByText("Details from OpenStreetMap, Wikimedia.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open in maps" }));
     expect(open).toHaveBeenCalledWith(expect.stringContaining("21.028,105.852"));

@@ -1,7 +1,7 @@
 import { formatDate } from "@voyagami/locale";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { components } from "@voyagami/api-client";
@@ -12,8 +12,7 @@ import { usePlanPrices } from "@/plans/prices";
 import { markTrialEndSeen } from "@/plans/trialEnded";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, ScreenHeader, Text } from "@/ui";
 
 type Entitlements = components["schemas"]["Entitlements"];
 
@@ -88,20 +87,14 @@ export default function TrialEndScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton accessibilityLabel={t("plans.back")} variant="secondary" onPress={close}>
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t(
-              ending
-                ? "trialEnd.titleEnding"
-                : ended
-                  ? "trialEnd.titleEnded"
-                  : "trialEnd.titleNone",
-            )}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t(
+            ending ? "trialEnd.titleEnding" : ended ? "trialEnd.titleEnded" : "trialEnd.titleNone",
+          )}
+          backLabel={t("plans.back")}
+          onBack={close}
+          scene="balloon"
+        />
 
         {date && (ending || ended) ? (
           <Text variant="caption">
@@ -125,12 +118,17 @@ export default function TrialEndScreen() {
 
         {ending || ended ? (
           <>
-            <Button label={keepLabel} onPress={() => (renews ? close() : router.push("/plans"))} />
+            <Button
+              label={keepLabel}
+              fullWidth
+              onPress={() => (renews ? close() : router.push("/plans"))}
+            />
             <Button
               label={t(
                 renews ? "trialEnd.cancel" : ending ? "trialEnd.goFree" : "trialEnd.stayFree",
               )}
               variant="ghost"
+              fullWidth
               onPress={() => (renews ? router.push("/manage-subscription") : close())}
             />
             {ending ? (
@@ -140,7 +138,7 @@ export default function TrialEndScreen() {
             ) : null}
           </>
         ) : (
-          <Button label={t("trialEnd.done")} variant="secondary" onPress={close} />
+          <Button label={t("trialEnd.done")} variant="secondary" fullWidth onPress={close} />
         )}
       </ScrollView>
     </SafeAreaView>

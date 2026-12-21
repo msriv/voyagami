@@ -6,6 +6,7 @@
 
 - `Text` always scales with the system text size; it has no prop to turn scaling off or cap it. Use `heading` for headings.
 - `Button` and `IconButton` always set role `button`, a label and state (`disabled`, `busy`). They are at least 44x44 with `hitSlop` around that. `IconButton` requires `accessibilityLabel`.
+- `Float`, `Drift` and the moving parts of a `Scene` stand still when reduce motion is on.
 - Pressed feedback is dimming plus a small scale; the scale is dropped when reduce motion is on (`useReducedMotion`).
 - Accent (vermilion) buttons use ink text, never white, so contrast passes.
 - `Chip` is a button with `selected` and `disabled` state; selection is also shown by fill and weight, not colour alone.
@@ -13,7 +14,10 @@
 - `Sheet` is a modal with a heading, a close button and a tappable backdrop, both labelled; content scrolls so it stays reachable at 200% text. It has no slide animation when reduce motion is on.
 - `Toast` is announced as an alert, lasts 5 seconds by default and always has a labelled dismiss button.
 - Labels for close and dismiss are props, so the caller passes them through i18n.
-- Motifs (`Seal`, `WavePattern`, `BrushCircle`, `WashiTape`, `Postmark`) are decoration: hidden from screen readers unless given a label. `Postmark` reads as one phrase, "city, date".
+- `ListRow` is one button with its label and detail as the name. With `on` it is a `switch` with a `checked` state. Without `onPress` it only informs. `Fab` and `Tiles` need words for every icon.
+- From 150% text, `useLargeText` puts side by side things under each other. `ListRow`, `ScreenHeader` and `Tiles` do it themselves.
+- `ScreenHeader` has the screen's title as a heading and a labelled back button. `PlacePhoto` has a button named with the photo's credit.
+- Motifs (`Scene`, `RouteLine`, `MoodFace`, `Seal`, `WavePattern`, `BrushCircle`, `WashiTape`, `Postmark`) are decoration: hidden from screen readers unless given a label. `Postmark` reads as one phrase, "city, date".
 - Tests for these props live in `apps/mobile/src/ui/__tests__`. They cannot show 200% text or screen reader order; check those on a device.
 
 ## Automatic checks

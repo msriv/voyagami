@@ -66,16 +66,18 @@ describe("home region defaults", () => {
       },
     });
     await renderRouter(routes, { initialUrl: "/profile" });
-    expect(await screen.findByText("India · INR")).toBeTruthy();
-
-    await fireEvent.press(screen.getByRole("button", { name: "Change country" }));
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Change country, India, INR" }),
+    );
     await screen.findByText("Where is home?");
     await fireEvent.press(screen.getByRole("button", { name: "Change country" }));
     await fireEvent.changeText(await screen.findByLabelText("Search countries"), "viet");
     await fireEvent.press(screen.getByRole("button", { name: "Vietnam" }));
     await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText("Vietnam · VND")).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Change country, Vietnam, VND" }),
+    ).toBeTruthy();
     expect(calls.find((c) => c.key === "PATCH /v1/me")?.body).toMatchObject({
       homeRegion: "VN",
       homeCurrency: "VND",

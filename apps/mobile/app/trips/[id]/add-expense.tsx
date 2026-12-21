@@ -26,8 +26,7 @@ import {
 } from "@/trips/money";
 import type { Trip } from "@/trips/summary";
 import { useRate } from "@/trips/useRate";
-import { Button, Chip, IconButton, Input, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Chip, Input, ScreenHeader, Text } from "@/ui";
 
 /** True when the platform knows the ISO 4217 code. */
 function validCurrency(code: string): boolean {
@@ -186,18 +185,12 @@ export default function AddExpenseScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("addExpense.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("addExpense.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("addExpense.title")}
+          backLabel={t("addExpense.back")}
+          onBack={() => router.back()}
+          scene="coins"
+        />
 
         <Input
           label={t("addExpense.descriptionLabel")}
@@ -362,7 +355,7 @@ export default function AddExpenseScreen() {
             {error}
           </Text>
         ) : null}
-        <Button label={t("addExpense.save")} loading={busy} onPress={() => void save()} />
+        <Button label={t("addExpense.save")} fullWidth loading={busy} onPress={() => void save()} />
       </ScrollView>
     </SafeAreaView>
   );

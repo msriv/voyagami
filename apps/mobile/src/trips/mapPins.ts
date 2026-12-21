@@ -9,6 +9,7 @@ export type Pin = {
   date: string;
   startLocal?: string;
   note?: string;
+  photo?: Stop["place"]["photo"];
 };
 
 /** The API stores 0,0 for "no pin". */
@@ -35,6 +36,7 @@ export function mapPins(stops: Stop[], dates: string[]): Pin[] {
               date,
               ...(s.startLocal ? { startLocal: s.startLocal } : null),
               ...(s.note ? { note: s.note } : null),
+              ...(s.place.photo ? { photo: s.place.photo } : null),
             },
           ]
         : [],

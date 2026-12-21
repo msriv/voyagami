@@ -10,11 +10,23 @@ import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 import { localFirst } from "@/local/localFirst";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { daysInRange, isoToDate } from "@/trips/dates";
+import { kindIcon } from "@/trips/kindIcons";
 import { stopsOn, type Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
-import { Button, Card, Chip, IconButton, Input, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  Input,
+  MoodFace,
+  ScreenHeader,
+  Text,
+  useLargeText,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -54,6 +66,7 @@ function DayEntry({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const large = useLargeText();
   const { api } = useAuth();
   const router = useRouter();
   const [text, setText] = useState(mine?.text ?? "");
@@ -116,7 +129,7 @@ function DayEntry({
     <View style={{ gap: 12 }}>
       <View style={{ gap: 8 }}>
         <Text variant="bodyStrong">{t("journal.moodLabel")}</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
           {moods.map((m) => (
             <Pressable
               key={m}
@@ -125,15 +138,27 @@ function DayEntry({
               accessibilityState={{ selected: m === mood }}
               onPress={() => setMood(m === mood ? undefined : m)}
               style={{
-                flex: 1,
-                minHeight: 48,
-                borderRadius: 16,
+                width: `${100 / (large ? 3 : moods.length)}%`,
+                minWidth: 56,
                 alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: m === mood ? colors.vermilion : colors.white,
+                gap: 4,
               }}
             >
-              <Text variant={m === mood ? "bodyStrong" : "body"}>{t(`journal.moods.${m}`)}</Text>
+              <View
+                style={{
+                  width: 50,
+                  height: 50,
+                  borderRadius: 25,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: m === mood ? colors.vermilion : colors.white,
+                }}
+              >
+                <MoodFace mood={m} />
+              </View>
+              <Text variant="caption" color={m === mood ? "ink" : "muted"}>
+                {t(`journal.moods.${m}`)}
+              </Text>
             </Pressable>
           ))}
         </View>
@@ -156,25 +181,36 @@ function DayEntry({
           </Text>
         </View>
       </View>
-      <Button label={t("journal.save")} loading={busy} onPress={() => void save()} />
-      {mine ? (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <Button
-          label={t("journal.shareFeed")}
-          icon="share"
-          variant="secondary"
-          disabled={busy}
-          onPress={() => router.push({ pathname: "/share", params: { text: mine.text, place } })}
-        />
-      ) : null}
-      {mine ? (
-        <Button
-          label={t("journal.remove")}
-          icon="trash"
-          variant="secondary"
+          label={t("journal.save")}
+          style={{ flex: 1 }}
           loading={busy}
-          onPress={() => void remove()}
+          onPress={() => void save()}
         />
-      ) : null}
+        {mine ? (
+          <>
+            <IconButton
+              accessibilityLabel={t("journal.shareFeed")}
+              variant="secondary"
+              disabled={busy}
+              onPress={() =>
+                router.push({ pathname: "/share", params: { text: mine.text, place } })
+              }
+            >
+              <Icon name="share" color={busy ? colors.muted : colors.ink} />
+            </IconButton>
+            <IconButton
+              accessibilityLabel={t("journal.remove")}
+              variant="secondary"
+              disabled={busy}
+              onPress={() => void remove()}
+            >
+              <Icon name="trash" color={busy ? colors.muted : colors.ink} />
+            </IconButton>
+          </>
+        ) : null}
+      </View>
       {saved ? <Text accessibilityLiveRegion="polite">{t("journal.saved")}</Text> : null}
       {error ? (
         <Text color="vermilion" accessibilityLiveRegion="polite">
@@ -279,13 +315,13 @@ export default function JournalScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("journal.title")}
-          </Text>
-        </View>
-        <Text color="muted">{trip.title}</Text>
+        <ScreenHeader
+          title={t("journal.title")}
+          subtitle={trip.title}
+          backLabel={t("journal.back")}
+          onBack={() => router.back()}
+          scene="memories"
+        />
 
         {days.length === 0 || !current ? (
           <Text>{t("journal.noDates")}</Text>
@@ -311,12 +347,30 @@ export default function JournalScreen() {
             </ScrollView>
 
             {plan.length > 0 ? (
-              <Card>
+              <View style={{ gap: 8 }}>
                 <Text variant="bodyStrong">{t("journal.plan")}</Text>
-                {plan.map((s) => (
-                  <Text key={s.id}>{s.place.name ?? ""}</Text>
-                ))}
-              </Card>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginHorizontal: -20 }}
+                  contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 4, gap: 10 }}
+                >
+                  {plan.map((s, i) => (
+                    <View key={s.id} style={{ width: 96, alignItems: "center", gap: 8 }}>
+                      <PhotoStamp
+                        photo={s.place.photo}
+                        icon={kindIcon(s.place.category, "pin")}
+                        tint={i % 2 ? colors.gold : colors.matcha}
+                        size={88}
+                        tilt={i % 2 ? 3 : -3}
+                      />
+                      <Text variant="caption" color="ink" style={{ textAlign: "center" }}>
+                        {s.place.name ?? ""}
+                      </Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
             ) : null}
 
             <DayEntry
@@ -336,6 +390,9 @@ export default function JournalScreen() {
                 <Text variant="handwriting">{e.text}</Text>
               </Card>
             ))}
+            <PhotoCredits
+              photos={plan.map((s) => ({ name: s.place.name ?? "", photo: s.place.photo }))}
+            />
           </>
         )}
       </ScrollView>

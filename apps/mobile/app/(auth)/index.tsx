@@ -117,7 +117,7 @@ export default function WelcomeScreen() {
           />
           <Button
             label={t("onboarding.welcome.invite")}
-            variant="secondary"
+            variant="onDark"
             onPress={() => router.push("/sign-in")}
             fullWidth
           />

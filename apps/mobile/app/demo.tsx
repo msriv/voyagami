@@ -6,6 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DemoCrew, DemoJournal, DemoMoney, DemoStopRow } from "@/demo/DemoPieces";
 import { DEMO_COUNTRY, DEMO_DAYS } from "@/demo/demoTrip";
 import { useTranslation } from "@/i18n";
+import { PlacePhoto } from "@/photos/PlacePhoto";
+import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { countryName } from "@/trips/destinations";
 import { Button, Chip, IconButton, RiseIn, RouteDoodle, Text, WavePattern } from "@/ui";
@@ -13,6 +15,7 @@ import { Icon } from "@/ui/icons";
 
 /** The bundled sample trip, opened from the tour or the empty home screen. Read-only, works offline. */
 export default function DemoTripScreen() {
+  const cityPhoto = useCityPhotos();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
@@ -25,53 +28,80 @@ export default function DemoTripScreen() {
         <View
           style={{
             backgroundColor: colors.indigo,
-            padding: 20,
-            gap: 12,
             borderBottomLeftRadius: 32,
             borderBottomRightRadius: 32,
             overflow: "hidden",
           }}
         >
           <WavePattern opacity={0.09} />
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <IconButton
-              accessibilityLabel={t("demo.back")}
-              variant="secondary"
-              onPress={() => router.back()}
-            >
-              <Icon name="back" color={colors.ink} />
-            </IconButton>
+          <View>
+            <PlacePhoto
+              photo={cityPhoto([{ name: t("demo.places"), countryCode: DEMO_COUNTRY }])}
+              height={210}
+              fallback="bay"
+              ground={colors.indigo}
+            />
             <View
+              pointerEvents="box-none"
               style={{
-                alignSelf: "center",
-                backgroundColor: colors.gold,
-                borderRadius: 99,
-                paddingHorizontal: 12,
-                paddingVertical: 5,
+                position: "absolute",
+                top: 16,
+                left: 16,
+                right: 16,
+                flexDirection: "row",
+                justifyContent: "space-between",
               }}
             >
-              <Text variant="caption" color="ink" style={{ fontWeight: "800" }}>
-                {t("demo.badge").toUpperCase()}
-              </Text>
+              <IconButton
+                accessibilityLabel={t("demo.back")}
+                variant="secondary"
+                onPress={() => router.back()}
+              >
+                <Icon name="back" color={colors.ink} />
+              </IconButton>
+              <View
+                style={{
+                  alignSelf: "center",
+                  backgroundColor: colors.gold,
+                  borderRadius: 99,
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                }}
+              >
+                <Text variant="caption" color="ink" style={{ fontWeight: "800" }}>
+                  {t("demo.badge").toUpperCase()}
+                </Text>
+              </View>
             </View>
           </View>
-          <RiseIn style={{ gap: 6 }}>
-            <Text variant="caption" color="white" style={{ fontWeight: "800", letterSpacing: 1.5 }}>
-              {countryName(DEMO_COUNTRY).toUpperCase()}
-            </Text>
-            <Text variant="display" color="white" heading style={{ fontSize: 34, lineHeight: 36 }}>
-              {t("demo.title")}
-            </Text>
-            <Text color="white">{t("demo.places")}</Text>
-          </RiseIn>
-          <RiseIn delay={120} style={{ alignItems: "center" }}>
-            <RouteDoodle onDark width={260} />
-          </RiseIn>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <DemoCrew ring={colors.indigo} />
-            <Text variant="caption" color="white" style={{ flex: 1 }}>
-              {t("demo.crewTitle")}
-            </Text>
+          <View style={{ padding: 20, paddingTop: 6, gap: 12 }}>
+            <RiseIn style={{ gap: 6 }}>
+              <Text
+                variant="caption"
+                color="white"
+                style={{ fontWeight: "800", letterSpacing: 1.5 }}
+              >
+                {countryName(DEMO_COUNTRY).toUpperCase()}
+              </Text>
+              <Text
+                variant="display"
+                color="white"
+                heading
+                style={{ fontSize: 34, lineHeight: 36 }}
+              >
+                {t("demo.title")}
+              </Text>
+              <Text color="white">{t("demo.places")}</Text>
+            </RiseIn>
+            <RiseIn delay={120} style={{ alignItems: "center" }}>
+              <RouteDoodle onDark width={260} />
+            </RiseIn>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <DemoCrew ring={colors.indigo} />
+              <Text variant="caption" color="white" style={{ flex: 1 }}>
+                {t("demo.crewTitle")}
+              </Text>
+            </View>
           </View>
         </View>
 

@@ -13,7 +13,7 @@ import { useTranslation } from "@/i18n";
 import { useConsent } from "@/privacy/Consent";
 import { useTheme } from "@/theme";
 import type { Trip } from "@/trips/summary";
-import { Avatar, Button, Card, Chip, IconButton, Input, Sheet, Text } from "@/ui";
+import { Avatar, Button, Card, Chip, IconButton, Input, ScreenHeader, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -220,15 +220,15 @@ export default function LiveScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("live.title")}
-          </Text>
-        </View>
-        <Text color="muted">{trip.title}</Text>
+        <ScreenHeader
+          title={t("live.title")}
+          subtitle={trip.title}
+          backLabel={t("live.back")}
+          onBack={() => router.back()}
+          scene="map"
+        />
 
-        <Card>
+        <Card style={{ gap: 8 }}>
           <Text variant="bodyStrong">{t(mine ? "live.sharingOn" : "live.shareTitle")}</Text>
           <Text color="muted">
             {mine
@@ -238,6 +238,7 @@ export default function LiveScreen() {
           <Button
             label={t(mine ? "live.stop" : "live.start")}
             variant={mine ? "secondary" : "primary"}
+            fullWidth
             loading={busy}
             onPress={() => void (mine ? stop() : start())}
           />
@@ -248,10 +249,26 @@ export default function LiveScreen() {
           ) : null}
         </Card>
 
-        <Text variant="bodyStrong">{t("live.meetPoints")}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text variant="title" heading style={{ flex: 1 }}>
+            {t("live.meetPoints")}
+          </Text>
+          {canEdit ? (
+            <IconButton
+              accessibilityLabel={t("live.propose")}
+              variant="secondary"
+              onPress={() => {
+                setError(undefined);
+                setProposing(true);
+              }}
+            >
+              <Icon name="plus" color={colors.ink} />
+            </IconButton>
+          ) : null}
+        </View>
         {meets.length === 0 ? <Text color="muted">{t("live.noMeets")}</Text> : null}
         {meets.map((m) => (
-          <Card key={m.id}>
+          <Card key={m.id} style={{ gap: 8, alignItems: "flex-start" }}>
             <Text variant="bodyStrong">{m.name}</Text>
             <Text color="muted">
               {m.status === "ended"
@@ -267,18 +284,9 @@ export default function LiveScreen() {
             ) : null}
           </Card>
         ))}
-        {canEdit ? (
-          <Button
-            label={t("live.propose")}
-            variant="secondary"
-            onPress={() => {
-              setError(undefined);
-              setProposing(true);
-            }}
-          />
-        ) : null}
-
-        <Text variant="bodyStrong">{t("live.crew")}</Text>
+        <Text variant="title" heading>
+          {t("live.crew")}
+        </Text>
         {others.length === 0 ? <Text color="muted">{t("live.nobody")}</Text> : null}
         {others.map((l) => (
           <Card key={l.uid}>
@@ -309,7 +317,12 @@ export default function LiveScreen() {
               {error}
             </Text>
           ) : null}
-          <Button label={t("live.proposeSave")} loading={busy} onPress={() => void propose()} />
+          <Button
+            label={t("live.proposeSave")}
+            fullWidth
+            loading={busy}
+            onPress={() => void propose()}
+          />
         </View>
       </Sheet>
     </SafeAreaView>

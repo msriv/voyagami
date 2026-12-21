@@ -19,8 +19,9 @@ import { useAuth, withDetail } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { useProfile } from "@/profile";
-import { Button, Card, Chip, Input, Sheet, Text } from "@/ui";
+import { Button, Chip, Input, ListGroup, ListRow, Scene, Sheet, Text } from "@/ui";
 import { trackOnceOn } from "@/analytics/track";
+import { Icon } from "@/ui/icons";
 
 const maxShown = 40;
 
@@ -106,6 +107,9 @@ export default function RegionScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 24 }}>
         <View style={{ gap: 8 }}>
+          <View style={{ marginHorizontal: -24, marginTop: -24 }}>
+            <Scene name="map" />
+          </View>
           <Text variant="display" heading>
             {t("onboarding.region.title")}
           </Text>
@@ -113,19 +117,15 @@ export default function RegionScreen() {
             {t(region ? "onboarding.region.intro" : "onboarding.region.introNone")}
           </Text>
         </View>
-        <Card>
-          <View style={{ gap: 12 }}>
-            <Text variant="caption">{t("onboarding.region.homeRegion")}</Text>
-            <Text variant="title" heading>
-              {region ? regionName(region, tag) : t("onboarding.region.notSet")}
-            </Text>
-            <Button
-              label={t(region ? "onboarding.region.change" : "onboarding.region.choose")}
-              variant="secondary"
-              onPress={() => setPicking(true)}
-            />
-          </View>
-        </Card>
+        <ListGroup title={t("onboarding.region.homeRegion")}>
+          <ListRow
+            label={region ? regionName(region, tag) : t("onboarding.region.notSet")}
+            accessibilityLabel={t(region ? "onboarding.region.change" : "onboarding.region.choose")}
+            detail={t(region ? "onboarding.region.change" : "onboarding.region.choose")}
+            icon="home"
+            onPress={() => setPicking(true)}
+          />
+        </ListGroup>
         {region ? (
           <>
             <Input
@@ -164,7 +164,7 @@ export default function RegionScreen() {
         onClose={() => setPicking(false)}
         title={t("onboarding.region.pickTitle")}
         closeLabel={t("onboarding.region.close")}
-        closeIcon={<Text>{"\u00d7"}</Text>}
+        closeIcon={<Icon name="close" color={colors.ink} />}
       >
         <Input
           label={t("onboarding.region.search")}
@@ -172,14 +172,17 @@ export default function RegionScreen() {
           onChangeText={setQuery}
           autoCorrect={false}
         />
-        {results.slice(0, maxShown).map((r) => (
-          <Button
-            key={r.code}
-            label={r.name}
-            variant={r.code === region ? "primary" : "secondary"}
-            onPress={() => choose(r.code)}
-          />
-        ))}
+        <ListGroup>
+          {results.slice(0, maxShown).map((r) => (
+            <ListRow
+              key={r.code}
+              label={r.name}
+              icon="flag"
+              selected={r.code === region}
+              onPress={() => choose(r.code)}
+            />
+          ))}
+        </ListGroup>
         {results.length === 0 ? <Text color="muted">{t("onboarding.region.noMatch")}</Text> : null}
         {results.length > maxShown ? (
           <Text color="muted">{t("onboarding.region.keepTyping")}</Text>

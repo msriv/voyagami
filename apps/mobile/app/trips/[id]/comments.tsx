@@ -12,7 +12,18 @@ import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import type { Trip } from "@/trips/summary";
-import { Avatar, Button, Card, IconButton, Input, Sheet, Text } from "@/ui";
+import {
+  Avatar,
+  Button,
+  Card,
+  IconButton,
+  Input,
+  ListGroup,
+  ListRow,
+  ScreenHeader,
+  Sheet,
+  Text,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -181,13 +192,13 @@ export default function CommentsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("comments.title")}
-          </Text>
-        </View>
-        <Text color="muted">{title ?? trip.title}</Text>
+        <ScreenHeader
+          title={t("comments.title")}
+          subtitle={title ?? trip.title}
+          backLabel={t("comments.back")}
+          onBack={() => router.back()}
+          scene="chat"
+        />
 
         {comments.length === 0 ? <Text color="muted">{t("comments.empty")}</Text> : null}
         {comments.map((c) => {
@@ -225,19 +236,30 @@ export default function CommentsScreen() {
           );
         })}
 
-        <Input
-          label={t("comments.write")}
-          value={draft}
-          onChangeText={setDraft}
-          multiline
-          maxLength={2000}
-        />
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t("comments.write")}
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              maxLength={2000}
+            />
+          </View>
+          <IconButton
+            accessibilityLabel={t("comments.send")}
+            variant="primary"
+            disabled={busy}
+            onPress={() => void send()}
+          >
+            <Icon name="send" size={20} color={busy ? colors.muted : colors.white} />
+          </IconButton>
+        </View>
         {error && !open ? (
           <Text color="vermilion" accessibilityLiveRegion="polite">
             {error}
           </Text>
         ) : null}
-        <Button label={t("comments.send")} icon="send" loading={busy} onPress={() => void send()} />
       </ScrollView>
 
       <Sheet
@@ -257,16 +279,24 @@ export default function CommentsScreen() {
                 multiline
                 maxLength={2000}
               />
-              <Button label={t("comments.save")} loading={busy} onPress={() => void save(open)} />
+              <Button
+                label={t("comments.save")}
+                fullWidth
+                loading={busy}
+                onPress={() => void save(open)}
+              />
             </>
           ) : null}
           {open && canDelete(open) ? (
-            <Button
-              label={t("comments.delete")}
-              variant="secondary"
-              loading={busy}
-              onPress={() => void remove(open)}
-            />
+            <ListGroup>
+              <ListRow
+                label={t("comments.delete")}
+                icon="trash"
+                tint={colors.gold}
+                loading={busy}
+                onPress={() => void remove(open)}
+              />
+            </ListGroup>
           ) : null}
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">

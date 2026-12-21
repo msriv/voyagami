@@ -45,7 +45,7 @@ export function IconButton({
         {
           width: size,
           height: size,
-          borderRadius: theme.radius.button,
+          borderRadius: theme.radius.pill,
           borderWidth: 1,
           borderColor: colors.border,
           backgroundColor: pressed ? colors.pressedBackground : colors.background,

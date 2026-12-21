@@ -66,7 +66,7 @@ export function Button({
           minWidth: min,
           paddingHorizontal: 20,
           paddingVertical: 12,
-          borderRadius: theme.radius.button,
+          borderRadius: theme.radius.pill,
           borderWidth: 1,
           borderColor: colors.border,
           backgroundColor: pressed ? colors.pressedBackground : colors.background,
@@ -83,7 +83,7 @@ export function Button({
     >
       {loading ? <ActivityIndicator color={theme.colors[colors.text]} /> : null}
       {icon && !loading ? <Icon name={icon} size={20} color={theme.colors[colors.text]} /> : null}
-      <Text variant="bodyStrong" color={colors.text}>
+      <Text variant="bodyStrong" color={colors.text} style={{ flexShrink: 1, textAlign: "center" }}>
         {label}
       </Text>
     </Pressable>

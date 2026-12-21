@@ -8,7 +8,7 @@ import { NetworkError } from "@voyagami/api-client";
 import { useAuth, withDetail } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Chip, Text } from "@/ui";
+import { Button, Chip, Scene, Text, useLargeText } from "@/ui";
 import { trackOnceOn } from "@/analytics/track";
 
 const interests = [
@@ -97,6 +97,9 @@ export default function StyleScreen() {
           </Pressable>
         </View>
         <View style={{ gap: 8 }}>
+          <View style={{ marginHorizontal: -24 }}>
+            <Scene name="market" />
+          </View>
           <Text variant="display" heading>
             {t("onboarding.style.title")}
           </Text>
@@ -158,12 +161,13 @@ function Segmented<K extends string>({
   onChange: (key: K | undefined) => void;
 }) {
   const { colors } = useTheme();
+  const large = useLargeText();
   return (
     <View style={{ gap: 8 }}>
       <Text variant="bodyStrong">{title}</Text>
       <View
         style={{
-          flexDirection: "row",
+          flexDirection: large ? "column" : "row",
           gap: 4,
           backgroundColor: colors.white,
           borderRadius: 16,
@@ -177,7 +181,7 @@ function Segmented<K extends string>({
             accessibilityState={{ selected: value === o.key }}
             onPress={() => onChange(value === o.key ? undefined : o.key)}
             style={{
-              flex: 1,
+              ...(large ? null : { flex: 1 }),
               minHeight: 44,
               borderRadius: 12,
               alignItems: "center",

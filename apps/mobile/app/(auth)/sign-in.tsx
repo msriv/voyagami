@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { signInErrorKey, useAuth, withDetail } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, IconButton, Input, Text } from "@/ui";
+import { Button, IconButton, Input, Scene, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { trackOnceOn } from "@/analytics/track";
 
@@ -61,6 +61,9 @@ export default function SignInScreen() {
             >
               <Icon name="back" color={colors.ink} />
             </IconButton>
+          </View>
+          <View style={{ marginHorizontal: -24 }}>
+            <Scene name="bay" height={150} />
           </View>
           <View style={{ gap: 8 }}>
             <Text variant="display" heading style={{ fontSize: 36, lineHeight: 38 }}>

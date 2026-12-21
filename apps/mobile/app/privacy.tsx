@@ -9,13 +9,20 @@ import { formatDate } from "@voyagami/locale";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { type IconName } from "@/ui/icons";
 import { CONSENTS, useConsent } from "@/privacy/Consent";
 import { exportMyData } from "@/privacy/exportData";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, ListGroup, ListRow, ScreenHeader, Text } from "@/ui";
 
 /** Data and privacy: what Voyagami may use, each with its own switch you can change any time. */
+const CONSENT_ICONS: Record<(typeof CONSENTS)[number], IconName> = {
+  location: "pin",
+  notifications: "bell",
+  photos: "camera",
+  analytics: "poll",
+};
+
 export default function PrivacyScreen() {
   const { t } = useTranslation();
   const { colors, hitArea } = useTheme();
@@ -89,66 +96,64 @@ export default function PrivacyScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("privacy.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("privacy.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("privacy.title")}
+          backLabel={t("privacy.back")}
+          onBack={() => router.back()}
+          scene="vault"
+        />
         <Text color="muted">{t("privacy.intro")}</Text>
-        {CONSENTS.map((kind) => (
-          <Card key={kind}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text variant="bodyStrong">{t(`privacy.items.${kind}.title`)}</Text>
-                <Text variant="caption">{t(`privacy.items.${kind}.body`)}</Text>
-              </View>
-              <Switch
-                accessibilityRole="switch"
-                accessibilityLabel={t(`privacy.items.${kind}.title`)}
-                accessibilityState={{ checked: choices[kind] }}
-                value={choices[kind]}
-                onValueChange={(on) => set(kind, on)}
-                style={{ minHeight: hitArea.min }}
-              />
-            </View>
-          </Card>
-        ))}
+        <ListGroup>
+          {CONSENTS.map((kind) => (
+            <ListRow
+              key={kind}
+              label={t(`privacy.items.${kind}.title`)}
+              detail={t(`privacy.items.${kind}.body`)}
+              icon={CONSENT_ICONS[kind]}
+              end={
+                <Switch
+                  accessibilityRole="switch"
+                  accessibilityLabel={t(`privacy.items.${kind}.title`)}
+                  accessibilityState={{ checked: choices[kind] }}
+                  value={choices[kind]}
+                  onValueChange={(on) => set(kind, on)}
+                  trackColor={{ true: colors.indigo, false: colors.chipOff }}
+                  thumbColor={colors.white}
+                  style={{ minHeight: hitArea.min }}
+                />
+              }
+            />
+          ))}
+        </ListGroup>
 
         {blocked.length > 0 ? (
-          <Card style={{ gap: 8 }}>
-            <Text variant="bodyStrong" heading>
-              {t("privacy.blockedTitle")}
+          <View style={{ gap: 8 }}>
+            <ListGroup title={t("privacy.blockedTitle")}>
+              {blocked.map((p) => (
+                <ListRow
+                  key={p.id}
+                  label={t("privacy.unblock", { name: p.name || t("feed.someone") })}
+                  icon="block"
+                  tint={colors.gold}
+                  onPress={() => void unblock(p.id)}
+                />
+              ))}
+            </ListGroup>
+            <Text variant="caption" style={{ paddingHorizontal: 4 }}>
+              {t("privacy.blockedBody")}
             </Text>
-            <Text variant="caption">{t("privacy.blockedBody")}</Text>
-            {blocked.map((p) => (
-              <Button
-                key={p.id}
-                label={t("privacy.unblock", { name: p.name || t("feed.someone") })}
-                variant="secondary"
-                onPress={() => void unblock(p.id)}
-              />
-            ))}
-          </Card>
+          </View>
         ) : null}
 
-        <Card style={{ gap: 8 }}>
-          <Text variant="bodyStrong" heading>
-            {t("privacy.exportTitle")}
-          </Text>
-          <Text variant="caption">{t("privacy.exportBody")}</Text>
-          <Button
+        <ListGroup title={t("privacy.exportTitle")}>
+          <ListRow
             label={t("privacy.exportButton")}
-            variant="secondary"
+            accessibilityLabel={t("privacy.exportButton")}
+            detail={t("privacy.exportBody")}
+            icon="download"
             onPress={() => void exportData()}
           />
-        </Card>
+        </ListGroup>
 
         <Card style={{ gap: 8 }}>
           <Text variant="bodyStrong" heading>
@@ -176,7 +181,8 @@ export default function PrivacyScreen() {
               <Text variant="caption">{t("privacy.deleteBody")}</Text>
               <Button
                 label={t("privacy.deleteButton")}
-                variant="secondary"
+                icon="trash"
+                variant="ghost"
                 onPress={() => setConfirming(true)}
               />
             </>

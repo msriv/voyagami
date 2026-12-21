@@ -9,11 +9,25 @@ import { useTranslation } from "@/i18n";
 import { useTrialEndedOnce } from "@/plans/trialEnded";
 import { StampBoard } from "@/stamps/StampBoard";
 import { useTheme } from "@/theme";
+import { PhotoCredits } from "@/photos/PlacePhoto";
+import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useProfile } from "@/profile";
 import { partitionTrips, todayIso, type Trip } from "@/trips/summary";
 import { TripCard } from "@/trips/TripCard";
-import { Avatar, Button, Card, Float, RiseIn, RouteDoodle, Seal, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import {
+  Avatar,
+  Button,
+  Card,
+  Float,
+  ListGroup,
+  ListRow,
+  RiseIn,
+  Scene,
+  Seal,
+  Text,
+  Tiles,
+  type SceneName,
+} from "@/ui";
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -25,6 +39,7 @@ export default function HomeScreen() {
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   useTrialEndedOnce();
+  const cityPhoto = useCityPhotos();
 
   const load = useCallback(async () => {
     try {
@@ -118,86 +133,68 @@ export default function HomeScreen() {
         {empty ? (
           <RiseIn
             delay={140}
-            style={{ backgroundColor: colors.vermilion, borderRadius: 24, padding: 20, gap: 4 }}
+            style={{ backgroundColor: colors.white, borderRadius: 28, overflow: "hidden" }}
           >
-            <Text variant="title" heading>
-              {t("home.emptyPlanTitle")}
-            </Text>
-            <Text variant="caption" style={{ color: colors.ink, fontWeight: "700" }}>
-              {t("home.emptyPlanBody")}
-            </Text>
-            <Button
-              label={t("home.newTrip")}
-              icon="plus"
-              variant="primary"
-              style={{ marginTop: 12 }}
-              onPress={() => router.push("/trips/new")}
-            />
+            <Scene name="bay" height={150} ground={colors.white} />
+            <View style={{ padding: 20, paddingTop: 8, gap: 6 }}>
+              <Text variant="title" heading>
+                {t("home.emptyPlanTitle")}
+              </Text>
+              <Text color="muted">{t("home.emptyPlanBody")}</Text>
+              <Button
+                label={t("home.newTrip")}
+                icon="plus"
+                fullWidth
+                style={{ marginTop: 10 }}
+                onPress={() => router.push("/trips/new")}
+              />
+            </View>
           </RiseIn>
         ) : null}
         {empty ? (
           <RiseIn delay={200}>
-            <Card style={{ gap: 8, alignItems: "flex-start" }}>
-              <RouteDoodle width={220} />
-              <Text variant="title" heading>
-                {t("home.sampleTitle")}
-              </Text>
-              <Text color="muted">{t("home.sampleBody")}</Text>
-              <Button
+            <ListGroup>
+              <ListRow
                 label={t("demo.open")}
+                detail={t("home.sampleBody")}
                 icon="play"
-                variant="secondary"
+                tint={colors.gold}
                 onPress={() => router.push("/demo")}
               />
-            </Card>
+            </ListGroup>
           </RiseIn>
         ) : null}
 
         {next ? (
           <RiseIn delay={140}>
-            <TripCard trip={next} locale={locale} today={today} featured />
+            <TripCard
+              trip={next}
+              locale={locale}
+              today={today}
+              photo={cityPhoto(next.destinations)}
+              featured
+            />
           </RiseIn>
         ) : null}
         {next ? (
-          <Text variant="caption" color="muted">
-            {t("home.quickAdd", { trip: next.title })}
-          </Text>
-        ) : null}
-        {next ? (
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-            {(
-              [
-                ["place", `/trips/${next.id}/add-place`, "plus"],
-                ["booking", `/trips/${next.id}/add-booking`, "download"],
-                ["todo", `/trips/${next.id}`, "todo"],
-                ["expense", `/trips/${next.id}/add-expense`, "people"],
-              ] as const
-            ).map(([key, href, icon], i) => (
-              <RiseIn key={key} delay={220 + i * 60} style={{ flex: 1 }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`home.quick.${key}`, { trip: next.title })}
-                  onPress={() => router.push(href as never)}
-                  style={{ alignItems: "center", gap: 8, minHeight: hitArea.min }}
-                >
-                  <View
-                    style={{
-                      width: 58,
-                      height: 58,
-                      borderRadius: 20,
-                      backgroundColor: colors.white,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Icon name={icon} color={colors.ink} />
-                  </View>
-                  <Text variant="caption" style={{ color: colors.ink, fontWeight: "700" }}>
-                    {t(`home.quick.${key}Short`)}
-                  </Text>
-                </Pressable>
-              </RiseIn>
-            ))}
+          <View style={{ gap: 12 }}>
+            <Text variant="caption">{t("home.quickAdd", { trip: next.title })}</Text>
+            <Tiles
+              tiles={(
+                [
+                  ["place", `/trips/${next.id}/add-place`, "pin"],
+                  ["booking", `/trips/${next.id}/add-booking`, "ticket"],
+                  ["todo", `/trips/${next.id}`, "todo"],
+                  ["expense", `/trips/${next.id}/add-expense`, "wallet"],
+                ] as const
+              ).map(([key, href, icon]) => ({
+                key,
+                icon,
+                label: t(`home.quick.${key}Short`),
+                accessibilityLabel: t(`home.quick.${key}`, { trip: next.title }),
+                onPress: () => router.push(href as never),
+              }))}
+            />
           </View>
         ) : null}
         {later.length > 0 ? (
@@ -207,7 +204,13 @@ export default function HomeScreen() {
             </Text>
             {later.map((trip, i) => (
               <RiseIn key={trip.id} delay={260 + i * 60}>
-                <TripCard trip={trip} locale={locale} today={today} />
+                <TripCard
+                  trip={trip}
+                  locale={locale}
+                  today={today}
+                  photo={cityPhoto(trip.destinations)}
+                  tilt={i % 2 ? 4 : -4}
+                />
               </RiseIn>
             ))}
           </View>
@@ -217,29 +220,75 @@ export default function HomeScreen() {
             <Text variant="title" heading>
               {t("home.past")}
             </Text>
-            {past.map((trip) => (
-              <TripCard key={trip.id} trip={trip} locale={locale} today={today} />
+            {past.map((trip, i) => (
+              <TripCard
+                key={trip.id}
+                trip={trip}
+                locale={locale}
+                today={today}
+                photo={cityPhoto(trip.destinations)}
+                tilt={i % 2 ? -4 : 4}
+              />
             ))}
           </View>
         ) : null}
 
-        {trips && trips.length > 0 ? (
-          <Button
-            label={t("home.newTrip")}
-            icon="plus"
-            variant="secondary"
-            onPress={() => router.push("/trips/new")}
-          />
-        ) : null}
         {trips ? (
-          <Button
-            label={t("home.joinTrip")}
-            icon="people"
-            variant="secondary"
-            onPress={() => router.push("/join")}
-          />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+            {empty ? null : (
+              <DoorCard
+                label={t("home.newTrip")}
+                scene="road"
+                onPress={() => router.push("/trips/new")}
+              />
+            )}
+            <DoorCard
+              label={t("home.joinTrip")}
+              scene="camp"
+              onPress={() => router.push("/join")}
+            />
+          </View>
         ) : null}
+        <PhotoCredits
+          photos={[...later, ...past].map((trip) => ({
+            name: trip.title,
+            photo: cityPhoto(trip.destinations),
+          }))}
+        />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** A small drawn card that opens a way to start: a new trip, or one a friend planned. */
+function DoorCard({
+  label,
+  scene,
+  onPress,
+}: {
+  label: string;
+  scene: SceneName;
+  onPress: () => void;
+}) {
+  const { colors, radius } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexGrow: 1,
+        flexBasis: 140,
+        borderRadius: radius.card,
+        overflow: "hidden",
+        backgroundColor: colors.white,
+        opacity: pressed ? 0.85 : 1,
+      })}
+    >
+      <Scene name={scene} height={84} ground={colors.white} />
+      <Text variant="bodyStrong" style={{ textAlign: "center", padding: 12, paddingTop: 6 }}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }

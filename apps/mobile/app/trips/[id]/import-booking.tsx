@@ -10,8 +10,7 @@ import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Card, Chip, IconButton, Input, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, Chip, Input, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
 
 type Candidate = components["schemas"]["BookingCandidate"];
@@ -116,18 +115,12 @@ export default function ImportBookingScreen() {
         contentContainerStyle={{ padding: 20, gap: 16 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("importBooking.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {found ? t("importBooking.reviewTitle") : t("importBooking.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={found ? t("importBooking.reviewTitle") : t("importBooking.title")}
+          backLabel={t("importBooking.back")}
+          onBack={() => router.back()}
+          scene="flight"
+        />
 
         {found ? (
           <>
@@ -163,13 +156,15 @@ export default function ImportBookingScreen() {
             ) : null}
             <Button
               label={t("importBooking.addSelected", { count })}
+              fullWidth
               loading={busy}
               disabled={count === 0}
               onPress={() => void addPicked(found)}
             />
             <Button
               label={t("importBooking.startOver")}
-              variant="secondary"
+              variant="ghost"
+              fullWidth
               onPress={() => {
                 setFound(undefined);
                 setError(undefined);
@@ -191,7 +186,12 @@ export default function ImportBookingScreen() {
                 {error}
               </Text>
             ) : null}
-            <Button label={t("importBooking.find")} loading={busy} onPress={() => void find()} />
+            <Button
+              label={t("importBooking.find")}
+              fullWidth
+              loading={busy}
+              onPress={() => void find()}
+            />
           </>
         )}
       </ScrollView>

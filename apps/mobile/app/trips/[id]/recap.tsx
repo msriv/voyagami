@@ -10,9 +10,11 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { RecapVideo } from "@/recap/RecapVideo";
 import { useProfile } from "@/profile";
+import { PlacePhoto } from "@/photos/PlacePhoto";
+import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { isoToDate } from "@/trips/dates";
-import { Button, Card, IconButton, Text } from "@/ui";
+import { Button, Card, IconButton, ScreenHeader, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Recap = components["schemas"]["Recap"];
@@ -33,6 +35,8 @@ export default function RecapScreen() {
   const { locale, units } = useProfile();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [state, setState] = useState<State>({ kind: "loading" });
+
+  const cityPhoto = useCityPhotos();
 
   const load = useCallback(async () => {
     try {
@@ -104,30 +108,48 @@ export default function RecapScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {back}
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("recap.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("recap.title")}
+          backLabel={t("recap.back")}
+          onBack={() => router.back()}
+        />
 
         <View
-          accessible
-          style={{
-            gap: 4,
-            padding: 20,
-            borderRadius: radius.card,
-            borderWidth: 2,
-            borderStyle: "dashed",
-            borderColor: colors.indigo,
-            backgroundColor: colors.white,
-          }}
+          style={{ borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.indigo }}
         >
-          <Text variant="caption">{t("recap.stamped")}</Text>
-          <Text variant="display" heading>
-            {trip.title}
-          </Text>
-          {range ? <Text color="muted">{range}</Text> : null}
+          <PlacePhoto
+            photo={cityPhoto(trip.destinations ?? [])}
+            height={170}
+            fallback="train"
+            ground={colors.indigo}
+          />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              padding: 20,
+              paddingTop: 4,
+            }}
+          >
+            <View accessible style={{ flex: 1, gap: 4 }}>
+              <Text variant="caption" color="gold">
+                {t("recap.stamped")}
+              </Text>
+              <Text variant="display" color="white" heading>
+                {trip.title}
+              </Text>
+              {range ? <Text color="white">{range}</Text> : null}
+            </View>
+            <IconButton
+              accessibilityLabel={t("recap.play")}
+              variant="accent"
+              style={{ width: 60, height: 60 }}
+              onPress={() => router.push(`/trips/${id}/recap-player`)}
+            >
+              <Icon name="play" size={28} color={colors.ink} />
+            </IconButton>
+          </View>
         </View>
 
         {empty ? (
@@ -210,11 +232,11 @@ export default function RecapScreen() {
 
         <RecapVideo tripId={id} canEdit={trip.role !== "viewer"} />
         <Button
-          label={t("recap.play")}
-          variant="secondary"
-          onPress={() => router.push(`/trips/${id}/recap-player`)}
+          label={t("recap.planNext")}
+          icon="plus"
+          fullWidth
+          onPress={() => router.push("/trips/new")}
         />
-        <Button label={t("recap.planNext")} onPress={() => router.push("/trips/new")} />
       </ScrollView>
     </SafeAreaView>
   );

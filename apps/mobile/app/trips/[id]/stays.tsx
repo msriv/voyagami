@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Linking, ScrollView, View } from "react-native";
+import { Linking, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "@voyagami/api-client";
@@ -9,8 +9,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { SponsoredCard } from "@/sponsored/SponsoredCard";
 import { useTheme } from "@/theme";
-import { Button, Card, IconButton, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, ListGroup, ListRow, ScreenHeader, Text } from "@/ui";
 
 interface Link {
   partnerId: string;
@@ -69,18 +68,12 @@ export default function StaysScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconButton
-            accessibilityLabel={t("stays.back")}
-            variant="secondary"
-            onPress={() => router.back()}
-          >
-            <Icon name="back" color={colors.ink} />
-          </IconButton>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("stays.title")}
-          </Text>
-        </View>
+        <ScreenHeader
+          title={t("stays.title")}
+          backLabel={t("stays.back")}
+          onBack={() => router.back()}
+          scene="inn"
+        />
 
         <Text>{t("stays.note")}</Text>
         <SponsoredCard tripId={id} group="stay" />
@@ -98,27 +91,29 @@ export default function StaysScreen() {
         {state.kind === "ready" && state.links.length === 0 ? (
           <Text accessibilityLiveRegion="polite">{t("stays.none")}</Text>
         ) : null}
-        {state.kind === "ready"
-          ? state.links.map((link) => (
-              <Button
+        {state.kind === "ready" ? (
+          <ListGroup>
+            {state.links.map((link) => (
+              <ListRow
                 key={link.partnerId}
                 label={t("stays.openPartner", { name: link.name })}
+                icon="open"
+                tint={colors.gold}
                 onPress={() => open(link)}
               />
-            ))
-          : null}
+            ))}
+          </ListGroup>
+        ) : null}
 
-        <Card style={{ gap: 8 }}>
-          <Text variant="bodyStrong" heading>
-            {t("stays.afterTitle")}
-          </Text>
-          <Text>{t("stays.afterBody")}</Text>
-          <Button
+        <ListGroup title={t("stays.afterTitle")}>
+          <ListRow
             label={t("stays.addBooking")}
-            variant="secondary"
+            accessibilityLabel={t("stays.addBooking")}
+            detail={t("stays.afterBody")}
+            icon="bed"
             onPress={() => router.push(`/trips/${id}/add-booking`)}
           />
-        </Card>
+        </ListGroup>
       </ScrollView>
     </SafeAreaView>
   );

@@ -2,7 +2,7 @@ import type { ViewStyle } from "react-native";
 
 import type { ColorName, Theme } from "@/theme";
 
-export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "dark";
+export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "onDark" | "dark";
 
 export interface ButtonColors {
   background: string;
@@ -43,6 +43,13 @@ export function buttonColors(
       };
     case "secondary":
       return { background: c.white, text: "ink", border: c.line, pressedBackground: c.washi };
+    case "onDark":
+      return {
+        background: "transparent",
+        text: "white",
+        border: "transparent",
+        pressedBackground: "rgba(255,255,255,0.18)",
+      };
     case "ghost":
       return {
         background: "transparent",
