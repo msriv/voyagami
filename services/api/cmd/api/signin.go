@@ -16,6 +16,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/export"
 	"github.com/msriv/voyagami/services/api/internal/importer"
 	"github.com/msriv/voyagami/services/api/internal/media"
+	"github.com/msriv/voyagami/services/api/internal/moderation"
 	"github.com/msriv/voyagami/services/api/internal/otp"
 	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/rates"
@@ -23,6 +24,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/server"
 	"github.com/msriv/voyagami/services/api/internal/signin"
 	"github.com/msriv/voyagami/services/api/internal/stays"
+	"github.com/msriv/voyagami/services/api/internal/vertex"
 )
 
 // signInDeps are the pieces that turn phone sign-in on.
@@ -69,6 +71,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	bill := firestorerepo.NewBilling(client)
 	consents := firestorerepo.NewConsents(client)
 	deletions := firestorerepo.NewDeletions(client)
+	posts := firestorerepo.NewPosts(client)
 	sink, err := newAnalyticsSink(ctx, cfg, project, logger)
 	if err != nil {
 		return signInDeps{}, err
@@ -95,6 +98,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 			server.WithExport(export.Sources{
 				Users: users, Consents: consents, Trips: trips, Stops: firestorerepo.NewStops(client),
 				Expenses: firestorerepo.NewExpenses(client), Bookings: firestorerepo.NewBookings(client), Journal: firestorerepo.NewJournal(client),
+				Posts: posts,
 			}),
 			server.WithConsents(firestorerepo.NewConsents(client)),
 			server.WithSupport(firestorerepo.NewSupport(client)),
@@ -118,9 +122,15 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 		}
 		deps.options = append(deps.options, server.WithBookingFiles(firestorerepo.NewBookingFiles(client), bucket))
 		deletions.WithMedia(bucket.DeletePrefix)
+		if cfg.VertexLocation != "" && cfg.GCPProject != "" {
+			checker := moderation.Gemini{Client: &vertex.Client{Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel}}
+			deps.options = append(deps.options, server.WithPosts(posts, bucket, checker, logger))
+		} else {
+			logger.Warn("VERTEX_LOCATION or GCP_PROJECT is not set, so posts cannot be checked and the feed is off")
+		}
 		deps.close = func() { _ = bucket.Close(); _ = client.Close() }
 	} else {
-		logger.Warn("MEDIA_BUCKET is not set, so booking files are off")
+		logger.Warn("MEDIA_BUCKET is not set, so booking files and the feed are off")
 	}
 	if cfg.RevenueCatWebhookSecret != "" {
 		deps.options = append(deps.options, server.WithBilling(bill, cfg.RevenueCatWebhookSecret))

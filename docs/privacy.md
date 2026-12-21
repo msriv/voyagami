@@ -12,7 +12,9 @@ Stored in `consents/{uid}`. The phone also keeps the choices on the device so th
 
 `GET /v1/me/export` returns a ZIP, free on every plan. It holds `profile.json`, `consents.json`, `trips.json`, and for each trip the person is on, under `trips/{tripId}/`: `stops.json`, `expenses.json`, `expenses.csv`, `bookings.json` and `journal.json`. The journal file has only the entries the person wrote. The CSV writes amounts as integer minor units with the ISO currency code, and a text cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet does not run it.
 
-JSON files use the stored field names. Photos are not included yet because there is no photo upload (VOY-161); add them when it lands.
+`posts.json` holds what the person shared on the feed.
+
+JSON files use the stored field names. Photos on shared posts are not included yet; add them together with journal photos (VOY-161).
 
 ## Export and deletion in the app (VOY-72)
 
@@ -27,6 +29,7 @@ JSON files use the stored field names. Photos are not included yet because there
 A daily job (`POST /v1/jobs/account-deletions`, same secret as the other jobs, see `infra/README.md`) purges accounts past their date, up to 50 a run. Purging is safe to repeat. It deletes:
 
 - the profile, devices, stamps and progress, consent choices, entitlements, sessions and the phone link;
+- everything they shared on the feed with its photos, and their reports and blocks (blocks others made of them too);
 - every trip the person was alone on, with everything in it;
 - on shared trips: their journal entries and live location. Their member record stays as someone who left, with no name, photo or payment details, so expenses and comments still make sense. If they owned the trip, the member who joined first becomes the owner.
 

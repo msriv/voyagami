@@ -71,6 +71,13 @@ func TestPurge(t *testing.T) {
 	put("sessions/s-"+friend, map[string]any{"userId": friend})
 	put("phoneIndex/h-"+leaver, map[string]any{"uid": leaver})
 
+	// What the leaver shared with everyone, and who they reported or blocked, goes too.
+	put("posts/p-"+leaver, map[string]any{"authorUid": leaver, "status": "live"})
+	put("posts/p-"+friend, map[string]any{"authorUid": friend, "status": "live"})
+	put("postReports/r-"+leaver, map[string]any{"uid": leaver, "postId": "p-" + friend})
+	put("blocks/"+leaver+"_"+friend, map[string]any{"byUid": leaver, "uid": friend})
+	put("blocks/"+friend+"_"+leaver, map[string]any{"byUid": friend, "uid": leaver})
+
 	// A trip only the leaver is on goes away with everything under it.
 	solo, err := trips.Create(ctx, sampleTrip("2026-12-01", "2026-12-05"), member(leaver, model.RoleOwner))
 	if err != nil {
@@ -109,18 +116,22 @@ func TestPurge(t *testing.T) {
 	for _, gone := range []string{
 		"users/" + leaver, "users/" + leaver + "/devices/d1", "consents/" + leaver, "entitlements/" + leaver,
 		"sessions/s-" + leaver, "phoneIndex/h-" + leaver, "trips/" + solo.ID, "trips/" + solo.ID + "/stops/s1",
+		"posts/p-" + leaver, "postReports/r-" + leaver, "blocks/" + leaver + "_" + friend, "blocks/" + friend + "_" + leaver,
 		"trips/" + shared.ID + "/journal/2026-12-10_" + leaver, "trips/" + shared.ID + "/presence/" + leaver,
 	} {
 		if exists(gone) {
 			t.Errorf("%s should be deleted", gone)
 		}
 	}
-	for _, kept := range []string{"sessions/s-" + friend, "trips/" + shared.ID, "trips/" + shared.ID + "/expenses/e1", "trips/" + shared.ID + "/journal/2026-12-10_" + friend} {
+	for _, kept := range []string{"sessions/s-" + friend, "posts/p-" + friend, "trips/" + shared.ID, "trips/" + shared.ID + "/expenses/e1", "trips/" + shared.ID + "/journal/2026-12-10_" + friend} {
 		if !exists(kept) {
 			t.Errorf("%s should stay", kept)
 		}
 	}
 
+	if !slices.Contains(removedMedia, "posts/p-"+leaver+"/") {
+		t.Errorf("the leaver's shared photos were not removed: %v", removedMedia)
+	}
 	if !slices.Contains(removedMedia, "trips/"+solo.ID+"/") || slices.Contains(removedMedia, "trips/"+shared.ID+"/") {
 		t.Errorf("media removed for %v; want only the solo trip", removedMedia)
 	}

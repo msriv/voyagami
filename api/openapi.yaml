@@ -30,6 +30,8 @@ tags:
     description: Sponsored cards.
   - name: ask
     description: AI trip drafts.
+  - name: posts
+    description: Travel logs shared with everyone who uses the app.
 paths:
   /health:
     get:
@@ -87,6 +89,216 @@ paths:
                 $ref: "#/components/schemas/Consents"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/posts:
+    get:
+      operationId: listPosts
+      tags: [posts]
+      summary: The feed
+      description: |
+        Travel logs shared by everyone, newest first. Leaves out posts the
+        caller reported and posts by people they blocked or who blocked them.
+        Photo links work for at least an hour.
+      parameters:
+        - name: cursor
+          in: query
+          description: The `nextCursor` of the page before.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 10
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createPost
+      tags: [posts]
+      summary: Start sharing a travel log
+      description: |
+        Stores a draft nobody else can see and answers one signed upload link
+        per photo. PUT each JPEG there with the headers given, then call
+        `.../publish`. Starting a new draft drops the caller's unfinished ones.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostCreate"
+      responses:
+        "201":
+          description: The draft and where to upload its photos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostDraft"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/posts/{postId}:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deletePost
+      tags: [posts]
+      summary: Delete one of your posts
+      description: Removes the post and its photos. The author only. Deleting a post that is already gone succeeds.
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/posts/{postId}/publish:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: publishPost
+      tags: [posts]
+      summary: Check a draft and share it
+      description: |
+        A vision model checks the photos, words, place and author name together.
+        The post goes live only when it passes. When it does not, `published` is
+        false with a `reason`, and the draft and its photos are deleted. When the
+        check itself fails the answer is 503, the draft stays unseen, and this
+        can be called again. 409 when a photo was not uploaded yet.
+      responses:
+        "200":
+          description: What the check decided.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/posts/{postId}/report:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: reportPost
+      tags: [posts]
+      summary: Report a post
+      description: |
+        The caller stops seeing the post at once. When three different people
+        have reported it, nobody sees it until it was reviewed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostReport"
+      responses:
+        "204":
+          description: Reported.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/posts/{postId}/block:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: blockPostAuthor
+      tags: [posts]
+      summary: Block the person who shared a post
+      description: The two people stop seeing each other's posts. The other person is not told.
+      responses:
+        "204":
+          description: Blocked.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/me/blocks:
+    get:
+      operationId: listMyBlocks
+      tags: [posts]
+      summary: The people the caller blocked
+      responses:
+        "200":
+          description: The people, by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/me/blocks/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: unblockPerson
+      tags: [posts]
+      summary: Unblock someone
+      description: Unblocking someone who is not blocked succeeds.
+      responses:
+        "204":
+          description: Unblocked.
         "401":
           $ref: "#/components/responses/Unauthorized"
         "503":
@@ -3297,6 +3509,122 @@ components:
         analytics:
           type: string
           enum: [granted, denied]
+    Post:
+      type: object
+      description: A travel log everyone can see. It says nothing about the trip it came from.
+      required: [id, authorName, text, photos, publishedAt, mine]
+      properties:
+        id:
+          type: string
+        authorName:
+          type: string
+          description: The name the author had when sharing. Empty when they had not chosen one.
+        text:
+          type: string
+        place:
+          type: string
+        photos:
+          type: array
+          description: Links to the photos, in the author's order.
+          items:
+            type: string
+        publishedAt:
+          type: string
+          format: date-time
+        mine:
+          type: boolean
+          description: True when the caller shared it.
+    PostPage:
+      type: object
+      required: [posts]
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Post"
+        nextCursor:
+          type: string
+          description: Send it as `cursor` for the next page. Absent on the last page.
+    PostCreate:
+      type: object
+      required: [text, photos, rulesVersion]
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+        place:
+          type: string
+          maxLength: 80
+        photos:
+          type: integer
+          minimum: 0
+          maximum: 4
+          description: How many JPEG photos will be uploaded, up to 8 MB each. Rotate the pixels first; camera data is removed.
+        rulesVersion:
+          type: integer
+          description: The version of the posting rules the author accepted. Older versions are refused.
+    PostDraft:
+      type: object
+      required: [postId, uploads]
+      properties:
+        postId:
+          type: string
+        uploads:
+          type: array
+          description: One per photo, in order.
+          items:
+            $ref: "#/components/schemas/PostUpload"
+    PostUpload:
+      type: object
+      required: [url, headers, expiresAt]
+      properties:
+        url:
+          type: string
+          description: Signed URL to PUT the photo to. Works until expiresAt.
+        headers:
+          type: object
+          description: Send every one of these headers with the upload, exactly.
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PostResult:
+      type: object
+      required: [published]
+      properties:
+        published:
+          type: boolean
+        reason:
+          type: string
+          description: Why it was not shared. Only when `published` is false.
+          enum: [nudity, violence, hate, profanity, dangerous, private, spam, other]
+        photo:
+          type: integer
+          description: The photo at fault, from 1. Absent when it is the words.
+    PostReport:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [nudity, violence, hate, spam, private, other]
+    BlockList:
+      type: object
+      required: [people]
+      properties:
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlockedPerson"
+    BlockedPerson:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
     Deletion:
       type: object
       required: [scheduled]

@@ -51,6 +51,166 @@ export interface paths {
         patch: operations["updateMyConsents"];
         trace?: never;
     };
+    "/v1/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The feed
+         * @description Travel logs shared by everyone, newest first. Leaves out posts the
+         *     caller reported and posts by people they blocked or who blocked them.
+         *     Photo links work for at least an hour.
+         */
+        get: operations["listPosts"];
+        put?: never;
+        /**
+         * Start sharing a travel log
+         * @description Stores a draft nobody else can see and answers one signed upload link
+         *     per photo. PUT each JPEG there with the headers given, then call
+         *     `.../publish`. Starting a new draft drops the caller's unfinished ones.
+         */
+        post: operations["createPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/posts/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of your posts
+         * @description Removes the post and its photos. The author only. Deleting a post that is already gone succeeds.
+         */
+        delete: operations["deletePost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/posts/{postId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a draft and share it
+         * @description A vision model checks the photos, words, place and author name together.
+         *     The post goes live only when it passes. When it does not, `published` is
+         *     false with a `reason`, and the draft and its photos are deleted. When the
+         *     check itself fails the answer is 503, the draft stays unseen, and this
+         *     can be called again. 409 when a photo was not uploaded yet.
+         */
+        post: operations["publishPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/posts/{postId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a post
+         * @description The caller stops seeing the post at once. When three different people
+         *     have reported it, nobody sees it until it was reviewed.
+         */
+        post: operations["reportPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/posts/{postId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block the person who shared a post
+         * @description The two people stop seeing each other's posts. The other person is not told.
+         */
+        post: operations["blockPostAuthor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people the caller blocked */
+        get: operations["listMyBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/blocks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unblock someone
+         * @description Unblocking someone who is not blocked succeeds.
+         */
+        delete: operations["unblockPerson"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/export": {
         parameters: {
             query?: never;
@@ -2031,6 +2191,69 @@ export interface components {
             /** @enum {string} */
             analytics?: "granted" | "denied";
         };
+        /** @description A travel log everyone can see. It says nothing about the trip it came from. */
+        Post: {
+            id: string;
+            /** @description The name the author had when sharing. Empty when they had not chosen one. */
+            authorName: string;
+            text: string;
+            place?: string;
+            /** @description Links to the photos, in the author's order. */
+            photos: string[];
+            /** Format: date-time */
+            publishedAt: string;
+            /** @description True when the caller shared it. */
+            mine: boolean;
+        };
+        PostPage: {
+            posts: components["schemas"]["Post"][];
+            /** @description Send it as `cursor` for the next page. Absent on the last page. */
+            nextCursor?: string;
+        };
+        PostCreate: {
+            text: string;
+            place?: string;
+            /** @description How many JPEG photos will be uploaded, up to 8 MB each. Rotate the pixels first; camera data is removed. */
+            photos: number;
+            /** @description The version of the posting rules the author accepted. Older versions are refused. */
+            rulesVersion: number;
+        };
+        PostDraft: {
+            postId: string;
+            /** @description One per photo, in order. */
+            uploads: components["schemas"]["PostUpload"][];
+        };
+        PostUpload: {
+            /** @description Signed URL to PUT the photo to. Works until expiresAt. */
+            url: string;
+            /** @description Send every one of these headers with the upload, exactly. */
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        PostResult: {
+            published: boolean;
+            /**
+             * @description Why it was not shared. Only when `published` is false.
+             * @enum {string}
+             */
+            reason?: "nudity" | "violence" | "hate" | "profanity" | "dangerous" | "private" | "spam" | "other";
+            /** @description The photo at fault, from 1. Absent when it is the words. */
+            photo?: number;
+        };
+        PostReport: {
+            /** @enum {string} */
+            reason: "nudity" | "violence" | "hate" | "spam" | "private" | "other";
+        };
+        BlockList: {
+            people: components["schemas"]["BlockedPerson"][];
+        };
+        BlockedPerson: {
+            id: string;
+            name: string;
+        };
         Deletion: {
             scheduled: boolean;
             /**
@@ -3177,6 +3400,208 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listPosts: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostCreate"];
+            };
+        };
+        responses: {
+            /** @description The draft and where to upload its photos. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostDraft"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deletePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    publishPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the check decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    reportPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostReport"];
+            };
+        };
+        responses: {
+            /** @description Reported. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    blockPostAuthor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listMyBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The people, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    unblockPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unblocked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthorized"];
             503: components["responses"]["Unavailable"];
         };

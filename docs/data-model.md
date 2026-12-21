@@ -63,6 +63,9 @@ sessions/{sessionId}
 entitlements/{uid}
 invites/{inviteId}
 places/{placeId}
+posts/{postId}
+postReports/{postId_uid}
+blocks/{byUid_uid}
 trips/{tripId}
   members/{uid}
   days/{date}
@@ -231,6 +234,24 @@ The shared catalogue (one pilot city, Hanoi, until P1). Read by any signed-in us
 | `wikidataId`, `osmId`                     | string?                                   | For joining sources.                                                                                                    |
 
 Read API (VOY-180): `GET /v1/places/nearby?lat&lng&radiusMeters&group&limit&cursor&lang` returns catalogue places nearest first (default 2 km, at most 20 km; 20 per page, at most 50). `GET /v1/places/{placeId}` returns one place with `photos` (each with attribution, source and licence) and `sources` (the provenance per field). The nearby query covers the circle with up to nine geohash cells, keeps places inside it and pages by `(distance, id)`; it needs the `places` index on `group` + `geohash` in `firestore.indexes.json`. Any signed-in person can read. Names come back in `lang` when we have it, then English, then any.
+
+### `posts/{postId}`, `postReports/{postId}_{uid}` and `blocks/{byUid}_{uid}`
+
+Travel logs shared with everyone. **Server** only. Behaviour is in [feed.md](feed.md).
+
+| Field                      | Type                              | Notes                                                                                                |
+| -------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `authorUid`                | string                            | Never returned by the feed.                                                                          |
+| `authorName`               | string                            | Copy from when it was shared, because it was checked with the post.                                  |
+| `text`, `place`            | string                            | Up to 2,000 and 80 characters.                                                                       |
+| `photoIds`                 | string[]                          | Up to 4. Bytes at `posts/{postId}/{photoId}.jpg` in the media bucket.                                |
+| `status`                   | `"draft"` / `"live"` / `"hidden"` |                                                                                                      |
+| `rulesVersion`             | integer                           | The posting rules the author accepted.                                                               |
+| `reports`                  | integer                           | Different people who reported it.                                                                    |
+| `createdAt`, `publishedAt` | instant                           |                                                                                                      |
+| `feedAt`                   | instant?                          | Equals `publishedAt` while live, absent otherwise. The feed sorts on it, so it needs no extra index. |
+
+`postReports` is `{ postId, uid, reason, createdAt }`. `blocks` is `{ byUid, uid, name, createdAt }`, where `name` is what the person was called when they were blocked.
 
 ### `trips/{tripId}/days/{date}`
 

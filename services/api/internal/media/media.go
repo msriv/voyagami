@@ -1,11 +1,13 @@
 // Package media signs upload and download links for the private media bucket
-// and checks what was uploaded. The API never handles the bytes itself.
+// and checks what was uploaded. The API handles the bytes itself only for photos
+// shared on the feed, which it has to clean and check.
 package media
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/url"
 	"time"
@@ -77,6 +79,41 @@ func (b *Bucket) Stat(ctx context.Context, object string) (int64, string, error)
 		return 0, "", fmt.Errorf("media: stat: %w", err)
 	}
 	return a.Size, a.ContentType, nil
+}
+
+// Read answers the stored object's bytes, or repo.ErrNotFound. An object bigger
+// than maxSize is an error.
+func (b *Bucket) Read(ctx context.Context, object string, maxSize int64) ([]byte, error) {
+	r, err := b.client.Bucket(b.name).Object(object).NewReader(ctx)
+	if errors.Is(err, storage.ErrObjectNotExist) {
+		return nil, repo.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("media: open: %w", err)
+	}
+	defer func() { _ = r.Close() }()
+	data, err := io.ReadAll(io.LimitReader(r, maxSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("media: read: %w", err)
+	}
+	if int64(len(data)) > maxSize {
+		return nil, errors.New("media: object is too big")
+	}
+	return data, nil
+}
+
+// Write stores data as object, replacing what was there.
+func (b *Bucket) Write(ctx context.Context, object, contentType string, data []byte) error {
+	w := b.client.Bucket(b.name).Object(object).NewWriter(ctx)
+	w.ContentType = contentType
+	if _, err := w.Write(data); err != nil {
+		_ = w.Close()
+		return fmt.Errorf("media: write: %w", err)
+	}
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("media: write: %w", err)
+	}
+	return nil
 }
 
 // DeletePrefix removes every object whose name starts with prefix.
