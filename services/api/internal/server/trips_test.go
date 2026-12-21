@@ -144,6 +144,9 @@ func (v tokenVerifier) Verify(_ context.Context, token string) (auth.Identity, e
 const newTripBody = `{"title":"Hanoi","destinations":[{"name":"Hanoi","countryCode":"VN","timeZone":"Asia/Ho_Chi_Minh"}],` +
 	`"dates":{"start":"2027-02-01","end":"2027-02-05"},"timeZone":"Asia/Ho_Chi_Minh","settlementCurrency":"VND"}`
 
+// uncoveredTripBody goes where we hold no places, so only its stops give a position.
+var uncoveredTripBody = strings.NewReplacer(`"name":"Hanoi","countryCode":"VN"`, `"name":"Tokyo","countryCode":"JP"`).Replace(newTripBody)
+
 func call(h http.Handler, method, target, token, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

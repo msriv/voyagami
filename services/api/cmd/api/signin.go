@@ -116,7 +116,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 			_ = client.Close()
 			return signInDeps{}, err
 		}
-		deps.options = append(deps.options, server.WithBookingFiles(firestorerepo.NewBookingFiles(client), bucket))
+		deps.options = append(deps.options, server.WithBookingFiles(firestorerepo.NewBookingFiles(client), bucket), server.WithPhotos(bucket))
 		deletions.WithMedia(bucket.DeletePrefix)
 		deps.close = func() { _ = bucket.Close(); _ = client.Close() }
 	} else {

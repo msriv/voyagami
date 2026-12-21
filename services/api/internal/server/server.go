@@ -108,6 +108,7 @@ type handlers struct {
 	expClicks     StayClicks
 	expOn         bool
 	catalog       repo.PlaceCatalog
+	photos        PhotoStore
 	asker         ask.Drafter
 	askCount      AskCounter
 	jobsSecret    string

@@ -1067,7 +1067,9 @@ func (e ListCommentsParamsTargetType) Valid() bool {
 
 // AskDraft defines model for AskDraft.
 type AskDraft struct {
-	Days []AskDraftDay `json:"days"`
+	// Covered False when we hold no places where the trip goes, so no wording would help.
+	Covered *bool         `json:"covered,omitempty"`
+	Days    []AskDraftDay `json:"days"`
 
 	// Remaining Drafts left this month, or -1 for no cap.
 	Remaining *int `json:"remaining,omitempty"`
@@ -1447,6 +1449,19 @@ type Destination struct {
 
 	// TimeZone IANA zone, such as Asia/Tokyo.
 	TimeZone string `json:"timeZone"`
+}
+
+// DestinationCard defines model for DestinationCard.
+type DestinationCard struct {
+	// CountryCode ISO 3166-1 alpha-2, upper case.
+	CountryCode string            `json:"countryCode"`
+	Name        string            `json:"name"`
+	Photo       CatalogPlacePhoto `json:"photo"`
+}
+
+// DestinationCardList defines model for DestinationCardList.
+type DestinationCardList struct {
+	Destinations []DestinationCard `json:"destinations"`
 }
 
 // DeviceRegistration defines model for DeviceRegistration.
@@ -1874,7 +1889,9 @@ type MeetPoint struct {
 	Id          string    `json:"id"`
 	Name        string    `json:"name"`
 
-	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
 	Place  PlaceRef        `json:"place"`
 	Status MeetPointStatus `json:"status"`
 }
@@ -1888,7 +1905,9 @@ type MeetPointCreate struct {
 	At   *time.Time `json:"at,omitempty"`
 	Name string     `json:"name"`
 
-	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
 	Place PlaceRef `json:"place"`
 }
 
@@ -1902,7 +1921,9 @@ type MeetPointUpdate struct {
 	At   *time.Time `json:"at,omitempty"`
 	Name *string    `json:"name,omitempty"`
 
-	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
 	Place *PlaceRef `json:"place,omitempty"`
 }
 
@@ -1994,7 +2015,9 @@ type PassInfo struct {
 // PlaceGroup defines model for PlaceGroup.
 type PlaceGroup string
 
-// PlaceRef A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+// PlaceRef A catalogue place by `placeId`, or a pin the person dropped (`name`,
+// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+// name, position, address and category.
 type PlaceRef struct {
 	// Address Optional, for a pin the person dropped.
 	Address *string `json:"address,omitempty"`
@@ -2085,7 +2108,9 @@ type PollOption struct {
 	Id    string `json:"id"`
 	Label string `json:"label"`
 
-	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
 	Place *PlaceRef `json:"place,omitempty"`
 	Votes int       `json:"votes"`
 }
@@ -2094,7 +2119,9 @@ type PollOption struct {
 type PollOptionInput struct {
 	Label string `json:"label"`
 
-	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
 	Place *PlaceRef `json:"place,omitempty"`
 }
 
@@ -2403,7 +2430,9 @@ type Stop struct {
 	// Order Sort key within the day. Opaque; sort by date, then this.
 	Order string `json:"order"`
 
-	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
 	Place PlaceRef `json:"place"`
 
 	// StartLocal Start time as HH:mm, in the stop's time zone.
@@ -2420,7 +2449,9 @@ type StopCreate struct {
 	DurationMin  *int    `json:"durationMin,omitempty"`
 	Note         *string `json:"note,omitempty"`
 
-	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`).
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
 	Place PlaceRef `json:"place"`
 
 	// StartLocal Start time as HH:mm, in the stop's time zone.
@@ -2908,6 +2939,9 @@ type ServerInterface interface {
 	// SignOut End this device's session
 	// (POST /v1/auth/sign-out)
 	SignOut(w http.ResponseWriter, r *http.Request)
+	// ListDestinations Cities on Explore with their photos
+	// (GET /v1/destinations)
+	ListDestinations(w http.ResponseWriter, r *http.Request)
 	// SendEvents Send product events in a batch
 	// (POST /v1/events)
 	SendEvents(w http.ResponseWriter, r *http.Request)
@@ -2950,6 +2984,9 @@ type ServerInterface interface {
 	// ListMyStamps The first five stamps and which ones the caller has earned
 	// (GET /v1/me/stamps)
 	ListMyStamps(w http.ResponseWriter, r *http.Request)
+	// GetPhoto One openly licensed place or city photo
+	// (GET /v1/photos/{name})
+	GetPhoto(w http.ResponseWriter, r *http.Request, name string)
 	// ListNearbyPlaces Catalogue places near a point
 	// (GET /v1/places/nearby)
 	ListNearbyPlaces(w http.ResponseWriter, r *http.Request, params ListNearbyPlacesParams)
@@ -3277,6 +3314,20 @@ func (siw *ServerInterfaceWrapper) SignOut(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// ListDestinations operation middleware
+func (siw *ServerInterfaceWrapper) ListDestinations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDestinations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SendEvents operation middleware
 func (siw *ServerInterfaceWrapper) SendEvents(w http.ResponseWriter, r *http.Request) {
 
@@ -3488,6 +3539,32 @@ func (siw *ServerInterfaceWrapper) ListMyStamps(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyStamps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPhoto operation middleware
+func (siw *ServerInterfaceWrapper) GetPhoto(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPhoto(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6360,6 +6437,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/trips/{tripId}/journal/{date}", wrapper.PutJournalEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rates", wrapper.GetRate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/search", wrapper.SearchPlaces)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations", wrapper.ListDestinations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/photos/{name}", wrapper.GetPhoto)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/nearby", wrapper.ListNearbyPlaces)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/{placeId}", wrapper.GetCatalogPlace)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/places/resolve", wrapper.ResolvePlaceLink)
@@ -6634,6 +6713,55 @@ func (response SignOut401JSONResponse) VisitSignOutResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDestinationsRequestObject struct {
+}
+
+type ListDestinationsResponseObject interface {
+	VisitListDestinationsResponse(w http.ResponseWriter) error
+}
+
+type ListDestinations200JSONResponse DestinationCardList
+
+func (response ListDestinations200JSONResponse) VisitListDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDestinations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListDestinations401JSONResponse) VisitListDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDestinations503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ListDestinations503JSONResponse) VisitListDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -7392,6 +7520,70 @@ func (response ListMyStamps401JSONResponse) VisitListMyStampsResponse(w http.Res
 type ListMyStamps503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response ListMyStamps503JSONResponse) VisitListMyStampsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPhotoRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetPhotoResponseObject interface {
+	VisitGetPhotoResponse(w http.ResponseWriter) error
+}
+
+type GetPhoto200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPhoto200ImagejpegResponse struct {
+	Body          io.Reader
+	Headers       GetPhoto200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetPhoto200ImagejpegResponse) VisitGetPhotoResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPhoto404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPhoto404JSONResponse) VisitGetPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPhoto503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response GetPhoto503JSONResponse) VisitGetPhotoResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13748,6 +13940,9 @@ type StrictServerInterface interface {
 	// SignOut End this device's session
 	// (POST /v1/auth/sign-out)
 	SignOut(ctx context.Context, request SignOutRequestObject) (SignOutResponseObject, error)
+	// ListDestinations Cities on Explore with their photos
+	// (GET /v1/destinations)
+	ListDestinations(ctx context.Context, request ListDestinationsRequestObject) (ListDestinationsResponseObject, error)
 	// SendEvents Send product events in a batch
 	// (POST /v1/events)
 	SendEvents(ctx context.Context, request SendEventsRequestObject) (SendEventsResponseObject, error)
@@ -13790,6 +13985,9 @@ type StrictServerInterface interface {
 	// ListMyStamps The first five stamps and which ones the caller has earned
 	// (GET /v1/me/stamps)
 	ListMyStamps(ctx context.Context, request ListMyStampsRequestObject) (ListMyStampsResponseObject, error)
+	// GetPhoto One openly licensed place or city photo
+	// (GET /v1/photos/{name})
+	GetPhoto(ctx context.Context, request GetPhotoRequestObject) (GetPhotoResponseObject, error)
 	// ListNearbyPlaces Catalogue places near a point
 	// (GET /v1/places/nearby)
 	ListNearbyPlaces(ctx context.Context, request ListNearbyPlacesRequestObject) (ListNearbyPlacesResponseObject, error)
@@ -14218,6 +14416,30 @@ func (sh *strictHandler) SignOut(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListDestinations operation middleware
+func (sh *strictHandler) ListDestinations(w http.ResponseWriter, r *http.Request) {
+	var request ListDestinationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDestinations(ctx, request.(ListDestinationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDestinations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDestinationsResponseObject); ok {
+		if err := validResponse.VisitListDestinationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SendEvents operation middleware
 func (sh *strictHandler) SendEvents(w http.ResponseWriter, r *http.Request) {
 	var request SendEventsRequestObject
@@ -14586,6 +14808,32 @@ func (sh *strictHandler) ListMyStamps(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMyStampsResponseObject); ok {
 		if err := validResponse.VisitListMyStampsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPhoto operation middleware
+func (sh *strictHandler) GetPhoto(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetPhotoRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPhoto(ctx, request.(GetPhotoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPhoto")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPhotoResponseObject); ok {
+		if err := validResponse.VisitGetPhotoResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

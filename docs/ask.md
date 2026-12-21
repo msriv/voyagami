@@ -4,9 +4,11 @@
 
 ## How it works
 
-1. The server finds the trip's centre (the middle of its stops that have a position) and takes up to 60 catalogue places within 10 km.
+1. The server picks up to 120 catalogue places. If the text names a city we cover, it looks there. Otherwise it looks within 15 km of each area the trip goes to: where its stops are, and its destinations (a destination such as "Vietnam" stands for every city we cover there). Stops are never averaged. Each area gives an even mix of things to see, eat, do, buy and drink, the best described first. Stays are left out.
 2. It sends those places and the person's text to Gemini on Vertex, through the API's own service account.
 3. The reply is cleaned (`ask.Clean`): only places we offered are kept, each at most once, with notes cut to 140 characters and days limited to 1 to 14. Names come from the catalogue, never from the model.
+
+When we hold no places where the trip goes, the answer is an empty draft with `covered: false`, and the model is not called.
 
 Nothing is invented. A place the model made up is dropped.
 
@@ -27,5 +29,5 @@ Uses the same `VERTEX_LOCATION`, `GCP_PROJECT` and `VERTEX_MODEL` as booking imp
 
 ## Not done
 
-- Trips need at least one stop with a position, because destinations have no coordinates yet.
+- Only the cities in `services/api/internal/cities` are covered.
 - Limit check and count are two steps, so two calls at once can slip one extra draft through.

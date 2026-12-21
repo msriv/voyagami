@@ -245,7 +245,8 @@ export interface paths {
         /**
          * Ask for a day-by-day draft
          * @description The person describes what they want. The draft is built only from places
-         *     in our own catalogue near the trip, so nothing is invented. It is a
+         *     in our own catalogue near the trip's stops and destinations, or in a
+         *     city the text names, so nothing is invented. It is a
          *     preview: nothing is added to the trip until the person picks items and
          *     adds them as stops. The text is treated as data, never as instructions.
          *     Counts against the monthly Ask limit (Free 3, Plus fair use); answers 403
@@ -1179,6 +1180,49 @@ export interface paths {
          *     person can search.
          */
         get: operations["searchPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cities on Explore with their photos
+         * @description Each city's photo comes with its attribution, which the app must show.
+         *     A city with no photo yet is left out. Any signed-in person can read.
+         */
+        get: operations["listDestinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One openly licensed place or city photo
+         * @description The resized JPEG behind `CatalogPlacePhoto.url`. The photos are openly
+         *     licensed and hold nothing personal, so no token is needed. A name never
+         *     changes its content, so it can be cached for good.
+         */
+        get: operations["getPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2131,6 +2175,8 @@ export interface components {
             days: components["schemas"]["AskDraftDay"][];
             /** @description Drafts left this month, or -1 for no cap. */
             remaining?: number;
+            /** @description False when we hold no places where the trip goes, so no wording would help. */
+            covered?: boolean;
         };
         FlightStatus: {
             /** @enum {string} */
@@ -2199,6 +2245,15 @@ export interface components {
         };
         /** @enum {string} */
         PlaceGroup: "see" | "eat" | "stay" | "do" | "shop" | "nightlife";
+        DestinationCardList: {
+            destinations: components["schemas"]["DestinationCard"][];
+        };
+        DestinationCard: {
+            name: string;
+            /** @description ISO 3166-1 alpha-2, upper case. */
+            countryCode: string;
+            photo: components["schemas"]["CatalogPlacePhoto"];
+        };
         CatalogPlacePhoto: {
             /** Format: uri */
             url: string;
@@ -2369,7 +2424,11 @@ export interface components {
         };
         /** @enum {string} */
         TripStatus: "draft" | "planned" | "active" | "past";
-        /** @description A catalogue place by `placeId`, or a pin the person dropped (`name`, `lat`, `lng`). */
+        /**
+         * @description A catalogue place by `placeId`, or a pin the person dropped (`name`,
+         *     `lat`, `lng`). When stops are listed, a catalogue place also carries its
+         *     name, position, address and category.
+         */
         PlaceRef: {
             placeId?: string;
             name?: string;
@@ -4779,6 +4838,53 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cities that have a photo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationCardList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photo. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };

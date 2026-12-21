@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
 	"github.com/msriv/voyagami/services/api/internal/ask"
+	"github.com/msriv/voyagami/services/api/internal/bestorder"
+	"github.com/msriv/voyagami/services/api/internal/cities"
 	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/repo"
@@ -29,8 +32,9 @@ const (
 	msgNoAsk       = "Ask is not available right now."
 	msgAskErr      = "We couldn't make a draft right now. Try again in a moment."
 	msgAskLimit    = "The Free plan includes three Ask drafts a month. Plus lifts that."
-	askRadius      = 10000
-	askCandidates  = 60
+	askRadius      = 15000
+	askCandidates  = 120  // places offered to the model, over all the trip's areas
+	askPool        = 1000 // places looked at per area
 	askDefaultLang = "en"
 )
 
@@ -71,27 +75,23 @@ func (h *handlers) CreateAskDraft(ctx context.Context, req api.CreateAskDraftReq
 		return api.CreateAskDraft403JSONResponse{ForbiddenJSONResponse: api.ForbiddenJSONResponse(*over)}, nil
 	}
 
-	lat, lng, ok, err := h.tripCentre(ctx, req.TripId)
+	candidates, err := h.askPlaces(ctx, req.TripId, prompt)
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return api.CreateAskDraft400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "Add a place with a position to the trip first.")}, nil
+	if len(candidates) == 0 {
+		covered := false
+		return h.withRemaining(ctx, id.UserID, api.CreateAskDraft200JSONResponse(api.AskDraft{Days: []api.AskDraftDay{}, Covered: &covered}), 0), nil
 	}
-	found, _, err := h.catalog.Nearby(ctx, model.NearbyQuery{Lat: lat, Lng: lng, Radius: askRadius, Limit: askCandidates})
-	if err != nil {
-		return nil, err
-	}
-	empty := api.CreateAskDraft200JSONResponse(api.AskDraft{Days: []api.AskDraftDay{}})
-	if len(found) == 0 {
-		return h.withRemaining(ctx, id.UserID, empty, 0), nil
-	}
-	offered := make([]ask.Place, len(found))
-	names := make(map[string]string, len(found))
-	for i, n := range found {
-		name := n.DisplayName(lang)
-		offered[i] = ask.Place{ID: n.ID, Name: name, Group: string(n.Group), Tags: n.Tags}
-		names[n.ID] = name
+	offered := make([]ask.Place, len(candidates))
+	names := make(map[string]string, len(candidates))
+	for i, p := range candidates {
+		name := p.DisplayName(lang)
+		offered[i] = ask.Place{ID: p.ID, Name: name, Group: string(p.Group), Tags: p.Tags}
+		if c, ok := cities.ByID(p.CityID); ok {
+			offered[i].City = c.Name
+		}
+		names[p.ID] = name
 	}
 
 	start := time.Now()
@@ -124,14 +124,57 @@ func (h *handlers) CreateAskDraft(ctx context.Context, req api.CreateAskDraftReq
 	if err != nil {
 		return nil, err
 	}
-	places := 0
+	count := 0
 	for _, d := range out.Days {
-		places += len(d.Items)
+		count += len(d.Items)
 	}
 	h.serverEvent(ctx, id.UserID, "ask_draft_created", map[string]any{
-		"tripId": req.TripId, "places": float64(places), "durationMs": float64(time.Since(start).Milliseconds()),
+		"tripId": req.TripId, "places": float64(count), "durationMs": float64(time.Since(start).Milliseconds()),
 	})
 	return h.withRemaining(ctx, id.UserID, api.CreateAskDraft200JSONResponse(out), total), nil
+}
+
+// askPlaces picks the places the model may use: around the cities the text
+// names, else around the trip. Each area gives an even mix of what there is to
+// see, eat, do, buy and drink, the best described first. Stays have their own screen.
+func (h *handlers) askPlaces(ctx context.Context, tripID, prompt string) ([]model.CatalogPlace, error) {
+	var anchors []bestorder.Point
+	for _, c := range cities.Mentioned(prompt) {
+		anchors = append(anchors, bestorder.Point{Lat: c.Lat, Lng: c.Lng})
+	}
+	if len(anchors) == 0 {
+		var err error
+		if anchors, err = h.tripAnchors(ctx, tripID); err != nil {
+			return nil, err
+		}
+	}
+	seen := map[string]bool{}
+	areas := make([][]model.CatalogPlace, len(anchors))
+	for i, a := range anchors {
+		found, _, err := h.catalog.Nearby(ctx, model.NearbyQuery{Lat: a.Lat, Lng: a.Lng, Radius: askRadius, Limit: askPool})
+		if err != nil {
+			return nil, err
+		}
+		groups := []model.PlaceGroup{model.GroupSee, model.GroupEat, model.GroupDo, model.GroupShop, model.GroupNightlife}
+		byGroup := make([][]model.CatalogPlace, len(groups))
+		for _, n := range found {
+			if g := slices.Index(groups, n.Group); g >= 0 && !seen[n.ID] {
+				seen[n.ID] = true
+				byGroup[g] = append(byGroup[g], n.CatalogPlace)
+			}
+		}
+		for _, l := range byGroup { // stable, so equally good places stay nearest first
+			slices.SortStableFunc(l, func(a, b model.CatalogPlace) int { return askWorth(b) - askWorth(a) })
+		}
+		areas[i] = interleave(byGroup)
+	}
+	out := interleave(areas)
+	return out[:min(askCandidates, len(out))], nil
+}
+
+// askWorth is how much we know about a place, which stands in for ratings.
+func askWorth(p model.CatalogPlace) int {
+	return 4*min(len(p.Photos), 1) + 2*min(len(p.Hours), 1) + min(len(p.Address), 1)
 }
 
 // withRemaining fills in how many drafts are left this month. total is the
