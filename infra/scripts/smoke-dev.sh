@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Checks on the dev API that a Vietnam trip gets places, photos and an Ask
-# draft. Signs in as a test person (a number reserved for fiction; dev sends no
-# SMS and the code is fixed), makes a trip and deletes it again.
+# Checks on the dev API that a Vietnam trip gets places, photos, a live exchange
+# rate and an Ask draft. Signs in as a test person (a number reserved for
+# fiction; dev sends no SMS and the code is fixed), makes a trip and deletes it
+# again.
 set -euo pipefail
 
 API="${API:?set API to the dev API address}"
@@ -23,6 +24,9 @@ TOKEN="$(want "sign in" 200 "$(call POST /v1/auth/otp/verify "{\"phone\":\"$PHON
 want "destinations" 200 "$(call GET /v1/destinations)" | jq -r '"cities with a photo: \(.destinations | length)", (.destinations[] | "  \(.name): \(.photo.url) (\(.photo.attribution))")'
 want "search" 200 "$(call GET '/v1/places/search?q=pho')" | jq -r '"search pho: " + ([.results[].name] | join(", "))'
 want "search" 200 "$(call GET '/v1/places/search?q=gateway%20of%20india')" | jq -r '"search outside our places: " + ([.results[] | "\(.name) (\(.address // ""))"] | join("; "))'
+
+want "rates" 200 "$(call GET '/v1/rates?from=INR&to=VND')" |
+  jq -r '"one rupee: \(.rate.numerator / .rate.denominator * 100) dong, for \(.asOf), read \(.fetchedAt)"'
 
 trip="$(want "make a trip" 201 "$(call POST /v1/trips '{"title":"Smoke test","destinations":[{"name":"Vietnam","countryCode":"VN","timeZone":"Asia/Ho_Chi_Minh"}],"dates":{"start":"2027-02-01","end":"2027-02-05"},"timeZone":"Asia/Ho_Chi_Minh","settlementCurrency":"VND"}')" | jq -r .id)"
 trap 'call DELETE "/v1/trips/$trip" >/dev/null' EXIT

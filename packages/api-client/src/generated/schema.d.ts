@@ -1311,9 +1311,12 @@ export interface paths {
          * @description The rate to put on an expense that is in another currency than the
          *     trip's settlement currency. It is in minor units, so it already
          *     accounts for each currency's decimals: `settlement = original x
-         *     numerator / denominator`, rounded half away from zero. Cached for the
-         *     UTC day. The app should let the person override it; whatever rate the
-         *     expense is saved with is the one kept. Any signed-in person can ask.
+         *     numerator / denominator`, rounded half away from zero. Rates are
+         *     mid-market reference rates blended from central banks, read from the
+         *     source at most once an hour. If the source is down, the last rate read
+         *     is returned and `fetchedAt` shows its age; 503 means there is none.
+         *     The app should let the person override it; whatever rate the expense is
+         *     saved with is the one kept. Any signed-in person can ask.
          */
         get: operations["getRate"];
         put?: never;
@@ -3030,8 +3033,13 @@ export interface components {
             from: string;
             to: string;
             rate: components["schemas"]["Rate"];
-            /** @description The UTC day the rate is for, YYYY-MM-DD. */
+            /** @description The day the source gives the rate for, YYYY-MM-DD. */
             asOf: string;
+            /**
+             * Format: date-time
+             * @description When the rate was last read from the source.
+             */
+            fetchedAt: string;
         };
         PlaceSearchResults: {
             results: components["schemas"]["PlaceSearchResult"][];

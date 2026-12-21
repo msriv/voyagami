@@ -84,7 +84,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 			server.WithStops(firestorerepo.NewStops(client)),
 			server.WithTasks(firestorerepo.NewTasks(client)),
 			server.WithExpenses(firestorerepo.NewExpenses(client)),
-			server.WithRates(rates.NewCached(rates.NewFixed())),
+			server.WithRates(rates.NewFrankfurter(logger)),
 			server.WithComments(firestorerepo.NewComments(client)),
 			server.WithFeed(firestorerepo.NewFeed(client)),
 			server.WithMeetPoints(firestorerepo.NewMeetPoints(client), firestorerepo.NewPresence(client)),
