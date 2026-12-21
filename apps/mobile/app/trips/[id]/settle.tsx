@@ -9,7 +9,10 @@ import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
+import { RateEstimate, RateLine } from "@/trips/LiveRate";
+import { useRate } from "@/trips/useRate";
 import { Button, Card, IconButton, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
@@ -35,11 +38,14 @@ export default function SettleScreen() {
   const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
+  const { currency: home } = useProfile();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locale = getLocales()[0]?.languageTag ?? "en";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState<string | undefined>();
+
+  const homeRate = useRate(state.kind === "ready" ? state.balances.currency : undefined, home);
 
   const load = useCallback(async () => {
     try {
@@ -145,6 +151,7 @@ export default function SettleScreen() {
                       amount: money(x.amountMinor),
                     })}
                   </Text>
+                  <RateEstimate minor={x.amountMinor} quote={homeRate} />
                   {mine ? (
                     <Button
                       label={t("settle.markPaid")}
@@ -156,6 +163,12 @@ export default function SettleScreen() {
                 </Card>
               );
             })}
+            {homeRate ? (
+              <View style={{ gap: 4 }}>
+                <RateLine quote={homeRate} to={home} />
+                <Text variant="caption">{t("rates.keepsSettle")}</Text>
+              </View>
+            ) : null}
           </View>
         )}
         {error ? (
