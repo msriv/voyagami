@@ -162,3 +162,25 @@ func TestUsersMoneyAndLocaleAreNotHardCoded(t *testing.T) {
 		t.Errorf("user = %+v", got)
 	}
 }
+
+func TestUsersQuietHoursAndMutedTripsRoundTrip(t *testing.T) {
+	s := NewUsers(testClient(t))
+	ctx := testCtx(t)
+	u := sampleUser()
+	if _, err := s.Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	q := model.QuietHours{Enabled: true, Start: "22:00", End: "07:00"}
+	tz, muted := "Asia/Kolkata", []string{"t1", "t2"}
+	got, err := s.Update(ctx, u.ID, model.UserPatch{QuietHours: &q, TimeZone: &tz, MutedTrips: &muted})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.QuietHours != q || got.TimeZone != tz || len(got.MutedTrips) != 2 {
+		t.Errorf("got %+v %q %v", got.QuietHours, got.TimeZone, got.MutedTrips)
+	}
+	none := []string{}
+	if got, err = s.Update(ctx, u.ID, model.UserPatch{MutedTrips: &none}); err != nil || len(got.MutedTrips) != 0 || got.QuietHours != q {
+		t.Errorf("unmute all: %v %+v", err, got)
+	}
+}

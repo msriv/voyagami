@@ -97,6 +97,9 @@ type User struct {
 	TravelStyle     TravelStyle
 	PaymentHandles  []PaymentHandle
 	Notifications   map[string]bool
+	QuietHours      QuietHours
+	MutedTrips      []string // trip IDs with no pushes
+	TimeZone        string   // IANA, from the phone; used for quiet hours
 	OnboardedAt     *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -117,6 +120,9 @@ type UserPatch struct {
 	TravelStyle     *TravelStyle
 	PaymentHandles  *[]PaymentHandle
 	Notifications   *map[string]bool
+	QuietHours      *QuietHours
+	MutedTrips      *[]string
+	TimeZone        *string
 	OnboardedAt     *time.Time
 }
 

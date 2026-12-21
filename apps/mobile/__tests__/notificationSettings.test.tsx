@@ -9,6 +9,11 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: jest.fn((k: string) => Promise.resolve(void mockStore.delete(k))),
 }));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null] }));
+jest.mock("expo-localization", () => ({
+  ...jest.requireActual("expo-localization"),
+  getLocales: () => [{ languageTag: "en-GB", regionCode: "GB" }],
+  getCalendars: () => [{ timeZone: "Asia/Kolkata" }],
+}));
 jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve()),
   hideAsync: jest.fn(() => Promise.resolve()),
@@ -43,5 +48,45 @@ describe("Notification settings", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Someone adds a place: Off" }));
     expect(await screen.findByText(/couldn't save/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Someone adds a place: Off" })).toBeTruthy();
+  });
+
+  it("sets quiet hours with the phone's time zone and mutes one trip", async () => {
+    const calls = mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/trips": () =>
+        json(200, {
+          trips: [
+            { id: "t1", title: "Hanoi food week" },
+            { id: "t2", title: "Goa" },
+          ],
+        }),
+      "PATCH /v1/me": () => json(200, { id: "u1" }),
+    });
+    await renderRouter(routes, { initialUrl: "/notifications" });
+    expect(
+      await screen.findByRole("button", { name: "Your free trial is ending: On" }),
+    ).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Quiet hours: Off" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.key === "PATCH /v1/me").at(-1)?.body).toEqual({
+        quietHours: { enabled: true, start: "22:00", end: "07:00" },
+        timeZone: "Asia/Kolkata",
+      }),
+    );
+    await fireEvent.press(await screen.findByRole("button", { name: /^Starts: 23:00/ }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.key === "PATCH /v1/me").at(-1)?.body).toMatchObject({
+        quietHours: { enabled: true, start: "23:00", end: "07:00" },
+      }),
+    );
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Goa: Pushes on" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.key === "PATCH /v1/me").at(-1)?.body).toEqual({
+        mutedTrips: ["t2"],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Goa: Muted" })).toBeTruthy();
   });
 });
