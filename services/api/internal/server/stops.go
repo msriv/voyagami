@@ -71,8 +71,25 @@ func (h *handlers) ListStops(ctx context.Context, req api.ListStopsRequestObject
 		return nil, err
 	}
 	out := api.StopList{Stops: make([]api.Stop, len(stops))}
+	known := map[string]api.PlaceRef{}
 	for i, s := range stops {
 		out.Stops[i] = stopFrom(s)
+		if s.Place.Custom() || h.catalog == nil {
+			continue
+		}
+		ref, ok := known[s.Place.PlaceID]
+		if !ok {
+			p, err := h.catalog.Get(ctx, s.Place.PlaceID)
+			if err != nil && !errors.Is(err, repo.ErrNotFound) {
+				return nil, err
+			}
+			ref = out.Stops[i].Place
+			if err == nil {
+				ref = catalogRef(p)
+			}
+			known[s.Place.PlaceID] = ref
+		}
+		out.Stops[i].Place = ref
 	}
 	return api.ListStops200JSONResponse(out), nil
 }
@@ -295,6 +312,25 @@ func placeTo(p model.PlaceRef) api.PlaceRef {
 	}
 	if c := api.PlaceRefCategory(p.Category); c != "" {
 		out.Category = &c
+	}
+	return out
+}
+
+// stopCategory maps a catalogue group to the kinds of place a stop can be.
+var stopCategory = map[model.PlaceGroup]api.PlaceRefCategory{
+	model.GroupSee: "sights", model.GroupEat: "food", model.GroupStay: "stay",
+	model.GroupDo: "activity", model.GroupShop: "shopping", model.GroupNightlife: "other",
+}
+
+// catalogRef is a catalogue place as a stop shows it.
+func catalogRef(p model.CatalogPlace) api.PlaceRef {
+	name, category := p.DisplayName("en"), stopCategory[p.Group]
+	out := api.PlaceRef{PlaceId: &p.ID, Name: &name, Lat: &p.Lat, Lng: &p.Lng}
+	if category != "" {
+		out.Category = &category
+	}
+	if p.Address != "" {
+		out.Address = &p.Address
 	}
 	return out
 }

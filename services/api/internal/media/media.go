@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/url"
 	"time"
@@ -77,6 +78,18 @@ func (b *Bucket) Stat(ctx context.Context, object string) (int64, string, error)
 		return 0, "", fmt.Errorf("media: stat: %w", err)
 	}
 	return a.Size, a.ContentType, nil
+}
+
+// Open reads object, or answers repo.ErrNotFound. The caller closes it.
+func (b *Bucket) Open(ctx context.Context, object string) (io.ReadCloser, int64, error) {
+	r, err := b.client.Bucket(b.name).Object(object).NewReader(ctx)
+	if errors.Is(err, storage.ErrObjectNotExist) {
+		return nil, 0, repo.ErrNotFound
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("media: open: %w", err)
+	}
+	return r, r.Attrs.Size, nil
 }
 
 // Put stores data under object, replacing what was there.

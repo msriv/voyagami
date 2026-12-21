@@ -15,6 +15,7 @@ import (
 // api/openapi.yaml, so the spec stays the source of truth.
 var publicRoutes = map[string]bool{
 	"GET /health":               true,
+	"GET /v1/photos/{name}":     true, // openly licensed, nothing personal
 	"POST /v1/auth/otp/request": true,
 	"POST /v1/auth/otp/verify":  true,
 	"POST /v1/auth/refresh":     true,

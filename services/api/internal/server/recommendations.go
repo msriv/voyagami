@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/bestorder"
 	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/ranking"
@@ -60,36 +61,39 @@ func (h *handlers) ListRecommendations(ctx context.Context, req api.ListRecommen
 		return bad("Give both lat and lng, or neither.")
 	}
 
-	var anchorLat, anchorLng float64
+	var anchors []bestorder.Point
 	if p.Lat != nil {
-		anchorLat, anchorLng = *p.Lat, *p.Lng
-		if math.IsNaN(anchorLat) || math.IsNaN(anchorLng) || anchorLat < -90 || anchorLat > 90 || anchorLng < -180 || anchorLng > 180 {
+		if math.IsNaN(*p.Lat) || math.IsNaN(*p.Lng) || *p.Lat < -90 || *p.Lat > 90 || *p.Lng < -180 || *p.Lng > 180 {
 			return bad("lat and lng must be a real position.")
 		}
-	} else {
-		var ok bool
-		if anchorLat, anchorLng, ok, err = h.tripCentre(ctx, req.TripId); err != nil {
-			return nil, err
-		} else if !ok {
-			return bad("Add a place with a position to the trip, or give lat and lng.")
-		}
-	}
-
-	found, _, err := h.catalog.Nearby(ctx, model.NearbyQuery{Lat: anchorLat, Lng: anchorLng, Radius: radius, Group: group, Limit: candidatePool})
-	if err != nil {
+		anchors = []bestorder.Point{{Lat: *p.Lat, Lng: *p.Lng}}
+	} else if anchors, err = h.tripAnchors(ctx, req.TripId); err != nil {
 		return nil, err
+	} else if len(anchors) == 0 {
+		return bad("Add a place with a position to the trip, or give lat and lng.")
 	}
 	style, err := h.crewStyle(ctx, req.TripId)
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]model.CatalogPlace, len(found))
-	cands := make([]ranking.Place, 0, len(found))
-	for _, n := range found {
-		byID[n.ID] = n.CatalogPlace
-		cands = append(cands, rankingPlace(n.CatalogPlace))
+	byID := map[string]model.CatalogPlace{}
+	perAnchor := make([][]ranking.Scored, len(anchors))
+	for i, a := range anchors {
+		found, _, err := h.catalog.Nearby(ctx, model.NearbyQuery{Lat: a.Lat, Lng: a.Lng, Radius: radius, Group: group, Limit: candidatePool})
+		if err != nil {
+			return nil, err
+		}
+		cands := make([]ranking.Place, 0, len(found))
+		for _, n := range found {
+			if _, dup := byID[n.ID]; dup {
+				continue
+			}
+			byID[n.ID] = n.CatalogPlace
+			cands = append(cands, rankingPlace(n.CatalogPlace))
+		}
+		perAnchor[i] = ranking.Rank(cands, ranking.Context{Style: style, AnchorLat: a.Lat, AnchorLng: a.Lng, HasAnchor: true, MinuteOfDay: -1})
 	}
-	ranked := ranking.Rank(cands, ranking.Context{Style: style, AnchorLat: anchorLat, AnchorLng: anchorLng, HasAnchor: true, MinuteOfDay: -1})
+	ranked := interleave(perAnchor) // so every city of the trip gets its best picks in
 
 	if maxPicks, err := h.pickCap(ctx, id.UserID, req.TripId); err != nil {
 		return nil, err
@@ -126,37 +130,6 @@ func (h *handlers) pickCap(ctx context.Context, uid, tripID string) (int, error)
 		return 0, err
 	}
 	return h.plans.PickLimit(user, &trip), nil
-}
-
-// tripCentre is the middle of the trip's stops that have a position. ok is
-// false when none has one.
-func (h *handlers) tripCentre(ctx context.Context, tripID string) (lat, lng float64, ok bool, err error) {
-	stops, err := h.stops.List(ctx, tripID)
-	if err != nil {
-		return 0, 0, false, err
-	}
-	var n int
-	for _, s := range stops {
-		la, ln := s.Place.Lat, s.Place.Lng
-		if !s.Place.Custom() {
-			cp, err := h.catalog.Get(ctx, s.Place.PlaceID)
-			if errors.Is(err, repo.ErrNotFound) {
-				continue
-			}
-			if err != nil {
-				return 0, 0, false, err
-			}
-			la, ln = cp.Lat, cp.Lng
-		}
-		if la == 0 && ln == 0 { // no position
-			continue
-		}
-		lat, lng, n = lat+la, lng+ln, n+1
-	}
-	if n == 0 {
-		return 0, 0, false, nil
-	}
-	return lat / float64(n), lng / float64(n), true, nil
 }
 
 // spendLevel maps the onboarding spend answer to the ranking scale.
