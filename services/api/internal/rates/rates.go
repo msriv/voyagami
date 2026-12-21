@@ -5,7 +5,13 @@ package rates
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -14,65 +20,148 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/model"
 )
 
-// ErrNoRate means the provider has no rate for the pair.
-var ErrNoRate = errors.New("rates: no rate for that pair")
+var (
+	// ErrNoRate means the provider has no rate for the pair.
+	ErrNoRate = errors.New("rates: no rate for that pair")
+	// ErrUnavailable means the source could not be read and there is no earlier table to use.
+	ErrUnavailable = errors.New("rates: source unavailable")
+)
 
 // Quote converts minor units of From into minor units of To:
 // to = from x Numerator / Denominator, with the rounding rule in model.Rate.
 // It already accounts for each currency's decimals (JPY and VND have none).
 type Quote struct {
-	From, To string
-	Rate     model.Rate
-	AsOf     string // YYYY-MM-DD, UTC
+	From, To  string
+	Rate      model.Rate
+	AsOf      string    // YYYY-MM-DD the source gives the rate for
+	FetchedAt time.Time // when we last read it from the source
 }
 
-// Provider looks up rates. Real sources plug in behind it (P1); dev uses Fixed.
+// Provider looks up rates.
 type Provider interface {
 	Quote(ctx context.Context, from, to string) (Quote, error)
 }
 
-// microPerUSD is how many millionths of each currency one US dollar buys.
-// shortcut: illustrative dev numbers, not a live feed; swap in a real source behind Provider in P1.
-var microPerUSD = map[string]int64{
-	"USD": 1_000_000, "EUR": 920_000, "GBP": 790_000, "INR": 83_500_000, "VND": 25_000_000_000,
-	"JPY": 150_000_000, "THB": 35_500_000, "SGD": 1_350_000, "IDR": 15_800_000_000,
-	"AUD": 1_520_000, "CAD": 1_370_000, "AED": 3_672_500,
+const (
+	refreshEvery = time.Hour
+	retryAfter   = time.Minute // how long a failed read keeps us from asking again
+)
+
+// Frankfurter reads mid-market rates blended from central banks (frankfurter.dev):
+// no key, commercial use and caching allowed. It holds one table for every
+// currency, so all pairs together cost one request an hour. When the source is
+// down it keeps answering from the last table; Quote.FetchedAt tells its age.
+// shortcut: the table is per instance, so a cold start during an outage has none; store it if that ever bites.
+type Frankfurter struct {
+	URL    string // empty means the public service
+	logger *slog.Logger
+	client *http.Client
+	now    func() time.Time
+
+	mu        sync.Mutex
+	perUSD    map[string]dayRate
+	fetchedAt time.Time
+	nextTry   time.Time
 }
 
-// Fixed is the dev provider: a small built-in table, crossed through USD.
-type Fixed struct{ now func() time.Time }
+type dayRate struct {
+	rate float64 // how many of the currency one US dollar buys
+	day  string
+}
 
-// NewFixed returns the dev provider.
-func NewFixed() *Fixed { return &Fixed{now: time.Now} }
+// NewFrankfurter returns the live provider.
+func NewFrankfurter(logger *slog.Logger) *Frankfurter {
+	return &Frankfurter{logger: logger, client: &http.Client{Timeout: 5 * time.Second}, now: time.Now}
+}
 
-// Quote returns the table rate for the pair.
-func (f *Fixed) Quote(_ context.Context, from, to string) (Quote, error) {
+// Quote returns the latest rate for the pair, crossed through the US dollar.
+func (f *Frankfurter) Quote(ctx context.Context, from, to string) (Quote, error) {
 	from, to = strings.ToUpper(from), strings.ToUpper(to)
-	fromMicro, okFrom := microPerUSD[from]
-	toMicro, okTo := microPerUSD[to]
+	fromDigits, errFrom := locale.MinorDigits(from)
+	toDigits, errTo := locale.MinorDigits(to)
+	if errFrom != nil || errTo != nil {
+		return Quote{}, ErrNoRate
+	}
+	table, fetchedAt, err := f.table(ctx)
+	if err != nil {
+		return Quote{}, err
+	}
+	a, okFrom := table[from]
+	b, okTo := table[to]
 	if !okFrom || !okTo {
 		return Quote{}, ErrNoRate
 	}
-	fromDigits, err := locale.MinorDigits(from)
-	if err != nil {
-		return Quote{}, err
-	}
-	toDigits, err := locale.MinorDigits(to)
-	if err != nil {
-		return Quote{}, err
-	}
-	// 1 major From = toMicro/fromMicro major To; scale both sides to minor units.
-	num, den := toMicro*pow10(toDigits), fromMicro*pow10(fromDigits)
-	g := gcd(num, den)
-	return Quote{From: from, To: to, Rate: model.Rate{Numerator: num / g, Denominator: den / g}, AsOf: f.now().UTC().Format(time.DateOnly)}, nil
+	return Quote{
+		From: from, To: to,
+		Rate:      ratio(b.rate / a.rate * math.Pow10(toDigits-fromDigits)),
+		AsOf:      min(a.day, b.day),
+		FetchedAt: fetchedAt,
+	}, nil
 }
 
-func pow10(n int) int64 {
-	p := int64(1)
-	for ; n > 0; n-- {
-		p *= 10
+// table returns the current table, reading the source when it is over an hour old.
+func (f *Frankfurter) table(ctx context.Context) (map[string]dayRate, time.Time, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if now := f.now(); !now.Before(f.nextTry) {
+		// One caller hanging up must not fail the read for the others waiting on it.
+		table, err := f.fetch(context.WithoutCancel(ctx))
+		if err != nil {
+			f.nextTry = now.Add(retryAfter)
+			f.logger.Warn("exchange rates could not be refreshed", "error", err, "lastFetchedAt", f.fetchedAt)
+		} else {
+			f.perUSD, f.fetchedAt, f.nextTry = table, now, now.Add(refreshEvery)
+		}
 	}
-	return p
+	if f.perUSD == nil {
+		return nil, time.Time{}, ErrUnavailable
+	}
+	return f.perUSD, f.fetchedAt, nil
+}
+
+func (f *Frankfurter) fetch(ctx context.Context) (map[string]dayRate, error) {
+	url := f.URL
+	if url == "" {
+		url = "https://api.frankfurter.dev"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/v2/rates?base=USD", nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := f.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", res.StatusCode)
+	}
+	var rows []struct {
+		Date, Base, Quote string
+		Rate              float64
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&rows); err != nil {
+		return nil, err
+	}
+	table := map[string]dayRate{}
+	for _, r := range rows {
+		if _, err := time.Parse(time.DateOnly, r.Date); err == nil && r.Base == "USD" && r.Rate > 0 {
+			table[r.Quote] = dayRate{r.Rate, r.Date}
+		}
+	}
+	if len(table) == 0 {
+		return nil, errors.New("no usable rates in the answer")
+	}
+	return table, nil
+}
+
+// ratio writes v as whole numbers with seven significant digits, small enough
+// for the app to multiply amounts by without losing precision.
+func ratio(v float64) model.Rate {
+	den := math.Pow10(max(0, 6-int(math.Floor(math.Log10(v)))))
+	n, d := int64(math.Round(v*den)), int64(den)
+	g := gcd(n, d)
+	return model.Rate{Numerator: n / g, Denominator: d / g}
 }
 
 func gcd(a, b int64) int64 {
@@ -80,44 +169,4 @@ func gcd(a, b int64) int64 {
 		a, b = b, a%b
 	}
 	return a
-}
-
-// Cached keeps each pair's quote for the rest of the UTC day, so a busy day
-// asks the source once per pair.
-type Cached struct {
-	src Provider
-	now func() time.Time
-
-	mu  sync.Mutex
-	day string
-	m   map[string]Quote
-}
-
-// NewCached wraps a provider with the daily cache.
-func NewCached(src Provider) *Cached { return &Cached{src: src, now: time.Now, m: map[string]Quote{}} }
-
-// Quote returns today's cached quote, asking the source on the first request.
-func (c *Cached) Quote(ctx context.Context, from, to string) (Quote, error) {
-	from, to = strings.ToUpper(from), strings.ToUpper(to)
-	day := c.now().UTC().Format(time.DateOnly)
-	key := from + ">" + to
-	c.mu.Lock()
-	if c.day != day {
-		c.day, c.m = day, map[string]Quote{}
-	}
-	if q, ok := c.m[key]; ok {
-		c.mu.Unlock()
-		return q, nil
-	}
-	c.mu.Unlock()
-	q, err := c.src.Quote(ctx, from, to)
-	if err != nil {
-		return Quote{}, err
-	}
-	c.mu.Lock()
-	if c.day == day {
-		c.m[key] = q
-	}
-	c.mu.Unlock()
-	return q, nil
 }

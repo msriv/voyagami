@@ -39,8 +39,11 @@ func (h *handlers) GetRate(ctx context.Context, req api.GetRateRequestObject) (a
 	if errors.Is(err, rates.ErrNoRate) {
 		return api.GetRate404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse(errBody(ctx, codeNotFound, "No rate for that pair of currencies. Enter one by hand."))}, nil
 	}
+	if errors.Is(err, rates.ErrUnavailable) {
+		return api.GetRate503JSONResponse{UnavailableJSONResponse: api.UnavailableJSONResponse(errBody(ctx, codeUnavailable, "Exchange rates are not available right now."))}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	return api.GetRate200JSONResponse{From: q.From, To: q.To, AsOf: q.AsOf, Rate: api.Rate{Numerator: q.Rate.Numerator, Denominator: q.Rate.Denominator}}, nil
+	return api.GetRate200JSONResponse{From: q.From, To: q.To, AsOf: q.AsOf, FetchedAt: q.FetchedAt, Rate: api.Rate{Numerator: q.Rate.Numerator, Denominator: q.Rate.Denominator}}, nil
 }

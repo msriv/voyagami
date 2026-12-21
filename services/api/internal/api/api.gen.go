@@ -2313,9 +2313,12 @@ type Rate struct {
 
 // RateQuote defines model for RateQuote.
 type RateQuote struct {
-	// AsOf The UTC day the rate is for, YYYY-MM-DD.
+	// AsOf The day the source gives the rate for, YYYY-MM-DD.
 	AsOf string `json:"asOf"`
-	From string `json:"from"`
+
+	// FetchedAt When the rate was last read from the source.
+	FetchedAt time.Time `json:"fetchedAt"`
+	From      string    `json:"from"`
 
 	// Rate Original to settlement currency, as a ratio of minor units:
 	// settlement = original x numerator / denominator, rounded half away
