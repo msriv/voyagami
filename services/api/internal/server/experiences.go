@@ -39,17 +39,18 @@ func (h *handlers) ListExperiences(ctx context.Context, req api.ListExperiencesR
 		return nil, err
 	}
 	out := api.ExperienceList{Items: []api.Experience{}}
-	lat, lng, ok, err := h.tripCentre(ctx, req.TripId)
+	anchors, err := h.tripAnchors(ctx, req.TripId)
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return api.ListExperiences200JSONResponse(out), nil
+	perAnchor := make([][]model.NearbyPlace, len(anchors))
+	for i, a := range anchors {
+		if perAnchor[i], _, err = h.catalog.Nearby(ctx, model.NearbyQuery{Lat: a.Lat, Lng: a.Lng, Radius: expRadius, Group: model.GroupDo, Limit: expLimit}); err != nil {
+			return nil, err
+		}
 	}
-	found, _, err := h.catalog.Nearby(ctx, model.NearbyQuery{Lat: lat, Lng: lng, Radius: expRadius, Group: model.GroupDo, Limit: expLimit})
-	if err != nil {
-		return nil, err
-	}
+	found := interleave(perAnchor)
+	found = found[:min(expLimit, len(found))]
 	for _, n := range found {
 		name := n.DisplayName("en")
 		item := api.Experience{PlaceId: n.ID, Name: name, DistanceMeters: int(n.Distance), Links: []api.ExperienceLink{}}

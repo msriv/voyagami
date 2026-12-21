@@ -24,7 +24,7 @@ func TestRecommendations(t *testing.T) {
 	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner", "other": "u-other"},
 		WithTrips(trips), WithStops(&fakeStops{stops: map[string]model.Stop{}}), WithCatalog(cat), WithProfile(profile))
 	var trip api.Trip
-	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", newTripBody).Body.Bytes(), &trip)
+	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", uncoveredTripBody).Body.Bytes(), &trip)
 	base := "/v1/trips/" + trip.Id + "/recommendations?category=eat"
 
 	t.Run("no stops and no position is a 400", func(t *testing.T) {

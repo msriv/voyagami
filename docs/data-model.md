@@ -239,7 +239,9 @@ The import also writes `cityId` (which city's run wrote it) and `nameTokens` (th
 
 ### `destinations/{cityId}`
 
-The photo that stands for a city on Explore: `{ name, countryCode, photo }`, with `photo` shaped as in `places`. Written by the places import.
+The photo that stands for a city on Explore: `{ name, countryCode, photo }`, with `photo` shaped as in `places`. Written by the places import. `GET /v1/destinations` lists them.
+
+Photos are resized copies in the media bucket under `place-photos/`. `GET /v1/photos/{name}` serves them without a token, because they are openly licensed; no other object in the bucket can be read that way.
 
 ### `posts/{postId}`, `postReports/{postId}_{uid}` and `blocks/{byUid}_{uid}`
 

@@ -22,6 +22,7 @@ type Place struct {
 	ID    string
 	Name  string
 	Group string
+	City  string
 	Tags  []string
 }
 

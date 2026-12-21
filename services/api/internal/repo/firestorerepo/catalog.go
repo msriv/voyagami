@@ -7,14 +7,12 @@ import (
 	"math"
 	"slices"
 	"sort"
-	"strings"
 	"time"
-	"unicode"
 
 	"cloud.google.com/go/firestore"
-	"golang.org/x/text/unicode/norm"
 	"google.golang.org/api/iterator"
 
+	"github.com/msriv/voyagami/services/api/internal/fold"
 	"github.com/msriv/voyagami/services/api/internal/geohash"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/repo"
@@ -119,23 +117,10 @@ const (
 	maxToken = 12
 )
 
-// foldWords splits a name into lower-case words without accents, so "pho"
-// finds "Phở".
-func foldWords(s string) []string {
-	s = strings.NewReplacer("đ", "d", "Đ", "d").Replace(s)
-	s = strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Mn, r) {
-			return -1
-		}
-		return unicode.ToLower(r)
-	}, norm.NFD.String(s))
-	return strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-}
-
 func nameTokens(names map[string]string) []string {
 	seen := map[string]bool{}
 	for _, n := range names {
-		for _, w := range foldWords(n) {
+		for _, w := range fold.Words(n) {
 			r := []rune(w)
 			for l := min(minToken, len(r)); l <= min(maxToken, len(r)); l++ {
 				seen[string(r[:l])] = true
