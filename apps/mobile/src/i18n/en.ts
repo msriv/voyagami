@@ -74,6 +74,7 @@ export const en = {
     next: "Next",
     finish: "Finish tour",
     replay: "Replay the tour",
+    sample: "Open the sample trip",
     steps: {
       trip: {
         title: "Your trip lives here",
@@ -96,6 +97,61 @@ export const en = {
         body: "Each evening we pick your photos and stamp the place. Add a line, keep it private or share it with the crew.",
       },
     },
+  },
+  demo: {
+    badge: "Sample trip",
+    title: "Three days in Hanoi",
+    places: "Hanoi",
+    open: "See the sample trip",
+    back: "Back",
+    note: "This is a sample to show how a plan looks. Nothing here is saved.",
+    planOwn: "Plan my own trip",
+    dayTab: "Day {{n}}",
+    minutes: "{{count}} min",
+    stopLabel: "{{time}}, {{name}}, {{minutes}} minutes. {{note}}",
+    days: {
+      d1: "Old Quarter and temples",
+      d2: "Lakes, coffee and the train street",
+      d3: "West Lake and the night market",
+    },
+    stops: {
+      oldQuarter: {
+        name: "Old Quarter walk",
+        note: "Start at the 36 streets, one craft per street.",
+      },
+      banhMi: { name: "Banh mi lunch", note: "Asha picked this one. Get there before noon." },
+      temple: {
+        name: "Temple of Literature",
+        note: "Quiet courtyards. Cover shoulders and knees.",
+      },
+      puppets: { name: "Water puppet show", note: "Tickets booked for the whole crew." },
+      hoanKiem: {
+        name: "Sunrise at Hoan Kiem Lake",
+        note: "Locals do tai chi by the water at dawn.",
+      },
+      eggCoffee: { name: "Egg coffee", note: "Sweet and thick. One each is plenty." },
+      trainStreet: { name: "Train Street", note: "Check the train times before you go." },
+      longBien: { name: "Long Bien Bridge at sunset", note: "Walk across for the river view." },
+      pho: { name: "Pho breakfast", note: "Dev's pick. Small place, quick turnover." },
+      westLake: {
+        name: "Cycle round West Lake",
+        note: "Bikes from the hotel. About two hours at an easy pace.",
+      },
+      nightMarket: { name: "Weekend night market", note: "Bring small notes for snacks." },
+    },
+    crewTitle: "Planned by four friends",
+    crewNote: "Everyone edits the same plan and sees changes live.",
+    moneyTitle: "Money so far",
+    moneyTotal: "{{total}} spent",
+    moneyShare: "About {{share}} each",
+    paidBy: "{{name}} paid {{amount}}",
+    expenses: {
+      puppets: "Water puppet tickets",
+      coffee: "Egg coffee round",
+      dinner: "Street food dinner",
+    },
+    journalTitle: "From the journal",
+    journal: "Rain on the lake, then the best bowl of noodles of my life.",
   },
   manageSub: {
     title: "Your subscription",
@@ -294,7 +350,7 @@ export const en = {
     passSuggest: "A {{name}} Trip Pass fits this trip. See plans",
     readOnly:
       "Some of this trip is over the Free limit. You can read it but not change it. Plus lifts the limit.",
-    invite: "+ Invite",
+    invite: "Invite",
     international: "International",
     crewLabel: "Crew: {{names}}",
     back: "Back to trips",
@@ -1099,6 +1155,8 @@ export const en = {
     emptyTitle: "Your passport is empty. For now.",
     emptyPlanTitle: "Plan a trip",
     emptyPlanBody: "Weekend getaway or a big trip abroad",
+    sampleTitle: "Not sure where to start?",
+    sampleBody: "Peek at a three day plan for Hanoi, made by a crew of four.",
   },
   explore: {
     title: "Explore",

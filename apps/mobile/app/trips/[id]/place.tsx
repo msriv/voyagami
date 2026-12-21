@@ -144,25 +144,31 @@ export default function PlaceScreen() {
               </Text>
             ) : null}
             {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
-            <Button label={t("place.add")} onPress={() => void add(place)} />
-            <Button
-              label={t("place.openMap")}
-              variant="secondary"
-              onPress={() =>
-                void Linking.openURL(
-                  `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`,
-                )
-              }
-            />
-            <Button
-              label={t("place.share")}
-              variant="secondary"
-              onPress={() =>
-                void Share.share({
-                  message: [place.name, place.address].filter(Boolean).join(", "),
-                })
-              }
-            />
+            <Button label={t("place.add")} icon="plus" onPress={() => void add(place)} />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <IconButton
+                accessibilityLabel={t("place.openMap")}
+                variant="secondary"
+                onPress={() =>
+                  void Linking.openURL(
+                    `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`,
+                  )
+                }
+              >
+                <Icon name="map" color={colors.ink} />
+              </IconButton>
+              <IconButton
+                accessibilityLabel={t("place.share")}
+                variant="secondary"
+                onPress={() =>
+                  void Share.share({
+                    message: [place.name, place.address].filter(Boolean).join(", "),
+                  })
+                }
+              >
+                <Icon name="share" color={colors.ink} />
+              </IconButton>
+            </View>
           </>
         ) : null}
       </ScrollView>

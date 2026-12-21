@@ -156,6 +156,7 @@ function DayEntry({
       {mine ? (
         <Button
           label={t("journal.remove")}
+          icon="trash"
           variant="secondary"
           loading={busy}
           onPress={() => void remove()}

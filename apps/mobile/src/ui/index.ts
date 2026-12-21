@@ -9,3 +9,4 @@ export { Input, type InputProps } from "./Input";
 export { Sheet, type SheetProps } from "./Sheet";
 export { Toast, type ToastProps } from "./Toast";
 export * from "./motifs";
+export { Float, RiseIn, type RiseInProps } from "./motion";

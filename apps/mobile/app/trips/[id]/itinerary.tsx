@@ -299,6 +299,7 @@ export default function ItineraryScreen() {
             {canEdit ? (
               <Button
                 label={t("itinerary.add")}
+                icon="plus"
                 onPress={() => router.push(`/trips/${id}/add-place?date=${current}`)}
               />
             ) : null}
@@ -339,18 +340,24 @@ export default function ItineraryScreen() {
           {live ? (
             <View style={{ gap: 8 }}>
               <Text variant="bodyStrong">{t("itinerary.moveHeading")}</Text>
-              <Button
-                label={t("itinerary.moveUp")}
-                variant="secondary"
-                disabled={!planMove(stops, live, { kind: "up" })}
-                onPress={() => void move(live, { kind: "up" })}
-              />
-              <Button
-                label={t("itinerary.moveDown")}
-                variant="secondary"
-                disabled={!planMove(stops, live, { kind: "down" })}
-                onPress={() => void move(live, { kind: "down" })}
-              />
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                {(["up", "down"] as const).map((dir) => {
+                  const off = !planMove(stops, live, { kind: dir });
+                  return (
+                    <IconButton
+                      key={dir}
+                      accessibilityLabel={t(
+                        dir === "up" ? "itinerary.moveUp" : "itinerary.moveDown",
+                      )}
+                      variant="secondary"
+                      disabled={off}
+                      onPress={() => void move(live, { kind: dir })}
+                    >
+                      <Icon name={dir} color={off ? colors.muted : colors.ink} />
+                    </IconButton>
+                  );
+                })}
+              </View>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -373,6 +380,7 @@ export default function ItineraryScreen() {
           {live ? (
             <Button
               label={t("itinerary.remove")}
+              icon="trash"
               variant="secondary"
               loading={busy}
               onPress={() => void remove(live)}

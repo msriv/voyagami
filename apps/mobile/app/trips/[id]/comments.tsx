@@ -232,7 +232,7 @@ export default function CommentsScreen() {
             {error}
           </Text>
         ) : null}
-        <Button label={t("comments.send")} loading={busy} onPress={() => void send()} />
+        <Button label={t("comments.send")} icon="send" loading={busy} onPress={() => void send()} />
       </ScrollView>
 
       <Sheet

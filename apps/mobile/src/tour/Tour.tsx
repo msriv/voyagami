@@ -7,13 +7,17 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { useAuth } from "@/auth";
+import { DemoCrew, DemoJournal, DemoMoney, DemoStopRow } from "@/demo/DemoPieces";
+import { DEMO_DAYS } from "@/demo/demoTrip";
 import { loadTour, saveTour } from "@/auth/tokenStore";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Text } from "@/ui";
+import { Button, IconButton, RiseIn, RouteDoodle, Text } from "@/ui";
+import { Icon } from "@/ui/icons";
 
 /** Keys under `tour.steps` in the strings. One card per step, in order. */
 export const TOUR_STEPS = ["trip", "days", "crew", "money", "journal"] as const;
@@ -39,6 +43,7 @@ export function useTour(): TourApi {
 export function TourProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const router = useRouter();
   const { status, onboarded } = useAuth();
   const [step, setStep] = useState<number | "done" | undefined>();
 
@@ -70,37 +75,98 @@ export function TourProvider({ children }: { children: ReactNode }) {
           pointerEvents="box-none"
           style={{ position: "absolute", left: 16, right: 16, bottom: 96 }}
         >
-          <View
-            accessibilityLiveRegion="polite"
+          {/* Keyed by step so each card rises in as the tour moves on. */}
+          <RiseIn
+            key={key}
             style={{
               backgroundColor: colors.indigo,
               borderRadius: 24,
               padding: 16,
-              gap: 8,
+              gap: 10,
             }}
           >
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-              <Text variant="caption" color="white" style={{ fontWeight: "800" }}>
+            <View
+              accessibilityLiveRegion="polite"
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
+              <Text variant="caption" color="white" style={{ flex: 1, fontWeight: "800" }}>
                 {t("tour.progress", { n: step + 1, total: TOUR_STEPS.length })}
               </Text>
-              <Button label={t("tour.skip")} variant="ghost" onPress={() => move("done")} />
+              <IconButton accessibilityLabel={t("tour.skip")} onPress={() => move("done")}>
+                <Icon name="close" color={colors.white} />
+              </IconButton>
             </View>
             <Text variant="bodyStrong" color="white" heading>
               {t(`tour.steps.${key}.title`)}
             </Text>
             <Text color="white">{t(`tour.steps.${key}.body`)}</Text>
-            <View style={{ flexDirection: "row", gap: 12 }}>
+            <TourPreview step={key} />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               {step > 0 ? (
-                <Button label={t("tour.back")} variant="secondary" onPress={() => move(step - 1)} />
+                <IconButton
+                  accessibilityLabel={t("tour.back")}
+                  variant="secondary"
+                  onPress={() => move(step - 1)}
+                >
+                  <Icon name="back" color={colors.ink} />
+                </IconButton>
               ) : null}
               <Button
-                label={last ? t("tour.finish") : t("tour.next")}
-                onPress={() => move(last ? "done" : step + 1)}
+                label={t("tour.sample")}
+                icon="play"
+                variant="secondary"
+                style={{ flex: 1 }}
+                onPress={() => router.push("/demo")}
               />
+              <IconButton
+                accessibilityLabel={last ? t("tour.finish") : t("tour.next")}
+                variant="accent"
+                onPress={() => move(last ? "done" : step + 1)}
+              >
+                <Icon name={last ? "check" : "forward"} color={colors.ink} />
+              </IconButton>
             </View>
-          </View>
+          </RiseIn>
         </View>
       ) : null}
     </Tour.Provider>
   );
+}
+
+/** A small piece of the bundled sample trip that shows what the step is talking about. */
+function TourPreview({ step }: { step: (typeof TOUR_STEPS)[number] }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  switch (step) {
+    case "trip":
+      return (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <RouteDoodle onDark width={140} />
+          <Text variant="bodyStrong" color="white" style={{ flex: 1 }}>
+            {t("demo.title")}
+          </Text>
+        </View>
+      );
+    case "days":
+      return (
+        <View style={{ gap: 6 }}>
+          {DEMO_DAYS[0]?.stops.slice(0, 2).map((stop) => (
+            <DemoStopRow key={stop.key} stop={stop} compact />
+          ))}
+        </View>
+      );
+    case "crew":
+      return (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <DemoCrew ring={colors.indigo} />
+          <Text variant="caption" color="white" style={{ flex: 1 }}>
+            {t("demo.crewTitle")}
+          </Text>
+        </View>
+      );
+    case "money":
+      return <DemoMoney compact />;
+    case "journal":
+      return <DemoJournal />;
+  }
 }

@@ -101,6 +101,7 @@ function Screens() {
           <Stack.Screen name="trips/[id]/settle" />
           <Stack.Screen name="trips/[id]/sync" />
           <Stack.Screen name="join" />
+          <Stack.Screen name="demo" />
           <Stack.Screen name="trips/[id]/add-booking" />
           <Stack.Screen name="trips/[id]/add-expense" />
         </Stack.Protected>
