@@ -135,6 +135,10 @@ func (s *Deletions) Purge(ctx context.Context, uid string, now time.Time) error 
 		bw.End()
 		return err
 	}
+	if err := s.deletePosts(ctx, bw, uid); err != nil {
+		bw.End()
+		return err
+	}
 	for _, ref := range []*firestore.DocumentRef{
 		s.client.Collection(usersCollection).Doc(uid),
 		s.client.Collection(consentsCollection).Doc(uid),
@@ -148,6 +152,9 @@ func (s *Deletions) Purge(ctx context.Context, uid string, now time.Time) error 
 	for _, q := range []firestore.Query{
 		s.client.Collection(sessionsCollection).Where("userId", "==", uid),
 		s.client.Collection(phoneIndexCollection).Where("uid", "==", uid),
+		s.client.Collection(postReportsCollection).Where("uid", "==", uid),
+		s.client.Collection(blocksCollection).Where("byUid", "==", uid),
+		s.client.Collection(blocksCollection).Where("uid", "==", uid),
 	} {
 		if err := s.deleteQuery(ctx, bw, q); err != nil {
 			bw.End()
@@ -240,6 +247,26 @@ func (s *Deletions) leaveTrip(ctx context.Context, bw *firestore.BulkWriter, tri
 		}
 		return tx.Update(trip, ups)
 	}))
+}
+
+// deletePosts removes everything the person shared with everyone, files first
+// so a run that fails halfway still knows what is left.
+func (s *Deletions) deletePosts(ctx context.Context, bw *firestore.BulkWriter, uid string) error {
+	posts, err := NewPosts(s.client).ByAuthor(ctx, uid)
+	if err != nil {
+		return err
+	}
+	for _, p := range posts {
+		if s.removeMedia != nil {
+			if err := s.removeMedia(ctx, p.MediaPrefix()); err != nil {
+				return err
+			}
+		}
+		if _, err := bw.Delete(s.client.Collection(postsCollection).Doc(p.ID)); err != nil {
+			return mapErr("delete post", err)
+		}
+	}
+	return nil
 }
 
 func (s *Deletions) deleteQuery(ctx context.Context, bw *firestore.BulkWriter, q firestore.Query) error {

@@ -384,3 +384,32 @@ type PlaceCatalog interface {
 	// Destinations lists the cities that have a photo.
 	Destinations(ctx context.Context) ([]model.CatalogDestination, error)
 }
+
+// Posts stores the travel logs shared with everyone, and who reported or
+// blocked whom.
+type Posts interface {
+	// Create stores a draft. It returns ErrAlreadyExists if the ID is taken.
+	Create(ctx context.Context, p model.Post) (model.Post, error)
+	// Get returns the post in any state, or ErrNotFound.
+	Get(ctx context.Context, id string) (model.Post, error)
+	// ByAuthor returns everything one person posted, drafts included, in no set order.
+	ByAuthor(ctx context.Context, uid string) ([]model.Post, error)
+	// Publish makes a draft live. A post that already left draft is returned unchanged.
+	Publish(ctx context.Context, id string, now time.Time) (model.Post, error)
+	// Live returns live posts, newest first, that come after the given post.
+	// A zero after starts at the newest.
+	Live(ctx context.Context, after model.Post, limit int) ([]model.Post, error)
+	// Delete removes a post. Deleting a missing one is not an error.
+	Delete(ctx context.Context, id string) error
+	// Report records one person's report, once per person and post, and hides
+	// the post when model.ReportsToHide people reported it.
+	Report(ctx context.Context, id, uid, reason string, now time.Time) (model.Post, error)
+	// Hidden returns what the person must not see.
+	Hidden(ctx context.Context, uid string) (model.FeedHidden, error)
+	// Block hides two people's posts from each other. Blocking twice is harmless.
+	Block(ctx context.Context, uid string, who model.BlockedPerson, now time.Time) error
+	// Unblock undoes the person's own block. Undoing none is not an error.
+	Unblock(ctx context.Context, uid, blockedUID string) error
+	// Blocked lists the people this person blocked, by name.
+	Blocked(ctx context.Context, uid string) ([]model.BlockedPerson, error)
+}

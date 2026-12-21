@@ -1,5 +1,6 @@
 // Package media signs upload and download links for the private media bucket
-// and checks what was uploaded. The API never handles the bytes itself.
+// and checks what was uploaded. The API handles the bytes itself only for photos
+// shared on the feed, which it has to clean and check.
 package media
 
 import (
@@ -90,6 +91,24 @@ func (b *Bucket) Open(ctx context.Context, object string) (io.ReadCloser, int64,
 		return nil, 0, fmt.Errorf("media: open: %w", err)
 	}
 	return r, r.Attrs.Size, nil
+}
+
+// Read answers the stored object's bytes, or repo.ErrNotFound. An object bigger
+// than maxSize is an error.
+func (b *Bucket) Read(ctx context.Context, object string, maxSize int64) ([]byte, error) {
+	r, _, err := b.Open(ctx, object)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	data, err := io.ReadAll(io.LimitReader(r, maxSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("media: read: %w", err)
+	}
+	if int64(len(data)) > maxSize {
+		return nil, errors.New("media: object is too big")
+	}
+	return data, nil
 }
 
 // Put stores data under object, replacing what was there.

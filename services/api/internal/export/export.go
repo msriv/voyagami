@@ -23,15 +23,16 @@ type Sources struct {
 	Expenses repo.Expenses
 	Bookings repo.Bookings
 	Journal  repo.Journal
+	Posts    repo.Posts
 }
 
 // Build returns a ZIP of everything the person has on the app: their profile,
 // consent choices, and for every trip they are on the trip, its stops,
-// expenses (JSON and CSV), bookings, and the journal entries they wrote.
+// expenses (JSON and CSV), bookings, the journal entries they wrote, and what
+// they shared on the feed.
 // Other people's journal entries are not included.
 //
-// Files use the stored field names. Photos are not included yet: there is no
-// photo upload.
+// Files use the stored field names. Photos on shared posts are not included yet.
 func Build(ctx context.Context, s Sources, uid string) ([]byte, error) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -74,6 +75,15 @@ func Build(ctx context.Context, s Sources, uid string) ([]byte, error) {
 			if err := addTrip(ctx, s, zw, add, t, uid); err != nil {
 				return nil, fmt.Errorf("export trip %s: %w", t.ID, err)
 			}
+		}
+	}
+	if s.Posts != nil {
+		posts, err := s.Posts.ByAuthor(ctx, uid)
+		if err != nil {
+			return nil, fmt.Errorf("export posts: %w", err)
+		}
+		if err := add("posts.json", posts); err != nil {
+			return nil, err
 		}
 	}
 	if err := zw.Close(); err != nil {

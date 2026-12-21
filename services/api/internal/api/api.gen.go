@@ -711,6 +711,72 @@ func (e PollResultDecidedBy) Valid() bool {
 	}
 }
 
+// Defines values for PostReportReason.
+const (
+	PostReportReasonHate     PostReportReason = "hate"
+	PostReportReasonNudity   PostReportReason = "nudity"
+	PostReportReasonOther    PostReportReason = "other"
+	PostReportReasonPrivate  PostReportReason = "private"
+	PostReportReasonSpam     PostReportReason = "spam"
+	PostReportReasonViolence PostReportReason = "violence"
+)
+
+// Valid indicates whether the value is a known member of the PostReportReason enum.
+func (e PostReportReason) Valid() bool {
+	switch e {
+	case PostReportReasonHate:
+		return true
+	case PostReportReasonNudity:
+		return true
+	case PostReportReasonOther:
+		return true
+	case PostReportReasonPrivate:
+		return true
+	case PostReportReasonSpam:
+		return true
+	case PostReportReasonViolence:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostResultReason.
+const (
+	PostResultReasonDangerous PostResultReason = "dangerous"
+	PostResultReasonHate      PostResultReason = "hate"
+	PostResultReasonNudity    PostResultReason = "nudity"
+	PostResultReasonOther     PostResultReason = "other"
+	PostResultReasonPrivate   PostResultReason = "private"
+	PostResultReasonProfanity PostResultReason = "profanity"
+	PostResultReasonSpam      PostResultReason = "spam"
+	PostResultReasonViolence  PostResultReason = "violence"
+)
+
+// Valid indicates whether the value is a known member of the PostResultReason enum.
+func (e PostResultReason) Valid() bool {
+	switch e {
+	case PostResultReasonDangerous:
+		return true
+	case PostResultReasonHate:
+		return true
+	case PostResultReasonNudity:
+		return true
+	case PostResultReasonOther:
+		return true
+	case PostResultReasonPrivate:
+		return true
+	case PostResultReasonProfanity:
+		return true
+	case PostResultReasonSpam:
+		return true
+	case PostResultReasonViolence:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecapVideoState.
 const (
 	Failed    RecapVideoState = "failed"
@@ -1128,6 +1194,17 @@ type BestOrder struct {
 
 	// StopIds The stop IDs in the suggested order.
 	StopIds []string `json:"stopIds"`
+}
+
+// BlockList defines model for BlockList.
+type BlockList struct {
+	People []BlockedPerson `json:"people"`
+}
+
+// BlockedPerson defines model for BlockedPerson.
+type BlockedPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Booking defines model for Booking.
@@ -2141,6 +2218,80 @@ type PollVote struct {
 	OptionIds []string `json:"optionIds"`
 }
 
+// Post A travel log everyone can see. It says nothing about the trip it came from.
+type Post struct {
+	// AuthorName The name the author had when sharing. Empty when they had not chosen one.
+	AuthorName string `json:"authorName"`
+	Id         string `json:"id"`
+
+	// Mine True when the caller shared it.
+	Mine bool `json:"mine"`
+
+	// Photos Links to the photos, in the author's order.
+	Photos      []string  `json:"photos"`
+	Place       *string   `json:"place,omitempty"`
+	PublishedAt time.Time `json:"publishedAt"`
+	Text        string    `json:"text"`
+}
+
+// PostCreate defines model for PostCreate.
+type PostCreate struct {
+	// Photos How many JPEG photos will be uploaded, up to 8 MB each. Rotate the pixels first; camera data is removed.
+	Photos int     `json:"photos"`
+	Place  *string `json:"place,omitempty"`
+
+	// RulesVersion The version of the posting rules the author accepted. Older versions are refused.
+	RulesVersion int    `json:"rulesVersion"`
+	Text         string `json:"text"`
+}
+
+// PostDraft defines model for PostDraft.
+type PostDraft struct {
+	PostId string `json:"postId"`
+
+	// Uploads One per photo, in order.
+	Uploads []PostUpload `json:"uploads"`
+}
+
+// PostPage defines model for PostPage.
+type PostPage struct {
+	// NextCursor Send it as `cursor` for the next page. Absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+	Posts      []Post  `json:"posts"`
+}
+
+// PostReport defines model for PostReport.
+type PostReport struct {
+	Reason PostReportReason `json:"reason"`
+}
+
+// PostReportReason defines model for PostReport.Reason.
+type PostReportReason string
+
+// PostResult defines model for PostResult.
+type PostResult struct {
+	// Photo The photo at fault, from 1. Absent when it is the words.
+	Photo     *int `json:"photo,omitempty"`
+	Published bool `json:"published"`
+
+	// Reason Why it was not shared. Only when `published` is false.
+	Reason *PostResultReason `json:"reason,omitempty"`
+}
+
+// PostResultReason Why it was not shared. Only when `published` is false.
+type PostResultReason string
+
+// PostUpload defines model for PostUpload.
+type PostUpload struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Headers Send every one of these headers with the upload, exactly.
+	Headers map[string]string `json:"headers"`
+
+	// Url Signed URL to PUT the photo to. Works until expiresAt.
+	Url string `json:"url"`
+}
+
 // QuietHours No pushes between start and end, in the person's own time zone. The window may cross midnight (22:00 to 07:00).
 type QuietHours struct {
 	Enabled bool `json:"enabled"`
@@ -2757,6 +2908,13 @@ type GetCatalogPlaceParams struct {
 	Lang *string `form:"lang,omitempty" json:"lang,omitempty"`
 }
 
+// ListPostsParams defines parameters for ListPosts.
+type ListPostsParams struct {
+	// Cursor The `nextCursor` of the page before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetRateParams defines parameters for GetRate.
 type GetRateParams struct {
 	// From ISO 4217 code of the expense currency.
@@ -2834,6 +2992,12 @@ type RegisterDeviceJSONRequestBody = DeviceRegistration
 
 // ResolvePlaceLinkJSONRequestBody defines body for ResolvePlaceLink for application/json ContentType.
 type ResolvePlaceLinkJSONRequestBody ResolvePlaceLinkJSONBody
+
+// CreatePostJSONRequestBody defines body for CreatePost for application/json ContentType.
+type CreatePostJSONRequestBody = PostCreate
+
+// ReportPostJSONRequestBody defines body for ReportPost for application/json ContentType.
+type ReportPostJSONRequestBody = PostReport
 
 // SendSupportMessageJSONRequestBody defines body for SendSupportMessage for application/json ContentType.
 type SendSupportMessageJSONRequestBody = SupportMessage
@@ -2957,6 +3121,12 @@ type ServerInterface interface {
 	// UpdateMe Change the signed-in person's profile
 	// (PATCH /v1/me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// ListMyBlocks The people the caller blocked
+	// (GET /v1/me/blocks)
+	ListMyBlocks(w http.ResponseWriter, r *http.Request)
+	// UnblockPerson Unblock someone
+	// (DELETE /v1/me/blocks/{userId})
+	UnblockPerson(w http.ResponseWriter, r *http.Request, userId string)
 	// GetMyConsents The signed-in person's consent choices
 	// (GET /v1/me/consents)
 	GetMyConsents(w http.ResponseWriter, r *http.Request)
@@ -3002,6 +3172,24 @@ type ServerInterface interface {
 	// GetFreePlanLimits What the Free plan allows
 	// (GET /v1/plans/free)
 	GetFreePlanLimits(w http.ResponseWriter, r *http.Request)
+	// ListPosts The feed
+	// (GET /v1/posts)
+	ListPosts(w http.ResponseWriter, r *http.Request, params ListPostsParams)
+	// CreatePost Start sharing a travel log
+	// (POST /v1/posts)
+	CreatePost(w http.ResponseWriter, r *http.Request)
+	// DeletePost Delete one of your posts
+	// (DELETE /v1/posts/{postId})
+	DeletePost(w http.ResponseWriter, r *http.Request, postId string)
+	// BlockPostAuthor Block the person who shared a post
+	// (POST /v1/posts/{postId}/block)
+	BlockPostAuthor(w http.ResponseWriter, r *http.Request, postId string)
+	// PublishPost Check a draft and share it
+	// (POST /v1/posts/{postId}/publish)
+	PublishPost(w http.ResponseWriter, r *http.Request, postId string)
+	// ReportPost Report a post
+	// (POST /v1/posts/{postId}/report)
+	ReportPost(w http.ResponseWriter, r *http.Request, postId string)
 	// GetRate Suggested exchange rate for a pair of currencies
 	// (GET /v1/rates)
 	GetRate(w http.ResponseWriter, r *http.Request, params GetRateParams)
@@ -3389,6 +3577,46 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyBlocks operation middleware
+func (siw *ServerInterfaceWrapper) ListMyBlocks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyBlocks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnblockPerson operation middleware
+func (siw *ServerInterfaceWrapper) UnblockPerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnblockPerson(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3805,6 +4033,170 @@ func (siw *ServerInterfaceWrapper) GetFreePlanLimits(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFreePlanLimits(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPosts operation middleware
+func (siw *ServerInterfaceWrapper) ListPosts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPostsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPosts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePost operation middleware
+func (siw *ServerInterfaceWrapper) CreatePost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePost(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePost operation middleware
+func (siw *ServerInterfaceWrapper) DeletePost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "postId" -------------
+	var postId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "postId", r.PathValue("postId"), &postId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "postId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePost(w, r, postId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BlockPostAuthor operation middleware
+func (siw *ServerInterfaceWrapper) BlockPostAuthor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "postId" -------------
+	var postId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "postId", r.PathValue("postId"), &postId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "postId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlockPostAuthor(w, r, postId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishPost operation middleware
+func (siw *ServerInterfaceWrapper) PublishPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "postId" -------------
+	var postId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "postId", r.PathValue("postId"), &postId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "postId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishPost(w, r, postId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportPost operation middleware
+func (siw *ServerInterfaceWrapper) ReportPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "postId" -------------
+	var postId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "postId", r.PathValue("postId"), &postId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "postId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportPost(w, r, postId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6377,6 +6769,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/consents", wrapper.GetMyConsents)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/me/consents", wrapper.UpdateMyConsents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/posts", wrapper.ListPosts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/posts", wrapper.CreatePost)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/posts/{postId}", wrapper.DeletePost)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/posts/{postId}/publish", wrapper.PublishPost)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/posts/{postId}/report", wrapper.ReportPost)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/posts/{postId}/block", wrapper.BlockPostAuthor)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/blocks", wrapper.ListMyBlocks)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/blocks/{userId}", wrapper.UnblockPerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/export", wrapper.ExportMyData)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/deletion", wrapper.CancelMyDeletion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/deletion", wrapper.GetMyDeletion)
@@ -7059,6 +7459,99 @@ func (response UpdateMe401JSONResponse) VisitUpdateMeResponse(w http.ResponseWri
 type UpdateMe503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response UpdateMe503JSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyBlocksRequestObject struct {
+}
+
+type ListMyBlocksResponseObject interface {
+	VisitListMyBlocksResponse(w http.ResponseWriter) error
+}
+
+type ListMyBlocks200JSONResponse BlockList
+
+func (response ListMyBlocks200JSONResponse) VisitListMyBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyBlocks401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMyBlocks401JSONResponse) VisitListMyBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyBlocks503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ListMyBlocks503JSONResponse) VisitListMyBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockPersonRequestObject struct {
+	UserId string `json:"userId"`
+}
+
+type UnblockPersonResponseObject interface {
+	VisitUnblockPersonResponse(w http.ResponseWriter) error
+}
+
+type UnblockPerson204Response struct {
+}
+
+func (response UnblockPerson204Response) VisitUnblockPersonResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnblockPerson401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UnblockPerson401JSONResponse) VisitUnblockPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockPerson503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response UnblockPerson503JSONResponse) VisitUnblockPersonResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -7890,6 +8383,457 @@ func (response GetFreePlanLimits401JSONResponse) VisitGetFreePlanLimitsResponse(
 type GetFreePlanLimits503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response GetFreePlanLimits503JSONResponse) VisitGetFreePlanLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPostsRequestObject struct {
+	Params ListPostsParams
+}
+
+type ListPostsResponseObject interface {
+	VisitListPostsResponse(w http.ResponseWriter) error
+}
+
+type ListPosts200JSONResponse PostPage
+
+func (response ListPosts200JSONResponse) VisitListPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPosts400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListPosts400JSONResponse) VisitListPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPosts401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListPosts401JSONResponse) VisitListPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPosts503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ListPosts503JSONResponse) VisitListPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePostRequestObject struct {
+	Body *CreatePostJSONRequestBody
+}
+
+type CreatePostResponseObject interface {
+	VisitCreatePostResponse(w http.ResponseWriter) error
+}
+
+type CreatePost201JSONResponse PostDraft
+
+func (response CreatePost201JSONResponse) VisitCreatePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePost400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreatePost400JSONResponse) VisitCreatePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePost401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreatePost401JSONResponse) VisitCreatePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePost429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreatePost429JSONResponse) VisitCreatePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePost503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response CreatePost503JSONResponse) VisitCreatePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePostRequestObject struct {
+	PostId string `json:"postId"`
+}
+
+type DeletePostResponseObject interface {
+	VisitDeletePostResponse(w http.ResponseWriter) error
+}
+
+type DeletePost204Response struct {
+}
+
+func (response DeletePost204Response) VisitDeletePostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePost401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeletePost401JSONResponse) VisitDeletePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePost404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeletePost404JSONResponse) VisitDeletePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePost503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response DeletePost503JSONResponse) VisitDeletePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockPostAuthorRequestObject struct {
+	PostId string `json:"postId"`
+}
+
+type BlockPostAuthorResponseObject interface {
+	VisitBlockPostAuthorResponse(w http.ResponseWriter) error
+}
+
+type BlockPostAuthor204Response struct {
+}
+
+func (response BlockPostAuthor204Response) VisitBlockPostAuthorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type BlockPostAuthor400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response BlockPostAuthor400JSONResponse) VisitBlockPostAuthorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockPostAuthor401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response BlockPostAuthor401JSONResponse) VisitBlockPostAuthorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockPostAuthor404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response BlockPostAuthor404JSONResponse) VisitBlockPostAuthorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockPostAuthor503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response BlockPostAuthor503JSONResponse) VisitBlockPostAuthorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishPostRequestObject struct {
+	PostId string `json:"postId"`
+}
+
+type PublishPostResponseObject interface {
+	VisitPublishPostResponse(w http.ResponseWriter) error
+}
+
+type PublishPost200JSONResponse PostResult
+
+func (response PublishPost200JSONResponse) VisitPublishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishPost400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PublishPost400JSONResponse) VisitPublishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishPost401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PublishPost401JSONResponse) VisitPublishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishPost404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PublishPost404JSONResponse) VisitPublishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishPost409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PublishPost409JSONResponse) VisitPublishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishPost429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response PublishPost429JSONResponse) VisitPublishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishPost503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response PublishPost503JSONResponse) VisitPublishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportPostRequestObject struct {
+	PostId string `json:"postId"`
+	Body   *ReportPostJSONRequestBody
+}
+
+type ReportPostResponseObject interface {
+	VisitReportPostResponse(w http.ResponseWriter) error
+}
+
+type ReportPost204Response struct {
+}
+
+func (response ReportPost204Response) VisitReportPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReportPost400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReportPost400JSONResponse) VisitReportPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportPost401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReportPost401JSONResponse) VisitReportPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportPost404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReportPost404JSONResponse) VisitReportPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportPost503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ReportPost503JSONResponse) VisitReportPostResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13958,6 +14902,12 @@ type StrictServerInterface interface {
 	// UpdateMe Change the signed-in person's profile
 	// (PATCH /v1/me)
 	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
+	// ListMyBlocks The people the caller blocked
+	// (GET /v1/me/blocks)
+	ListMyBlocks(ctx context.Context, request ListMyBlocksRequestObject) (ListMyBlocksResponseObject, error)
+	// UnblockPerson Unblock someone
+	// (DELETE /v1/me/blocks/{userId})
+	UnblockPerson(ctx context.Context, request UnblockPersonRequestObject) (UnblockPersonResponseObject, error)
 	// GetMyConsents The signed-in person's consent choices
 	// (GET /v1/me/consents)
 	GetMyConsents(ctx context.Context, request GetMyConsentsRequestObject) (GetMyConsentsResponseObject, error)
@@ -14003,6 +14953,24 @@ type StrictServerInterface interface {
 	// GetFreePlanLimits What the Free plan allows
 	// (GET /v1/plans/free)
 	GetFreePlanLimits(ctx context.Context, request GetFreePlanLimitsRequestObject) (GetFreePlanLimitsResponseObject, error)
+	// ListPosts The feed
+	// (GET /v1/posts)
+	ListPosts(ctx context.Context, request ListPostsRequestObject) (ListPostsResponseObject, error)
+	// CreatePost Start sharing a travel log
+	// (POST /v1/posts)
+	CreatePost(ctx context.Context, request CreatePostRequestObject) (CreatePostResponseObject, error)
+	// DeletePost Delete one of your posts
+	// (DELETE /v1/posts/{postId})
+	DeletePost(ctx context.Context, request DeletePostRequestObject) (DeletePostResponseObject, error)
+	// BlockPostAuthor Block the person who shared a post
+	// (POST /v1/posts/{postId}/block)
+	BlockPostAuthor(ctx context.Context, request BlockPostAuthorRequestObject) (BlockPostAuthorResponseObject, error)
+	// PublishPost Check a draft and share it
+	// (POST /v1/posts/{postId}/publish)
+	PublishPost(ctx context.Context, request PublishPostRequestObject) (PublishPostResponseObject, error)
+	// ReportPost Report a post
+	// (POST /v1/posts/{postId}/report)
+	ReportPost(ctx context.Context, request ReportPostRequestObject) (ReportPostResponseObject, error)
 	// GetRate Suggested exchange rate for a pair of currencies
 	// (GET /v1/rates)
 	GetRate(ctx context.Context, request GetRateRequestObject) (GetRateResponseObject, error)
@@ -14581,6 +15549,56 @@ func (sh *strictHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListMyBlocks operation middleware
+func (sh *strictHandler) ListMyBlocks(w http.ResponseWriter, r *http.Request) {
+	var request ListMyBlocksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyBlocks(ctx, request.(ListMyBlocksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyBlocks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyBlocksResponseObject); ok {
+		if err := validResponse.VisitListMyBlocksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnblockPerson operation middleware
+func (sh *strictHandler) UnblockPerson(w http.ResponseWriter, r *http.Request, userId string) {
+	var request UnblockPersonRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnblockPerson(ctx, request.(UnblockPersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnblockPerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnblockPersonResponseObject); ok {
+		if err := validResponse.VisitUnblockPersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMyConsents operation middleware
 func (sh *strictHandler) GetMyConsents(w http.ResponseWriter, r *http.Request) {
 	var request GetMyConsentsRequestObject
@@ -14968,6 +15986,174 @@ func (sh *strictHandler) GetFreePlanLimits(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetFreePlanLimitsResponseObject); ok {
 		if err := validResponse.VisitGetFreePlanLimitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPosts operation middleware
+func (sh *strictHandler) ListPosts(w http.ResponseWriter, r *http.Request, params ListPostsParams) {
+	var request ListPostsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPosts(ctx, request.(ListPostsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPosts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPostsResponseObject); ok {
+		if err := validResponse.VisitListPostsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePost operation middleware
+func (sh *strictHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
+	var request CreatePostRequestObject
+
+	var body CreatePostJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreatePost(ctx, request.(CreatePostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePostResponseObject); ok {
+		if err := validResponse.VisitCreatePostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePost operation middleware
+func (sh *strictHandler) DeletePost(w http.ResponseWriter, r *http.Request, postId string) {
+	var request DeletePostRequestObject
+
+	request.PostId = postId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeletePost(ctx, request.(DeletePostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePostResponseObject); ok {
+		if err := validResponse.VisitDeletePostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BlockPostAuthor operation middleware
+func (sh *strictHandler) BlockPostAuthor(w http.ResponseWriter, r *http.Request, postId string) {
+	var request BlockPostAuthorRequestObject
+
+	request.PostId = postId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BlockPostAuthor(ctx, request.(BlockPostAuthorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BlockPostAuthor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BlockPostAuthorResponseObject); ok {
+		if err := validResponse.VisitBlockPostAuthorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishPost operation middleware
+func (sh *strictHandler) PublishPost(w http.ResponseWriter, r *http.Request, postId string) {
+	var request PublishPostRequestObject
+
+	request.PostId = postId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PublishPost(ctx, request.(PublishPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishPostResponseObject); ok {
+		if err := validResponse.VisitPublishPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReportPost operation middleware
+func (sh *strictHandler) ReportPost(w http.ResponseWriter, r *http.Request, postId string) {
+	var request ReportPostRequestObject
+
+	request.PostId = postId
+
+	var body ReportPostJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReportPost(ctx, request.(ReportPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReportPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReportPostResponseObject); ok {
+		if err := validResponse.VisitReportPostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
