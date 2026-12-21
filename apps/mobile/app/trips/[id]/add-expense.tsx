@@ -13,15 +13,19 @@ import { newId, queueExpense } from "@/local/offlineHook";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
+import { rateAge, rateSides } from "@/trips/LiveRate";
 import {
   convertMinor,
+  flipRate,
   parseAmount,
   rateFromMajor,
   rateToMajor,
+  readsBackwards,
   todayIn,
   type RateRatio,
 } from "@/trips/money";
 import type { Trip } from "@/trips/summary";
+import { useRate } from "@/trips/useRate";
 import { Button, Chip, IconButton, Input, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
@@ -64,8 +68,8 @@ export default function AddExpenseScreen() {
   const [date, setDate] = useState<string | undefined>();
   const [currencyPick, setCurrencyPick] = useState<string | undefined>();
   const [otherCode, setOtherCode] = useState("");
-  const [suggested, setSuggested] = useState<RateRatio | "none" | undefined>();
   const [typedRate, setTypedRate] = useState("");
+  const [typedFlip, setTypedFlip] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -110,24 +114,21 @@ export default function AddExpenseScreen() {
       : (currencyPick ?? settlement);
   const foreign = !!currency && !!settlement && currency !== settlement;
 
-  useEffect(() => {
-    setSuggested(undefined);
-    setTypedRate("");
-    if (!foreign || !currency || !settlement) return;
-    let live = true;
-    api
-      .unwrap(api.GET("/v1/rates", { params: { query: { from: currency, to: settlement } } }))
-      .then((q) => live && setSuggested(q.rate))
-      .catch(() => live && setSuggested("none"));
-    return () => {
-      live = false;
-    };
-  }, [api, foreign, currency, settlement]);
+  const quote = useRate(foreign ? currency : undefined, settlement);
+  const live = quote === "none" ? undefined : quote;
+  useEffect(() => setTypedRate(""), [currency, settlement]);
 
-  const typed =
-    foreign && currency && settlement ? rateFromMajor(typedRate, currency, settlement) : undefined;
-  const rate: RateRatio | undefined =
-    typed ?? (suggested && suggested !== "none" ? suggested : undefined);
+  // The rate field asks the readable way round (dong for one rupee). It keeps the way it was typed
+  // in, so a rate that arrives later never changes what the number means.
+  const flip =
+    typedRate === ""
+      ? !!live && !!currency && !!settlement && readsBackwards(live.rate, currency, settlement)
+      : typedFlip;
+  const [rateOne, rateOther] = flip ? [settlement, currency] : [currency, settlement];
+  const typedRatio =
+    foreign && rateOne && rateOther ? rateFromMajor(typedRate, rateOne, rateOther) : undefined;
+  const typed = typedRatio && flip ? flipRate(typedRatio) : typedRatio;
+  const rate: RateRatio | undefined = typed ?? live?.rate;
   const minorNow = currency ? parseAmount(amount, currency) : undefined;
   const locale = getLocales()[0]?.languageTag ?? "en";
 
@@ -241,26 +242,23 @@ export default function AddExpenseScreen() {
           ) : null}
         </View>
 
-        {foreign && currency && settlement ? (
+        {foreign && currency && settlement && rateOne && rateOther ? (
           <View style={{ gap: 6 }}>
             {rate ? (
               <Text accessibilityLiveRegion="polite">
-                {t(typed ? "addExpense.rateYours" : "addExpense.rateSuggested", {
-                  from: formatMoney(10 ** minorDigits(currency), currency, locale),
-                  to: formatMoney(
-                    convertMinor(10 ** minorDigits(currency), rate),
-                    settlement,
-                    locale,
-                  ),
-                })}
+                {t(
+                  typed ? "addExpense.rateYours" : "addExpense.rateSuggested",
+                  rateSides(rate, currency, settlement, locale),
+                )}
               </Text>
-            ) : suggested === "none" ? (
+            ) : quote === "none" ? (
               <Text accessibilityLiveRegion="polite">
                 {t("addExpense.rateMissing", { from: currency, to: settlement })}
               </Text>
             ) : (
               <Text color="muted">{t("addExpense.rateLoading")}</Text>
             )}
+            {live && !typed ? <Text variant="caption">{rateAge(live, t, locale)}</Text> : null}
             {rate && minorNow ? (
               <Text variant="bodyStrong">
                 {t("addExpense.converted", {
@@ -269,14 +267,25 @@ export default function AddExpenseScreen() {
               </Text>
             ) : null}
             <Input
-              label={t("addExpense.rateInput", { from: currency, to: settlement })}
+              label={t("addExpense.rateInput", { from: rateOne, to: rateOther })}
               value={typedRate}
-              onChangeText={setTypedRate}
+              onChangeText={(text) => {
+                setTypedFlip(flip);
+                setTypedRate(text);
+              }}
               keyboardType="decimal-pad"
               maxLength={14}
               placeholder={
-                suggested && suggested !== "none"
-                  ? String(rateToMajor(suggested, currency, settlement))
+                live
+                  ? String(
+                      Number(
+                        rateToMajor(
+                          flip ? flipRate(live.rate) : live.rate,
+                          rateOne,
+                          rateOther,
+                        ).toPrecision(6),
+                      ),
+                    )
                   : ""
               }
             />

@@ -67,4 +67,30 @@ describe("Settle up", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/settle" });
     expect(await screen.findByText("Everyone is square.")).toBeTruthy();
   });
+
+  it("estimates a payment in the home currency without changing it", async () => {
+    mockApi({
+      ...api([{ fromUid: "u2", toUid: "u1", amountMinor: 282000 }]),
+      "GET /v1/me": () =>
+        json(200, {
+          id: "u1",
+          homeRegion: "IN",
+          homeCurrency: "INR",
+          units: { distance: "km", temperature: "c", clock: "24h", firstWeekday: 1 },
+          regionSource: "confirmed",
+        }),
+      "GET /v1/rates": () =>
+        json(200, {
+          from: "VND",
+          to: "INR",
+          rate: { numerator: 354, denominator: 1000 },
+          asOf: "2026-12-21",
+          fetchedAt: new Date().toISOString(),
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/settle" });
+    expect(await screen.findByText(/Ben pays You ₫\s?282,000/)).toBeTruthy();
+    expect(await screen.findByText("About ₹998.28")).toBeTruthy();
+    expect(screen.getByText("What everyone owes stays the same when rates move.")).toBeTruthy();
+  });
 });

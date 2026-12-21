@@ -53,6 +53,31 @@ export function rateToMajor(r: RateRatio, from: string, to: string): number {
   return (r.numerator / r.denominator) * 10 ** (minorDigits(from) - minorDigits(to));
 }
 
+/** True when one FROM is worth less than one TO, so the rate reads better the other way round. */
+export function readsBackwards(r: RateRatio, from: string, to: string): boolean {
+  return rateToMajor(r, from, to) < 1;
+}
+
+/** The same rate from the other side. */
+export const flipRate = (r: RateRatio): RateRatio => ({
+  numerator: r.denominator,
+  denominator: r.numerator,
+});
+
+/**
+ * The rate the way round people read it: one unit of the stronger currency in the weaker one, so
+ * rupees for dong is "₹1 = ₫282" and not "₫1 = ₹0.00".
+ */
+export function readableRate(r: RateRatio, from: string, to: string) {
+  const flip = readsBackwards(r, from, to);
+  const [one, other] = flip ? [to, from] : [from, to];
+  return {
+    one,
+    other,
+    otherMinor: convertMinor(10 ** minorDigits(one), flip ? flipRate(r) : r),
+  };
+}
+
 /** Original minor units to settlement minor units, rounded half away from zero like the server. */
 export function convertMinor(minor: number, r: RateRatio): number {
   return Math.round((minor * r.numerator) / r.denominator);
