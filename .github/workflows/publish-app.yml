@@ -33,6 +33,13 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
       - run: pnpm install --frozen-lockfile
+      # Everything named EXPO_PUBLIC_ ends up inside the app, so a secret key must never get here.
+      - name: Refuse a RevenueCat secret key
+        if: startsWith(vars.EXPO_PUBLIC_REVENUECAT_API_KEY, 'sk_')
+        run: |
+          echo "::error::EXPO_PUBLIC_REVENUECAT_API_KEY holds a secret key. Use the Test Store key."
+          exit 1
+      - run: echo "Purchases key set ${{ vars.EXPO_PUBLIC_REVENUECAT_API_KEY != '' }}"
       - name: Create channel
         working-directory: apps/mobile
         # The stable Expo Go link uses channel-name=main; this errors once it exists.
@@ -41,4 +48,6 @@ jobs:
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}
+          # Empty until the repo variable exists; purchases are then off (VOY-188).
+          EXPO_PUBLIC_REVENUECAT_API_KEY: ${{ vars.EXPO_PUBLIC_REVENUECAT_API_KEY }}
         run: eas update --branch main --message "${GITHUB_SHA::7}" --non-interactive

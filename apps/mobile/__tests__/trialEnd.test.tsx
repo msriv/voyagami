@@ -13,7 +13,10 @@ jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve()),
   hideAsync: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("../src/plans/prices", () => ({ usePlanPrices: () => ({}) }));
+jest.mock("../src/plans/prices", () => ({
+  usePlanPrices: () => ({}),
+  PlanPricesProvider: ({ children }: { children: unknown }) => children,
+}));
 
 beforeEach(() => {
   mockStore.clear();
@@ -72,6 +75,29 @@ describe("Trial end", () => {
     expect(screen.getByRole("button", { name: "Go back to Free" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Keep Plus" }));
     expect(await screen.findByText("Voyagami Plus")).toBeTruthy();
+  });
+
+  it("says a store trial turns into a paid one, and how to stop it", async () => {
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/plans/free": freeLimits,
+      "GET /v1/me/entitlements": () =>
+        json(200, {
+          plan: "plus",
+          features: {},
+          subscription: {
+            state: "trial",
+            willRenew: true,
+            billingIssue: false,
+            endsAt: "2099-03-05T12:00:00Z",
+          },
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trial-end" });
+    expect(await screen.findByText(/The store charges you when the trial ends/)).toBeTruthy();
+    expect(screen.queryByText(/You are not charged/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "How to cancel" }));
+    expect(await screen.findByText("Change or cancel")).toBeTruthy();
   });
 
   it("opens once from Home after the trial ended", async () => {

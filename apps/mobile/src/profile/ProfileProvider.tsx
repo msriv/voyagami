@@ -13,6 +13,8 @@ import {
 import { useAuth } from "@/auth";
 
 interface ProfileValue {
+  /** Stable account ID, once the profile has loaded. */
+  userId: string | undefined;
   displayName: string | undefined;
   /** ISO 3166-1 region, or null until the person or the phone gives one. */
   region: string | null;
@@ -28,6 +30,7 @@ interface ProfileValue {
 const ProfileContext = createContext<ProfileValue | null>(null);
 
 type Me = {
+  id: string;
   displayName?: string | undefined;
   homeRegion?: string | undefined;
   homeCurrency?: string | undefined;
@@ -64,6 +67,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     const saved = me?.regionSource === "confirmed" ? me : undefined;
     const region = saved?.homeRegion ?? device?.regionCode ?? null;
     return {
+      userId: me?.id,
       displayName: me?.displayName,
       region,
       currency: saved?.homeCurrency ?? defaultCurrency(region) ?? "",

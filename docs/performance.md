@@ -12,6 +12,8 @@ A bigger bundle loads slower, so this catches the most common cause of a slow co
 
 To raise the budget, change the default in the script in a reviewed change and say why in the PR.
 
+RevenueCat's JavaScript store (about 2 MB) only runs in Expo Go with a Test Store key, so `metro.config.js` leaves it out of every other bundle, and out of this check. The dev bundle published with that key is larger.
+
 Run it locally: `scripts/check-bundle-size.sh`. Set `BUDGET_BYTES` to try another limit.
 
 ## Needs a device (not checked in CI)

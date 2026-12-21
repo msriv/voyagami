@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "@/auth";
 import "@/i18n";
 import { installRemoteLog, reporter } from "@/logging/remoteLog";
 import { PaywallProvider } from "@/plans/Paywall";
+import { PurchasesProvider } from "@/plans/PurchasesProvider";
 import { AnalyticsSender } from "@/analytics/Analytics";
 import { ConsentProvider } from "@/privacy/Consent";
 import { TourProvider } from "@/tour/Tour";
@@ -37,9 +38,11 @@ export default function RootLayout() {
           <StatusBar style="dark" />
           <ConsentProvider>
             <AnalyticsSender />
-            <TourProvider>
-              <Screens />
-            </TourProvider>
+            <PurchasesProvider>
+              <TourProvider>
+                <Screens />
+              </TourProvider>
+            </PurchasesProvider>
           </ConsentProvider>
         </ProfileProvider>
       </AuthProvider>

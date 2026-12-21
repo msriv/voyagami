@@ -94,7 +94,7 @@ func (s *Entitlements) AccountPlan(ctx context.Context, uid string) (AccountPlan
 	case subscribed:
 		out.Sub = &entitlements.Subscription{EndsAt: d.Plus.ExpiresAt, WillRenew: d.Plus.WillRenew, BillingIssue: d.Plus.BillingIssue, ProductID: d.Plus.ProductID}
 	case trialing:
-		out.Sub = &entitlements.Subscription{Trial: true, EndsAt: d.Trial.EndsAt}
+		out.Sub = &entitlements.Subscription{Trial: true, EndsAt: d.Trial.EndsAt, WillRenew: d.Plus.WillRenew, ProductID: d.Plus.ProductID}
 	case d.Trial != nil && !d.Trial.EndsAt.IsZero():
 		out.TrialEndedAt = d.Trial.EndsAt
 	}
