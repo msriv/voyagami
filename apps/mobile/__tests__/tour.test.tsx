@@ -49,6 +49,19 @@ describe("Tour", () => {
     expect(mockStore.get("voyagami.tour")).toBe("done");
   });
 
+  it("opens the bundled sample trip from any step", async () => {
+    await renderRouter(routes, { initialUrl: "/" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Next" }));
+    // The days step shows the sample's first stops right on the card.
+    expect(await screen.findByText("Old Quarter walk")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open the sample trip" }));
+    expect(await screen.findByText("Three days in Hanoi")).toBeTruthy();
+    expect(screen.getByText("Old Quarter and temples")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Day 2" }));
+    expect(await screen.findByText("Lakes, coffee and the train street")).toBeTruthy();
+    expect(screen.getByText("Train Street")).toBeTruthy();
+  });
+
   it("stays away when it was already done", async () => {
     mockStore.set("voyagami.tour", "done");
     await renderRouter(routes, { initialUrl: "/" });

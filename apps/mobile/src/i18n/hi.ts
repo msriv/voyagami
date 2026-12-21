@@ -38,6 +38,8 @@ export const hi: Partial_<typeof en> = {
     emptyTitle: "आपका पासपोर्ट अभी ख़ाली है।",
     emptyPlanTitle: "सफ़र की योजना बनाएँ",
     emptyPlanBody: "वीकेंड की छुट्टी हो या विदेश का बड़ा सफ़र",
+    sampleTitle: "समझ नहीं आ रहा कहाँ से शुरू करें?",
+    sampleBody: "चार दोस्तों की बनाई हनोई की तीन दिन की योजना देखें।",
     whereNext: "अगला सफ़र कहाँ का?",
     upNext: "अगला",
     daysToGo_one: "दिन बाक़ी",

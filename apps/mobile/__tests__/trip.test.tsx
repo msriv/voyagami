@@ -122,7 +122,7 @@ describe("Trip overview", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1" });
     expect(await screen.findByRole("button", { name: "Crew: Asha, Ben" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "+ Invite" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Invite" })).toBeTruthy();
   });
 
   it("says when the trip cannot be found", async () => {

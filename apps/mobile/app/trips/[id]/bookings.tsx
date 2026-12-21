@@ -179,10 +179,12 @@ export default function BookingsScreen() {
           <>
             <Button
               label={t("bookings.add")}
+              icon="plus"
               onPress={() => router.push(`/trips/${id}/add-booking`)}
             />
             <Button
               label={t("bookings.import")}
+              icon="download"
               variant="secondary"
               onPress={() => router.push(`/trips/${id}/import-booking`)}
             />
@@ -200,6 +202,7 @@ export default function BookingsScreen() {
         <View style={{ gap: 12, paddingBottom: 12 }}>
           <Button
             label={t("bookings.remove")}
+            icon="trash"
             variant="secondary"
             loading={busy}
             onPress={() => open && void remove(open)}

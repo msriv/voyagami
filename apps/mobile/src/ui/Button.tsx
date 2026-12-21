@@ -8,6 +8,7 @@ import {
 
 import { useTheme } from "@/theme";
 
+import { Icon, type IconName } from "./icons";
 import { buttonColors, pressFeedback, type ButtonVariant } from "./buttonStyles";
 import { Text } from "./Text";
 import { useReducedMotion } from "./useReducedMotion";
@@ -18,6 +19,8 @@ export interface ButtonProps extends Omit<
 > {
   /** The visible text. It is also the screen reader label unless `accessibilityLabel` says more. */
   label: string;
+  /** An icon before the label. The label stays visible and is what screen readers hear. */
+  icon?: IconName;
   variant?: ButtonVariant;
   /** Shows a spinner, ignores presses and tells screen readers the button is busy. */
   loading?: boolean;
@@ -33,6 +36,7 @@ export interface ButtonProps extends Omit<
  */
 export function Button({
   label,
+  icon,
   variant = "primary",
   loading = false,
   fullWidth = false,
@@ -78,6 +82,7 @@ export function Button({
       {...rest}
     >
       {loading ? <ActivityIndicator color={theme.colors[colors.text]} /> : null}
+      {icon && !loading ? <Icon name={icon} size={20} color={theme.colors[colors.text]} /> : null}
       <Text variant="bodyStrong" color={colors.text}>
         {label}
       </Text>

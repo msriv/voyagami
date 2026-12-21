@@ -12,7 +12,7 @@ import { useTheme } from "@/theme";
 import { useProfile } from "@/profile";
 import { partitionTrips, todayIso, type Trip } from "@/trips/summary";
 import { TripCard } from "@/trips/TripCard";
-import { Button, Card, Seal, Text } from "@/ui";
+import { Button, Card, Float, RiseIn, RouteDoodle, Seal, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 export default function HomeScreen() {
@@ -77,7 +77,9 @@ export default function HomeScreen() {
             <Text variant="accent" style={{ fontSize: 30 }}>
               {t("home.brand")}
             </Text>
-            <Seal size={24} />
+            <Float>
+              <Seal size={24} />
+            </Float>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -102,16 +104,18 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <View style={{ gap: 4 }}>
+        <RiseIn style={{ gap: 4 }}>
           <Text variant="accent" color="muted" style={{ fontSize: 22 }}>
             {name ? t(`home.${greeting}Named`, { name }) : t(`home.${greeting}`)}
           </Text>
           <Text variant="display" heading style={{ fontSize: 38, lineHeight: 40 }}>
             {empty ? t("home.emptyTitle") : t("home.whereNext")}
           </Text>
-        </View>
+        </RiseIn>
 
-        <StampBoard />
+        <RiseIn delay={80}>
+          <StampBoard />
+        </RiseIn>
 
         {trips === undefined && !failed ? <Text color="muted">{t("home.loading")}</Text> : null}
         {failed && trips === undefined ? (
@@ -122,7 +126,8 @@ export default function HomeScreen() {
         ) : null}
 
         {empty ? (
-          <View
+          <RiseIn
+            delay={140}
             style={{ backgroundColor: colors.vermilion, borderRadius: 24, padding: 20, gap: 4 }}
           >
             <Text variant="title" heading>
@@ -133,14 +138,36 @@ export default function HomeScreen() {
             </Text>
             <Button
               label={t("home.newTrip")}
+              icon="plus"
               variant="primary"
               style={{ marginTop: 12 }}
               onPress={() => router.push("/trips/new")}
             />
-          </View>
+          </RiseIn>
+        ) : null}
+        {empty ? (
+          <RiseIn delay={200}>
+            <Card style={{ gap: 8, alignItems: "flex-start" }}>
+              <RouteDoodle width={220} />
+              <Text variant="title" heading>
+                {t("home.sampleTitle")}
+              </Text>
+              <Text color="muted">{t("home.sampleBody")}</Text>
+              <Button
+                label={t("demo.open")}
+                icon="play"
+                variant="secondary"
+                onPress={() => router.push("/demo")}
+              />
+            </Card>
+          </RiseIn>
         ) : null}
 
-        {next ? <TripCard trip={next} locale={locale} today={today} featured /> : null}
+        {next ? (
+          <RiseIn delay={140}>
+            <TripCard trip={next} locale={locale} today={today} featured />
+          </RiseIn>
+        ) : null}
         {next ? (
           <Text variant="caption" color="muted">
             {t("home.quickAdd", { trip: next.title })}
@@ -155,30 +182,31 @@ export default function HomeScreen() {
                 ["todo", `/trips/${next.id}`, "todo"],
                 ["expense", `/trips/${next.id}/add-expense`, "people"],
               ] as const
-            ).map(([key, href, icon]) => (
-              <Pressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={t(`home.quick.${key}`, { trip: next.title })}
-                onPress={() => router.push(href as never)}
-                style={{ flex: 1, alignItems: "center", gap: 8, minHeight: hitArea.min }}
-              >
-                <View
-                  style={{
-                    width: 58,
-                    height: 58,
-                    borderRadius: 20,
-                    backgroundColor: colors.white,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+            ).map(([key, href, icon], i) => (
+              <RiseIn key={key} delay={220 + i * 60} style={{ flex: 1 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`home.quick.${key}`, { trip: next.title })}
+                  onPress={() => router.push(href as never)}
+                  style={{ alignItems: "center", gap: 8, minHeight: hitArea.min }}
                 >
-                  <Icon name={icon} color={colors.ink} />
-                </View>
-                <Text variant="caption" style={{ color: colors.ink, fontWeight: "700" }}>
-                  {t(`home.quick.${key}Short`)}
-                </Text>
-              </Pressable>
+                  <View
+                    style={{
+                      width: 58,
+                      height: 58,
+                      borderRadius: 20,
+                      backgroundColor: colors.white,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Icon name={icon} color={colors.ink} />
+                  </View>
+                  <Text variant="caption" style={{ color: colors.ink, fontWeight: "700" }}>
+                    {t(`home.quick.${key}Short`)}
+                  </Text>
+                </Pressable>
+              </RiseIn>
             ))}
           </View>
         ) : null}
@@ -187,8 +215,10 @@ export default function HomeScreen() {
             <Text variant="title" heading>
               {t("home.upcoming")}
             </Text>
-            {later.map((trip) => (
-              <TripCard key={trip.id} trip={trip} locale={locale} today={today} />
+            {later.map((trip, i) => (
+              <RiseIn key={trip.id} delay={260 + i * 60}>
+                <TripCard trip={trip} locale={locale} today={today} />
+              </RiseIn>
             ))}
           </View>
         ) : null}
@@ -206,6 +236,7 @@ export default function HomeScreen() {
         {trips && trips.length > 0 ? (
           <Button
             label={t("home.newTrip")}
+            icon="plus"
             variant="secondary"
             onPress={() => router.push("/trips/new")}
           />
@@ -213,6 +244,7 @@ export default function HomeScreen() {
         {trips ? (
           <Button
             label={t("home.joinTrip")}
+            icon="people"
             variant="secondary"
             onPress={() => router.push("/join")}
           />

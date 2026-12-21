@@ -18,8 +18,22 @@ import type { Trip } from "@/trips/summary";
 import { TripTasks } from "@/trips/TripTasks";
 import { passFor, useTripPlan } from "@/plans/useTripPlan";
 import { SyncStatus } from "@/local/SyncStatus";
-import { Button, Card, IconButton, Input, Sheet, Text, WavePattern } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Button, Card, IconButton, Input, RiseIn, Sheet, Text, WavePattern } from "@/ui";
+import { Icon, type IconName } from "@/ui/icons";
+
+const SECTIONS = [
+  ["itinerary", "calendar"],
+  ["map", "map"],
+  ["bookings", "ticket"],
+  ["money", "wallet"],
+  ["journal", "book"],
+  ["crew", "people"],
+  ["stays", "bed"],
+  ["picks", "star"],
+  ["ask", "sparkle"],
+  ["experiences", "compass"],
+  ["recap", "film"],
+] as const satisfies readonly (readonly [string, IconName])[];
 
 type State =
   { kind: "loading" } | { kind: "ready"; trip: Trip } | { kind: "notFound" } | { kind: "error" };
@@ -133,19 +147,7 @@ export default function TripScreen() {
   const buyer = pass ? names[pass.boughtBy] : undefined;
   const archived = trip.status === "past";
   const canEdit = trip.role !== "viewer";
-  const sections = [
-    "itinerary",
-    "map",
-    "bookings",
-    "money",
-    "journal",
-    "crew",
-    "stays",
-    "picks",
-    "ask",
-    "experiences",
-    "recap",
-  ] as const;
+  const tileFills = [colors.matcha, colors.gold, colors.white];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.indigo }}>
@@ -273,10 +275,13 @@ export default function TripScreen() {
                   minHeight: 44,
                   paddingHorizontal: 16,
                   borderRadius: 99,
-                  justifyContent: "center",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
                   backgroundColor: colors.white,
                 }}
               >
+                <Icon name="plus" size={18} color={colors.ink} />
                 <Text variant="bodyStrong">{t("trip.invite")}</Text>
               </Pressable>
             ) : null}
@@ -287,27 +292,40 @@ export default function TripScreen() {
           style={{
             flexDirection: "row",
             flexWrap: "wrap",
-            gap: 6,
-            paddingHorizontal: 20,
-            paddingTop: 14,
+            rowGap: 14,
+            paddingHorizontal: 12,
+            paddingTop: 18,
           }}
         >
-          {sections.map((key) => (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityLabel={t(`trip.${key}`)}
-              onPress={() => router.push(`/trips/${trip.id}/${key}`)}
-              style={{
-                minHeight: 44,
-                paddingHorizontal: 16,
-                borderRadius: 99,
-                justifyContent: "center",
-                backgroundColor: colors.white,
-              }}
-            >
-              <Text variant="bodyStrong">{t(`trip.${key}`)}</Text>
-            </Pressable>
+          {SECTIONS.map(([key, icon], i) => (
+            <RiseIn key={key} delay={i * 35} style={{ width: "25%", alignItems: "center" }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t(`trip.${key}`)}
+                onPress={() => router.push(`/trips/${trip.id}/${key}` as never)}
+                style={{ alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 4 }}
+              >
+                <View
+                  style={{
+                    width: 54,
+                    height: 54,
+                    borderRadius: 18,
+                    backgroundColor: tileFills[i % tileFills.length],
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon name={icon} color={colors.ink} />
+                </View>
+                <Text
+                  variant="caption"
+                  color="ink"
+                  style={{ fontWeight: "700", textAlign: "center" }}
+                >
+                  {t(`trip.${key}`)}
+                </Text>
+              </Pressable>
+            </RiseIn>
           ))}
         </View>
 
@@ -323,23 +341,24 @@ export default function TripScreen() {
                 contentContainerStyle={{ gap: 8 }}
               >
                 {daysInRange(start, end).map((iso, i) => (
-                  <View
-                    key={iso}
-                    accessible
-                    accessibilityLabel={`${t("trip.dayNumber", { n: i + 1 })}, ${formatDate(isoToDate(iso), locale, { timeZone: "UTC" })}`}
-                    style={{
-                      backgroundColor: colors.white,
-                      borderRadius: radius.button,
-                      padding: 12,
-                      minWidth: 72,
-                      alignItems: "center",
-                    }}
-                  >
-                    <Text variant="caption">{t("trip.dayNumber", { n: i + 1 })}</Text>
-                    <Text variant="bodyStrong">
-                      {formatDate(isoToDate(iso), locale, { timeZone: "UTC" })}
-                    </Text>
-                  </View>
+                  <RiseIn key={iso} delay={Math.min(i, 8) * 40}>
+                    <View
+                      accessible
+                      accessibilityLabel={`${t("trip.dayNumber", { n: i + 1 })}, ${formatDate(isoToDate(iso), locale, { timeZone: "UTC" })}`}
+                      style={{
+                        backgroundColor: colors.white,
+                        borderRadius: radius.button,
+                        padding: 12,
+                        minWidth: 72,
+                        alignItems: "center",
+                      }}
+                    >
+                      <Text variant="caption">{t("trip.dayNumber", { n: i + 1 })}</Text>
+                      <Text variant="bodyStrong">
+                        {formatDate(isoToDate(iso), locale, { timeZone: "UTC" })}
+                      </Text>
+                    </View>
+                  </RiseIn>
                 ))}
               </ScrollView>
             </View>

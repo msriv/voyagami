@@ -195,7 +195,12 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
             returnKeyType="done"
             onSubmitEditing={() => void add()}
           />
-          <Button label={t("tasks.add")} variant="secondary" onPress={() => void add()} />
+          <Button
+            label={t("tasks.add")}
+            icon="plus"
+            variant="secondary"
+            onPress={() => void add()}
+          />
         </View>
       ) : null}
       {message ? (

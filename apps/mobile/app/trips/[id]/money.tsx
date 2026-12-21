@@ -327,7 +327,11 @@ export default function MoneyScreen() {
           onPress={() => router.push(`/trips/${id}/settle`)}
         />
         {canEdit ? (
-          <Button label={t("money.add")} onPress={() => router.push(`/trips/${id}/add-expense`)} />
+          <Button
+            label={t("money.add")}
+            icon="plus"
+            onPress={() => router.push(`/trips/${id}/add-expense`)}
+          />
         ) : null}
       </ScrollView>
 
@@ -342,6 +346,7 @@ export default function MoneyScreen() {
           {open ? <Text>{formatMoney(open.settlement.amountMinor, currency, locale)}</Text> : null}
           <Button
             label={t("money.remove")}
+            icon="trash"
             variant="secondary"
             loading={busy}
             onPress={() => open && void remove(open)}

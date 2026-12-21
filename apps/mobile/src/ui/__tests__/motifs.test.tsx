@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { ThemeProvider } from "@/theme";
 
-import { BrushCircle, Postmark, Seal, WashiTape, WavePattern } from "..";
+import { BrushCircle, Postmark, RouteDoodle, Seal, WashiTape, WavePattern } from "..";
 
 const wrap = (ui: React.ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
 
@@ -16,6 +16,7 @@ describe("motifs", () => {
         <BrushCircle />
         <WashiTape />
         <Postmark city="Hanoi" date="3 Nov" />
+        <RouteDoodle />
       </View>,
     );
     expect(screen.toJSON()).toBeTruthy();
