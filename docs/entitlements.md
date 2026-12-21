@@ -1,6 +1,6 @@
 # Entitlements
 
-Every plan limit is decided on the server by `services/api/internal/entitlements`. The app only reflects the answer. The numbers come from the Plans Spec board.
+Every plan limit is decided on the server by `services/api/internal/entitlements`. The app only reflects the answer. The numbers come from the Plans Spec board. One thing there has changed: Plus is sold monthly as well as yearly (VOY-239). The free trial and the Trip Pass credit are for yearly only.
 
 ## Using it
 

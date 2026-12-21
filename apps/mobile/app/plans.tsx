@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,10 +18,46 @@ const FREE = ["trips", "places", "bestOrder", "currencies"] as const;
 const PLUS = ["offlineMaps", "bestOrder", "currencies", "import", "trips", "recap"] as const;
 const TIERS = ["weekend", "week", "long"] as const;
 
-/** Free, Plus and Trip Pass side by side, with the person's current plan marked. Prices come from the store. */
+const priceLabel = (t: TFunction, name: string, price: string, note?: string) =>
+  note ? t("plans.tierLine", { name, days: note, price }) : t("plans.priceLine", { name, price });
+
+/** A main way to get Plus: big price in its own card. `best` fills it with colour. */
+function PlusOption(p: { name: string; price: string; note?: string; best?: boolean }) {
+  const { t } = useTranslation();
+  const { colors, radius } = useTheme();
+  const ink = p.best ? "white" : "ink";
+  return (
+    <View
+      accessible
+      accessibilityLabel={priceLabel(t, p.name, p.price, p.note)}
+      style={{
+        borderRadius: radius.card,
+        borderWidth: 2,
+        borderColor: colors.indigo,
+        backgroundColor: p.best ? colors.indigo : colors.white,
+        padding: 16,
+        gap: 4,
+      }}
+    >
+      <Text variant="bodyStrong" color={ink}>
+        {p.name}
+      </Text>
+      <Text variant="title" color={ink}>
+        {p.price}
+      </Text>
+      {p.note ? (
+        <Text variant="bodyStrong" color={p.best ? "gold" : "ink"}>
+          {p.note}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Plus yearly and monthly first, Trip Passes smaller below, then Free, with the current plan marked. Prices come from the store. */
 export default function PlansScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, fontFamily } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const prices = usePlanPrices();
@@ -66,6 +103,56 @@ export default function PlansScreen() {
           </Text>
         </View>
 
+        <View style={{ gap: 10 }}>
+          {current("plus")}
+          <Text variant="bodyStrong" heading>
+            {t("plans.plus")}
+          </Text>
+          <PlusOption
+            best
+            name={t("plans.plusYearly")}
+            price={price(prices.plusYearly)}
+            note={t("plans.trial")}
+          />
+          <PlusOption name={t("plans.plusMonthly")} price={price(prices.plusMonthly)} />
+        </View>
+
+        <Card style={{ gap: 6 }}>
+          {PLUS.map((k) => (
+            <Text key={k}>{t(`plans.plusFeatures.${k}`)}</Text>
+          ))}
+          <Text variant="caption">{t("plans.crewNote")}</Text>
+        </Card>
+
+        <View style={{ gap: 6, paddingHorizontal: 16 }}>
+          {current("pass")}
+          <Text variant="caption" heading style={{ fontFamily: fontFamily.bodyBold }}>
+            {t("plans.pass")}
+          </Text>
+          <Text variant="caption">{t("plans.passNote")}</Text>
+          {TIERS.map((k) => {
+            const name = t(`plans.tiers.${k}`);
+            const days = t(`plans.tierDays.${k}`);
+            const cost = price(prices.pass?.[k]);
+            return (
+              <View
+                key={k}
+                accessible
+                accessibilityLabel={priceLabel(t, name, cost, days)}
+                style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}
+              >
+                <Text variant="caption" style={{ flex: 1 }}>
+                  {`${name}, ${days}`}
+                </Text>
+                <Text variant="caption" style={{ flexShrink: 1 }}>
+                  {cost}
+                </Text>
+              </View>
+            );
+          })}
+          <Text variant="caption">{t("plans.passCredit")}</Text>
+        </View>
+
         <Card style={{ gap: 6 }}>
           {current("free")}
           <Text variant="bodyStrong" heading>
@@ -75,46 +162,6 @@ export default function PlansScreen() {
           {FREE.map((k) => (
             <Text key={k}>{t(`plans.freeFeatures.${k}`)}</Text>
           ))}
-        </Card>
-
-        <Card style={{ gap: 6 }}>
-          {current("plus")}
-          <Text variant="bodyStrong" heading>
-            {t("plans.plus")}
-          </Text>
-          <Text variant="title">{price(prices.plusYearly)}</Text>
-          <Text variant="caption">{t("plans.plusYearly")}</Text>
-          <Text variant="bodyStrong">{t("plans.trial")}</Text>
-          {PLUS.map((k) => (
-            <Text key={k}>{t(`plans.plusFeatures.${k}`)}</Text>
-          ))}
-          <Text variant="caption">{t("plans.crewNote")}</Text>
-        </Card>
-
-        <Card style={{ gap: 6 }}>
-          {current("pass")}
-          <Text variant="bodyStrong" heading>
-            {t("plans.pass")}
-          </Text>
-          <Text variant="caption">{t("plans.passNote")}</Text>
-          {TIERS.map((k) => (
-            <View
-              key={k}
-              accessible
-              accessibilityLabel={t("plans.tierLine", {
-                name: t(`plans.tiers.${k}`),
-                days: t(`plans.tierDays.${k}`),
-                price: price(prices.pass?.[k]),
-              })}
-              style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}
-            >
-              <Text style={{ flex: 1 }}>
-                {t(`plans.tiers.${k}`)} <Text variant="caption">{t(`plans.tierDays.${k}`)}</Text>
-              </Text>
-              <Text variant="bodyStrong">{price(prices.pass?.[k])}</Text>
-            </View>
-          ))}
-          <Text variant="caption">{t("plans.passCredit")}</Text>
         </Card>
 
         <CompareTable />

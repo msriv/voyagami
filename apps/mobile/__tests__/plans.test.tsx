@@ -35,8 +35,10 @@ describe("Plans", () => {
     await renderRouter(routes, { initialUrl: "/plans" });
     expect(await screen.findByText("Voyagami Plus")).toBeTruthy();
     expect(await screen.findByText("YOUR PLAN")).toBeTruthy();
-    expect(screen.getAllByText("Price shown by the store").length).toBeGreaterThanOrEqual(4);
-    expect(screen.getByText("7 days free")).toBeTruthy();
+    expect(screen.getAllByText("Price shown by the store").length).toBe(5);
+    // The free trial is on yearly only.
+    expect(screen.getByLabelText("Per year, 7 days free: Price shown by the store")).toBeTruthy();
+    expect(screen.getByLabelText("Per month: Price shown by the store")).toBeTruthy();
     expect(screen.getByLabelText("Weekend, up to 4 days: Price shown by the store")).toBeTruthy();
   });
 
@@ -50,13 +52,15 @@ describe("Plans", () => {
   it("shows the store's prices exactly as given, and restores through the store", async () => {
     const restore = jest.fn(() => Promise.resolve());
     mockPrices = {
+      plusMonthly: "€3.49",
       plusYearly: "€24.99",
       pass: { weekend: "€2.99", week: "€4.99", long: "€6.99" },
       restore,
     };
     mockApi(entitlements("free"));
     await renderRouter(routes, { initialUrl: "/plans" });
-    expect(await screen.findByText("€24.99")).toBeTruthy();
+    expect(await screen.findByLabelText("Per year, 7 days free: €24.99")).toBeTruthy();
+    expect(screen.getByLabelText("Per month: €3.49")).toBeTruthy();
     expect(screen.getByLabelText("Week, 5 to 10 days: €4.99")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Restore purchases" }));
     await waitFor(() => expect(screen.getByText(/purchases are back/)).toBeTruthy());
@@ -104,11 +108,13 @@ describe("Manage subscription", () => {
             willRenew: false,
             billingIssue: true,
             endsAt: "2099-03-05T12:00:00Z",
+            productId: "plus_monthly:monthly",
           },
         }),
     });
     await renderRouter(routes, { initialUrl: "/manage-subscription" });
     expect(await screen.findByText(/Plus ends on .*2099/)).toBeTruthy();
+    expect(screen.getByText("Billed every month.")).toBeTruthy();
     expect(screen.getByText(/could not take your payment/)).toBeTruthy();
   });
 
