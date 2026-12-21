@@ -12,7 +12,7 @@ import { useTheme } from "@/theme";
 import { useProfile } from "@/profile";
 import { partitionTrips, todayIso, type Trip } from "@/trips/summary";
 import { TripCard } from "@/trips/TripCard";
-import { Button, Card, Float, RiseIn, RouteDoodle, Seal, Text } from "@/ui";
+import { Avatar, Button, Card, Float, RiseIn, RouteDoodle, Seal, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 export default function HomeScreen() {
@@ -20,7 +20,7 @@ export default function HomeScreen() {
   const { colors, hitArea } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
-  const { locale, displayName: name } = useProfile();
+  const { locale, displayName: name, avatarSeed } = useProfile();
   const [trips, setTrips] = useState<Trip[] | undefined>();
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -49,7 +49,6 @@ export default function HomeScreen() {
   const { upcoming, past } = partitionTrips(trips ?? [], today);
   const empty = trips !== undefined && trips.length === 0;
   const [next, ...later] = upcoming;
-  const initial = (name ?? "").trim().charAt(0).toUpperCase();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "goodMorning" : hour < 18 ? "goodAfternoon" : "goodEvening";
 
@@ -89,18 +88,9 @@ export default function HomeScreen() {
               width: hitArea.min,
               height: hitArea.min,
               borderRadius: hitArea.min / 2,
-              backgroundColor: colors.ink,
-              alignItems: "center",
-              justifyContent: "center",
             }}
           >
-            {initial ? (
-              <Text variant="bodyStrong" color="white">
-                {initial}
-              </Text>
-            ) : (
-              <Icon name="person" size={22} color={colors.white} />
-            )}
+            <Avatar seed={avatarSeed} size={hitArea.min} />
           </Pressable>
         </View>
 

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { useAuth } from "@/auth";
@@ -44,6 +44,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
+  const pathname = usePathname();
   const { status, onboarded } = useAuth();
   const [step, setStep] = useState<number | "done" | undefined>();
 
@@ -63,7 +64,11 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, []);
   const api = useMemo(() => ({ restart: () => move(0) }), [move]);
 
-  const showing = status === "signedIn" && onboarded && typeof step === "number";
+  const showing =
+    status === "signedIn" &&
+    onboarded &&
+    typeof step === "number" &&
+    pathname !== "/onboarding/name";
   const key = typeof step === "number" ? TOUR_STEPS[step] : undefined;
   const last = typeof step === "number" && step === TOUR_STEPS.length - 1;
 

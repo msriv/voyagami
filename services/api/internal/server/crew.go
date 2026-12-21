@@ -53,7 +53,7 @@ func inviteFrom(i model.Invite) api.Invite {
 func memberFrom(m model.Member) api.Member {
 	return api.Member{
 		Uid: m.UID, Role: api.MemberRole(m.Role), Status: api.MemberStatus(m.Status),
-		DisplayName: m.DisplayName, PhotoUrl: strPtr(m.PhotoURL), JoinedAt: m.JoinedAt,
+		DisplayName: m.DisplayName, AvatarSeed: model.AvatarSeed(m.UID), PhotoUrl: strPtr(m.PhotoURL), JoinedAt: m.JoinedAt,
 	}
 }
 

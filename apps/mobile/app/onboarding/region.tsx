@@ -56,7 +56,7 @@ export default function RegionScreen() {
     setBusy(true);
     setError(undefined);
     try {
-      await api.unwrap(
+      const saved = await api.unwrap(
         api.PATCH("/v1/me", {
           body: {
             homeRegion: region,
@@ -71,7 +71,7 @@ export default function RegionScreen() {
       if (onboarded) router.back();
       else {
         trackOnceOn("onboarding_step_completed", { step: "region", skipped: false });
-        router.replace("/onboarding/style");
+        router.replace(saved.displayName ? "/onboarding/style" : "/onboarding/name");
       }
     } catch (e) {
       setError(

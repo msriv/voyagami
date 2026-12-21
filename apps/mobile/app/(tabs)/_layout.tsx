@@ -3,15 +3,18 @@ import { Redirect, Tabs } from "expo-router";
 import { useAuth } from "@/auth";
 import { FloatingTabBar } from "@/ui/FloatingTabBar";
 import { useTranslation } from "@/i18n";
+import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 
 export default function TabsLayout() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { onboarded } = useAuth();
+  const { needsName } = useProfile();
 
   // First launch goes through onboarding once; after that, straight to Home.
   if (!onboarded) return <Redirect href="/onboarding/region" />;
+  if (needsName) return <Redirect href="/onboarding/name" />;
 
   return (
     <Tabs

@@ -70,6 +70,7 @@ export const hi: Partial_<typeof en> = {
     signOut: "साइन आउट",
     resetApp: "ऐप रीसेट करें और फिर से शुरू करें",
     traveller: "यात्री",
+    editName: "अपना नाम बदलें",
     sectionHome: "घर और क्षेत्र",
     sectionData: "आपका डेटा",
     units: "इकाइयाँ",

@@ -1168,6 +1168,9 @@ type AskRequest struct {
 	Prompt string `json:"prompt"`
 }
 
+// AvatarSeed The phone draws the person's avatar from this. It is the same for one person everywhere, and their account ID cannot be read from it.
+type AvatarSeed = string
+
 // Balances defines model for Balances.
 type Balances struct {
 	Balances []ExpenseShare `json:"balances"`
@@ -1882,6 +1885,9 @@ type JournalWriteVisibility string
 
 // Me defines model for Me.
 type Me struct {
+	// AvatarSeed The phone draws the person's avatar from this. It is the same for one person everywhere, and their account ID cannot be read from it.
+	AvatarSeed AvatarSeed `json:"avatarSeed"`
+
 	// DisplayName Name the person chose, if any.
 	DisplayName *string `json:"displayName,omitempty"`
 
@@ -2006,6 +2012,8 @@ type MeetPointUpdate struct {
 
 // Member defines model for Member.
 type Member struct {
+	// AvatarSeed The phone draws the person's avatar from this. It is the same for one person everywhere, and their account ID cannot be read from it.
+	AvatarSeed  AvatarSeed   `json:"avatarSeed"`
 	DisplayName string       `json:"displayName"`
 	JoinedAt    time.Time    `json:"joinedAt"`
 	PhotoUrl    *string      `json:"photoUrl,omitempty"`
@@ -2222,7 +2230,10 @@ type PollVote struct {
 type Post struct {
 	// AuthorName The name the author had when sharing. Empty when they had not chosen one.
 	AuthorName string `json:"authorName"`
-	Id         string `json:"id"`
+
+	// AvatarSeed The phone draws the person's avatar from this. It is the same for one person everywhere, and their account ID cannot be read from it.
+	AvatarSeed AvatarSeed `json:"avatarSeed"`
+	Id         string     `json:"id"`
 
 	// Mine True when the caller shared it.
 	Mine bool `json:"mine"`

@@ -13,7 +13,7 @@ import { useTranslation } from "@/i18n";
 import { useConsent } from "@/privacy/Consent";
 import { useTheme } from "@/theme";
 import type { Trip } from "@/trips/summary";
-import { Button, Card, Chip, IconButton, Input, Sheet, Text } from "@/ui";
+import { Avatar, Button, Card, Chip, IconButton, Input, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -28,6 +28,7 @@ type State =
       locations: Shared[];
       meets: Meet[];
       names: Record<string, string>;
+      avatars: Record<string, string>;
       me: string;
     }
   | { kind: "notFound" }
@@ -59,7 +60,8 @@ export default function LiveScreen() {
         api.unwrap(api.GET("/v1/me")),
       ]);
       const names = Object.fromEntries(members.map((m) => [m.uid, m.displayName ?? ""]));
-      setState({ kind: "ready", trip, locations, meets: meetPoints, names, me: me.id });
+      const avatars = Object.fromEntries(members.map((m) => [m.uid, m.avatarSeed]));
+      setState({ kind: "ready", trip, locations, meets: meetPoints, names, avatars, me: me.id });
     } catch (e) {
       setState(
         e instanceof ApiError && e.code === "not_found" ? { kind: "notFound" } : { kind: "error" },
@@ -130,7 +132,7 @@ export default function LiveScreen() {
     );
   }
 
-  const { trip, locations, meets, names, me } = ready;
+  const { trip, locations, meets, names, avatars, me } = ready;
   const canEdit = trip.role !== "viewer";
   const others = locations.filter((l) => l.uid !== me);
 
@@ -280,10 +282,15 @@ export default function LiveScreen() {
         {others.length === 0 ? <Text color="muted">{t("live.nobody")}</Text> : null}
         {others.map((l) => (
           <Card key={l.uid}>
-            <Text variant="bodyStrong">{names[l.uid] || t("members.former")}</Text>
-            <Text color="muted">
-              {t("live.updated", { time: formatTime(Date.parse(l.updatedAt), locale) })}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Avatar seed={avatars[l.uid]} />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">{names[l.uid] || t("members.former")}</Text>
+                <Text color="muted">
+                  {t("live.updated", { time: formatTime(Date.parse(l.updatedAt), locale) })}
+                </Text>
+              </View>
+            </View>
           </Card>
         ))}
       </ScrollView>

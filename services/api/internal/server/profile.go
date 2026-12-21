@@ -80,6 +80,12 @@ func (h *handlers) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject) 
 		}
 		return nil, err
 	}
+	// Trips keep a copy of each member's name. A failure here answers an error, and saving again repairs it.
+	if patch.DisplayName != nil && h.trips != nil {
+		if err := h.trips.RenameMember(ctx, id.UserID, *patch.DisplayName); err != nil {
+			return nil, err
+		}
+	}
 	return api.UpdateMe200JSONResponse(meFrom(user)), nil
 }
 
@@ -91,7 +97,7 @@ func deref[T any](p *[]T) []T {
 }
 
 func meFrom(u model.User) api.Me {
-	me := api.Me{Id: u.ID}
+	me := api.Me{Id: u.ID, AvatarSeed: model.AvatarSeed(u.ID)}
 	if u.DisplayName != "" {
 		me.DisplayName = &u.DisplayName
 	}

@@ -12,7 +12,7 @@ import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import type { Trip } from "@/trips/summary";
-import { Button, Card, IconButton, Input, Sheet, Text } from "@/ui";
+import { Avatar, Button, Card, IconButton, Input, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -25,6 +25,7 @@ type State =
       trip: Trip;
       comments: Comment[];
       names: Record<string, string>;
+      avatars: Record<string, string>;
       me: string;
     }
   | { kind: "notFound" }
@@ -65,7 +66,8 @@ export default function CommentsScreen() {
         api.unwrap(api.GET("/v1/me")),
       ]);
       const names = Object.fromEntries(members.map((m) => [m.uid, m.displayName ?? ""]));
-      setState({ kind: "ready", trip, comments, names, me: me.id });
+      const avatars = Object.fromEntries(members.map((m) => [m.uid, m.avatarSeed]));
+      setState({ kind: "ready", trip, comments, names, avatars, me: me.id });
     } catch (e) {
       setState(
         e instanceof ApiError && e.code === "not_found" ? { kind: "notFound" } : { kind: "error" },
@@ -109,7 +111,7 @@ export default function CommentsScreen() {
     );
   }
 
-  const { trip, comments, names, me } = state;
+  const { trip, comments, names, avatars, me } = state;
   const fail = (e: unknown) =>
     setError(t(e instanceof NetworkError ? "comments.errors.offline" : "comments.errors.generic"));
 
@@ -206,14 +208,17 @@ export default function CommentsScreen() {
                 }}
                 style={{ minHeight: hitArea.min, gap: 2, borderRadius: radius.button }}
               >
-                <Text variant="caption">
-                  {t("comments.byLine", {
-                    name: who,
-                    date: formatDate(when, locale, { timeZone: trip.timeZone }),
-                    time: formatTime(when, locale, { timeZone: trip.timeZone }),
-                  })}
-                  {c.editedAt ? ` ${t("comments.edited")}` : ""}
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Avatar seed={avatars[c.authorUid]} size={32} />
+                  <Text variant="caption" style={{ flex: 1 }}>
+                    {t("comments.byLine", {
+                      name: who,
+                      date: formatDate(when, locale, { timeZone: trip.timeZone }),
+                      time: formatTime(when, locale, { timeZone: trip.timeZone }),
+                    })}
+                    {c.editedAt ? ` ${t("comments.edited")}` : ""}
+                  </Text>
+                </View>
                 <Text>{c.body}</Text>
               </Pressable>
             </Card>

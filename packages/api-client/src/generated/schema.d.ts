@@ -2126,11 +2126,14 @@ export interface components {
             /** @description True when this sign-in created the account. Always false on refresh. */
             isNewUser: boolean;
         };
+        /** @description The phone draws the person's avatar from this. It is the same for one person everywhere, and their account ID cannot be read from it. */
+        AvatarSeed: string;
         Me: {
             /** @description Stable account ID. Not the phone number. */
             id: string;
             /** @description Name the person chose, if any. */
             displayName?: string;
+            avatarSeed: components["schemas"]["AvatarSeed"];
             travelStyle?: components["schemas"]["TravelStyle"];
             /** @description Push settings. Keys are `all`, the event kinds memberJoined, stopAdded, pollCreated, expenseAdded and meetPoint, and trialEnding. A missing key means on. `all: false` mutes everything. */
             notifications?: {
@@ -2240,6 +2243,7 @@ export interface components {
             id: string;
             /** @description The name the author had when sharing. Empty when they had not chosen one. */
             authorName: string;
+            avatarSeed: components["schemas"]["AvatarSeed"];
             text: string;
             place?: string;
             /** @description Links to the photos, in the author's order. */
@@ -3191,6 +3195,7 @@ export interface components {
             /** @enum {string} */
             status: "active" | "left" | "removed";
             displayName: string;
+            avatarSeed: components["schemas"]["AvatarSeed"];
             photoUrl?: string;
             /** Format: date-time */
             joinedAt: string;

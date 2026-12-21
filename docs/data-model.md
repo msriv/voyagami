@@ -116,7 +116,7 @@ The person. Read and written by that person only (plus the server). Other people
 
 | Field                 | Type                                             | Notes                                                                                                                                                                                                                                            |
 | --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `displayName`         | string                                           | Name the person chose. Optional until onboarding ends.                                                                                                                                                                                           |
+| `displayName`         | string                                           | Name the person chose. The app asks for it after sign-in when it is empty, and the person may put that off. A sign-in that brings a name (Google, once built) should set it here when it creates the account.                                    |
 | `photoUrl`            | string?                                          |                                                                                                                                                                                                                                                  |
 | `homeRegion`          | string                                           | ISO 3166-1 alpha-2, for example `IN`. Set at onboarding and editable. Moving changes display only, never past trips. Saved with `PATCH /v1/me` (`homeRegion`, `homeCurrency`, `units`, `regionSource`); `GET /v1/me` returns them.               |
 | `homeCity`            | `{ name, placeRef? }?`                           | For weekend escapes and pre-filled searches.                                                                                                                                                                                                     |
@@ -185,16 +185,16 @@ Write: owner edits `title`, `dates`, `destinations`, `budget`; editors edit `tit
 
 ### `trips/{tripId}/members/{uid}`
 
-| Field            | Type                                | Notes                                                                |
-| ---------------- | ----------------------------------- | -------------------------------------------------------------------- |
-| `uid`            | string                              | Same as the document ID.                                             |
-| `role`           | `"owner"` / `"editor"` / `"viewer"` |                                                                      |
-| `status`         | `"active"` / `"left"` / `"removed"` | Kept after leaving so old expenses still show a name.                |
-| `displayName`    | string                              | Snapshot copy, so crew never read another person's `users` document. |
-| `photoUrl`       | string?                             |                                                                      |
-| `paymentHandles` | `{ type, value }[]`                 | Snapshot so settle-up can open a payment app both people use.        |
-| `joinedAt`       | instant                             |                                                                      |
-| `invitedVia`     | `{ inviteId }?`                     |                                                                      |
+| Field            | Type                                | Notes                                                                                                                                           |
+| ---------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uid`            | string                              | Same as the document ID.                                                                                                                        |
+| `role`           | `"owner"` / `"editor"` / `"viewer"` |                                                                                                                                                 |
+| `status`         | `"active"` / `"left"` / `"removed"` | Kept after leaving so old expenses still show a name.                                                                                           |
+| `displayName`    | string                              | Snapshot copy, so crew never read another person's `users` document. Changing the name in the profile updates it on the trips the person is on. |
+| `photoUrl`       | string?                             |                                                                                                                                                 |
+| `paymentHandles` | `{ type, value }[]`                 | Snapshot so settle-up can open a payment app both people use.                                                                                   |
+| `joinedAt`       | instant                             |                                                                                                                                                 |
+| `invitedVia`     | `{ inviteId }?`                     |                                                                                                                                                 |
 
 Write: **server only** (join, role change, removal, leave). Read: any active member.
 
