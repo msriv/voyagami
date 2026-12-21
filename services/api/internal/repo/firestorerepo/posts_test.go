@@ -15,7 +15,7 @@ func TestPosts(t *testing.T) {
 	s := NewPosts(c)
 	author, reader := model.NewID(), model.NewID()
 	// Far in the future, so posts other tests leave behind come after these.
-	base := time.Date(2090, 1, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(time.Now().UnixNano() % 1e15))
+	base := time.Date(2090, 1, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(time.Now().UnixNano() % 1e15)).Truncate(time.Microsecond) // as precise as Firestore keeps it
 
 	var ids []string
 	for i := range 3 {
