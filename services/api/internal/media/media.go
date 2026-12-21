@@ -79,6 +79,20 @@ func (b *Bucket) Stat(ctx context.Context, object string) (int64, string, error)
 	return a.Size, a.ContentType, nil
 }
 
+// Put stores data under object, replacing what was there.
+func (b *Bucket) Put(ctx context.Context, object, contentType string, data []byte) error {
+	w := b.client.Bucket(b.name).Object(object).NewWriter(ctx)
+	w.ContentType = contentType
+	if _, err := w.Write(data); err != nil {
+		_ = w.Close()
+		return fmt.Errorf("media: write: %w", err)
+	}
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("media: write: %w", err)
+	}
+	return nil
+}
+
 // DeletePrefix removes every object whose name starts with prefix.
 func (b *Bucket) DeletePrefix(ctx context.Context, prefix string) error {
 	it := b.client.Bucket(b.name).Objects(ctx, &storage.Query{Prefix: prefix})

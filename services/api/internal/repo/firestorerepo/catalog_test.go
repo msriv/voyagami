@@ -2,7 +2,10 @@ package firestorerepo
 
 import (
 	"errors"
+	"reflect"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/geohash"
 	"github.com/msriv/voyagami/services/api/internal/model"
@@ -94,4 +97,41 @@ func equal(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+func TestCatalogPutRoundTrip(t *testing.T) {
+	s, ctx := NewCatalog(testClient(t)), testCtx(t)
+	at := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	in := model.CatalogPlace{
+		ID: "put-1", CityID: "test", Name: map[string]string{"en": "Lake"}, Lat: -10.5, Lng: -140.5, Address: "1 Road", Group: model.GroupSee,
+		Categories: []string{"park"}, CountryCode: "VN", TimeZone: "Asia/Ho_Chi_Minh", Tags: []string{"wildlife"},
+		Photos:     []model.PlacePhoto{{URL: "u", Attribution: "a", Source: "s", Licence: "CC0"}},
+		Hours:      []model.OpeningPeriod{{Day: "mon", Open: "08:00", Close: "10:00"}},
+		Provenance: map[string]model.PlaceSource{"name": {Source: "OpenStreetMap", Licence: "ODbL-1.0", SourceID: "node/1", RetrievedAt: at}},
+	}
+	for range 2 { // writing twice keeps one place
+		if err := s.PutPlaces(ctx, []model.CatalogPlace{in}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _, err := s.Nearby(ctx, model.NearbyQuery{Lat: -10.5, Lng: -140.5, Radius: 500, Limit: 5, Group: model.GroupSee})
+	if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0].CatalogPlace, in) {
+		t.Fatalf("got %+v %v, want %+v", got, err, in)
+	}
+
+	d := model.CatalogDestination{ID: "test-city", Name: "Test", CountryCode: "VN", Photo: in.Photos[0]}
+	if err := s.PutDestination(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.Destinations(ctx)
+	if err != nil || !slices.Contains(all, d) {
+		t.Fatalf("destinations %+v %v", all, err)
+	}
+}
+
+func TestNameTokens(t *testing.T) {
+	got := nameTokens(map[string]string{"vi": "Phở Đình", "en": "Pho"})
+	if want := []string{"di", "din", "dinh", "ph", "pho"}; !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
 }

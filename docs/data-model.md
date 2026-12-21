@@ -211,7 +211,7 @@ Server-owned. `inviteId` is a hash of the secret in the link, so the link can be
 
 ### `places/{placeId}`
 
-The shared catalogue (one pilot city, Hanoi, until P1). Read by any signed-in user. Written only by the places pipeline (VOY-43).
+The shared catalogue (Hanoi and seven other places in Vietnam, until P1; the list is `services/api/internal/cities`). Read by any signed-in user. Written only by the places import (VOY-43, see [places-import.md](places-import.md)).
 
 | Field                                     | Type                                      | Notes                                                                                                                   |
 | ----------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -231,6 +231,12 @@ The shared catalogue (one pilot city, Hanoi, until P1). Read by any signed-in us
 | `wikidataId`, `osmId`                     | string?                                   | For joining sources.                                                                                                    |
 
 Read API (VOY-180): `GET /v1/places/nearby?lat&lng&radiusMeters&group&limit&cursor&lang` returns catalogue places nearest first (default 2 km, at most 20 km; 20 per page, at most 50). `GET /v1/places/{placeId}` returns one place with `photos` (each with attribution, source and licence) and `sources` (the provenance per field). The nearby query covers the circle with up to nine geohash cells, keeps places inside it and pages by `(distance, id)`; it needs the `places` index on `group` + `geohash` in `firestore.indexes.json`. Any signed-in person can read. Names come back in `lang` when we have it, then English, then any.
+
+The import also writes `cityId` (which city's run wrote it) and `nameTokens` (the starts of every word of every name, without accents, for search).
+
+### `destinations/{cityId}`
+
+The photo that stands for a city on Explore: `{ name, countryCode, photo }`, with `photo` shaped as in `places`. Written by the places import.
 
 ### `trips/{tripId}/days/{date}`
 

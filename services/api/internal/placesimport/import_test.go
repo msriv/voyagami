@@ -1,0 +1,166 @@
+package placesimport
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/msriv/voyagami/services/api/internal/cities"
+	"github.com/msriv/voyagami/services/api/internal/model"
+	"github.com/msriv/voyagami/services/api/internal/repo"
+)
+
+type memStore struct {
+	places map[string]model.CatalogPlace
+	dests  []model.CatalogDestination
+}
+
+func (m *memStore) PutPlaces(_ context.Context, ps []model.CatalogPlace) error {
+	for _, p := range ps {
+		m.places[p.ID] = p
+	}
+	return nil
+}
+
+func (m *memStore) PutDestination(_ context.Context, d model.CatalogDestination) error {
+	m.dests = append(m.dests, d)
+	return nil
+}
+
+type memFiles map[string][]byte
+
+func (m memFiles) Stat(_ context.Context, o string) (int64, string, error) {
+	if b, ok := m[o]; ok {
+		return int64(len(b)), "image/jpeg", nil
+	}
+	return 0, "", repo.ErrNotFound
+}
+
+func (m memFiles) Put(_ context.Context, o, _ string, b []byte) error { m[o] = b; return nil }
+
+const osmAnswer = `{"elements":[
+ {"type":"way","id":1,"center":{"lat":21.0285,"lon":105.852},"tags":{"name":"Hồ Hoàn Kiếm","name:en":"Hoan Kiem Lake","tourism":"attraction","wikidata":"Q1"}},
+ {"type":"node","id":2,"lat":21.0286,"lon":105.8521,"tags":{"name":"Hồ Hoàn Kiếm","tourism":"attraction"}},
+ {"type":"node","id":3,"lat":21.03,"lon":105.85,"tags":{"name":"Phở 10","amenity":"restaurant","cuisine":"pho;noodle","opening_hours":"06:00-14:00","addr:street":"Lý Quốc Sư","addr:housenumber":"10"}},
+ {"type":"node","id":4,"lat":21.04,"lon":105.84,"tags":{"name":"Closed licence","tourism":"museum","wikidata":"Q2"}},
+ {"type":"node","id":5,"lat":21.04,"lon":105.84,"tags":{"amenity":"cafe"}},
+ {"type":"node","id":6,"lat":21.04,"lon":105.84,"tags":{"name":"Bench","amenity":"bench"}}]}`
+
+func TestRun(t *testing.T) {
+	downloads, busy := 0, true
+	mux := http.NewServeMux()
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	mux.HandleFunc("/down", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	mux.HandleFunc("/osm", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, osmAnswer) })
+	mux.HandleFunc("/wikidata", func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("ids") != "Q1|Q2" {
+			t.Errorf("ids %q", r.FormValue("ids"))
+		}
+		_, _ = io.WriteString(w, `{"entities":{
+			"Q1":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Lake_a.jpg"}}}]},"sitelinks":{"enwiki":{}}},
+			"Q2":{"claims":{"P18":[{"mainsnak":{"datavalue":{"value":"Secret.jpg"}}}]},"sitelinks":{}}}}`)
+	})
+	mux.HandleFunc("/wikipedia", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"query":{"pages":[{"pageimage":"Lake_a.jpg"}]}}`)
+	})
+	mux.HandleFunc("/commons", func(w http.ResponseWriter, _ *http.Request) {
+		if busy { // the first call is told to wait
+			busy = false
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, `{"query":{"normalized":[{"from":"File:Lake_a.jpg","to":"File:Lake a.jpg"}],"pages":[
+			{"title":"File:Lake a.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/lake.jpg","descriptionurl":"https://commons.example/Lake","extmetadata":{"Artist":{"value":"<a href=\"x\">Ann &amp; Bo</a>"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]},
+			{"title":"File:Secret.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/secret.jpg","descriptionurl":"x","extmetadata":{"LicenseShortName":{"value":"Fair use"}}}]}]}}`)
+	})
+	mux.HandleFunc("/lake.jpg", func(w http.ResponseWriter, _ *http.Request) { downloads++; _, _ = io.WriteString(w, "jpeg") })
+
+	st, files := &memStore{places: map[string]model.CatalogPlace{}}, memFiles{}
+	im := New(st, files, "https://api.example/", slog.New(slog.DiscardHandler))
+	im.Overpass = []string{srv.URL + "/down", srv.URL + "/osm"}
+	im.Wikidata, im.Wikipedia, im.Commons = srv.URL+"/wikidata", srv.URL+"/wikipedia", srv.URL+"/commons"
+	im.Sleep = func(context.Context, time.Duration) error { return nil }
+	hanoi, _ := cities.ByID("hanoi")
+	for range 2 { // twice: the second run changes nothing
+		if err := im.Run(context.Background(), []cities.City{hanoi}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(st.places) != 3 {
+		t.Fatalf("%d places, want 3 (the doubled lake, the nameless cafe and the bench must go): %v", len(st.places), st.places)
+	}
+	lake := st.places["osm-w1"]
+	if len(lake.Photos) != 1 || lake.Photos[0].Attribution != "Ann & Bo, CC BY-SA 4.0, Wikimedia Commons" ||
+		!strings.HasPrefix(lake.Photos[0].URL, "https://api.example/v1/photos/") || lake.Photos[0].Source != "https://commons.example/Lake" {
+		t.Errorf("lake photo %+v", lake.Photos)
+	}
+	if lake.Name["en"] != "Hoan Kiem Lake" || lake.Name["vi"] != "Hồ Hoàn Kiếm" || lake.Group != model.GroupSee || lake.CityID != "hanoi" ||
+		lake.Provenance["name"].Licence != licenceOSM || lake.Provenance["photos"].Licence != "CC BY-SA 4.0" {
+		t.Errorf("lake %+v", lake)
+	}
+	pho := st.places["osm-n3"]
+	if pho.Group != model.GroupEat || len(pho.Hours) != 7 || pho.Address != "10 Lý Quốc Sư" || !reflect.DeepEqual(pho.Tags, []string{"foodTrails", "noodle", "pho"}) {
+		t.Errorf("pho %+v", pho)
+	}
+	if got := st.places["osm-n4"]; len(got.Photos) != 0 {
+		t.Errorf("a photo without an open licence was kept: %+v", got.Photos)
+	}
+	if downloads != 1 || len(files) != 1 {
+		t.Errorf("%d downloads, %d files, want 1 and 1", downloads, len(files))
+	}
+	if len(st.dests) != 2 || st.dests[0].Name != "Hanoi" || st.dests[0].Photo.URL == "" {
+		t.Errorf("destinations %+v", st.dests)
+	}
+}
+
+func TestOpenLicence(t *testing.T) {
+	for l, want := range map[string]bool{
+		"CC0": true, "CC BY 2.0": true, "CC BY-SA 3.0": true, "cc-by-sa-4.0": true, "Public domain": true,
+		"": false, "GFDL": false, "CC BY-NC 2.0": false, "CC BY-ND 4.0": false, "Fair use": false,
+	} {
+		if openLicence.MatchString(l) != want {
+			t.Errorf("%q: want %v", l, want)
+		}
+	}
+}
+
+func TestParseHours(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                                     "",
+		"24/7":                                 "mon 00:00-23:59,tue 00:00-23:59,wed 00:00-23:59,thu 00:00-23:59,fri 00:00-23:59,sat 00:00-23:59,sun 00:00-23:59",
+		"Mo-Fr 8:00-11:30,13:30-17:00; We off": "mon 08:00-11:30,mon 13:30-17:00,tue 08:00-11:30,tue 13:30-17:00,thu 08:00-11:30,thu 13:30-17:00,fri 08:00-11:30,fri 13:30-17:00",
+		"Sa, Su 18:00-02:00":                   "sat 18:00-02:00,sun 18:00-02:00",
+		"Sa-Mo 10:00-24:00":                    "mon 10:00-23:59,sat 10:00-23:59,sun 10:00-23:59",
+		"Mo-Su,PH 08:00-22:00":                 "",
+		"sunrise-sunset":                       "",
+		"Mo-Fr":                                "",
+		"08:00-22:00 \"summer\"":               "",
+		"08:00-25:00":                          "",
+	} {
+		var got []string
+		for _, p := range parseHours(in) {
+			got = append(got, p.Day+" "+p.Open+"-"+p.Close)
+		}
+		if strings.Join(got, ",") != want {
+			t.Errorf("%q: %v, want %s", in, got, want)
+		}
+	}
+}
+
+func TestCitiesAreValid(t *testing.T) {
+	seen := map[string]bool{}
+	for _, c := range cities.All {
+		if _, err := time.LoadLocation(c.TimeZone); err != nil || seen[c.ID] || c.PhotoOf == "" || c.Name == "" || (c.Radius > 0 && c.Lang == "") {
+			t.Errorf("%+v %v", c, err)
+		}
+		seen[c.ID] = true
+	}
+}
