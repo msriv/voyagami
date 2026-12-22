@@ -19,6 +19,20 @@ import type { DateRange } from "@/trips/dates";
 import { Button, IconButton, Input, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
+/** The place Explore sent: the name of one we suggest, or a found one written out. */
+function startingStops(destination: string | undefined): PickedStop[] {
+  if (!destination?.startsWith("{")) {
+    return suggestedDestinations.filter((d) => d.name === destination);
+  }
+  try {
+    const d = JSON.parse(destination) as PickedStop;
+    // A link can hold anything; the server checks the rest when the trip is saved.
+    return [d.name, d.countryCode, d.timeZone].every((v) => typeof v === "string") ? [d] : [];
+  } catch {
+    return [];
+  }
+}
+
 type Mode = "dates" | "flexible";
 
 /** "Asia/Makassar" as people say it: Makassar. */
@@ -32,9 +46,7 @@ export default function NewTripScreen() {
   const { locale: tag, currency: homeCurrency } = useProfile();
 
   const { destination } = useLocalSearchParams<{ destination?: string }>();
-  const [stops, setStops] = useState<PickedStop[]>(() =>
-    suggestedDestinations.filter((d) => d.name === destination),
-  );
+  const [stops, setStops] = useState<PickedStop[]>(() => startingStops(destination));
   const [mode, setMode] = useState<Mode>("dates");
   const [range, setRange] = useState<DateRange>({});
   const [days, setDays] = useState(7);
