@@ -293,6 +293,9 @@ func tripFrom(t model.Trip, role model.Role) api.Trip {
 			m := f.Month
 			out.Dates.Flexible.Month = &m
 		}
+		if p := t.Dates.PlanStart; p != "" {
+			out.Dates.PlanStart = &p
+		}
 	}
 	return out
 }

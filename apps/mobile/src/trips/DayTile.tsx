@@ -20,8 +20,11 @@ export function DayTile({
   onPress,
 }: {
   date: string;
-  /** The day's number in the trip, from 1. Read out, since the tile only shows the date. */
-  n: number;
+  /**
+   * The day's number in the trip, from 1. Read out, since the tile only shows the date. Left out for a
+   * day outside the trip's dates.
+   */
+  n?: number | undefined;
   locale: string;
   selected?: boolean;
   onPress: () => void;
@@ -34,7 +37,11 @@ export function DayTile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t("itinerary.dayTab", { n, date: formatDate(at, locale, UTC) })}
+      accessibilityLabel={
+        n
+          ? t("itinerary.dayTab", { n, date: formatDate(at, locale, UTC) })
+          : t("itinerary.outsideTab", { date: formatDate(at, locale, UTC) })
+      }
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -45,7 +52,8 @@ export function DayTile({
         borderRadius: 18,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: selected ? colors.ink : colors.white,
+        backgroundColor: selected ? colors.ink : n ? colors.white : "transparent",
+        ...(n ? null : { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.muted }),
         ...pressFeedback(pressed, reduceMotion),
       })}
     >

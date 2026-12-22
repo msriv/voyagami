@@ -13,7 +13,7 @@ import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
-import { daysInRange, isoToDate } from "@/trips/dates";
+import { isoToDate, shownDays } from "@/trips/dates";
 import { BestOrder } from "@/trips/BestOrder";
 import { DayTile } from "@/trips/DayTile";
 import { DayMap, PLAN_OVERLAP } from "@/trips/DayMap";
@@ -22,6 +22,7 @@ import { DraggableStop } from "@/trips/DraggableStop";
 import { kindIcon } from "@/trips/kindIcons";
 import { loadPlan } from "@/trips/plan";
 import { StopNumber } from "@/trips/PlanMap";
+import { SetDates } from "@/trips/SetDates";
 import {
   applyOrder,
   displayTime,
@@ -104,10 +105,17 @@ export default function ItineraryScreen() {
   );
 
   const { start, end } = state.kind === "ready" ? state.trip.dates : {};
-  const days = useMemo(() => (start && end ? daysInRange(start, end) : []), [start, end]);
-  const current = day && days.includes(day) ? day : days[0];
-
   const allStops = state.kind === "ready" ? state.stops : undefined;
+  const { days, outside, all } = useMemo(
+    () =>
+      shownDays(
+        { ...(start && end ? { start, end } : null) },
+        (allStops ?? []).map((s) => s.date),
+      ),
+    [start, end, allStops],
+  );
+  const current = day && all.includes(day) ? day : (days[0] ?? outside[0]);
+  const inTrip = current !== undefined && days.includes(current);
   const todays = useMemo(
     () => (allStops && current ? stopsOn(allStops, current) : []),
     [allStops, current],
@@ -202,8 +210,13 @@ export default function ItineraryScreen() {
           <Text variant="caption">{trip.title}</Text>
 
           {days.length === 0 ? (
-            <Text>{t("itinerary.noDates")}</Text>
-          ) : (
+            <SetDates
+              tripId={id}
+              note={t(all.length > 0 ? "itinerary.noDatesKept" : "itinerary.noDates")}
+              canEdit={canEdit}
+            />
+          ) : null}
+          {all.length === 0 ? null : (
             <>
               <ScrollView
                 horizontal
@@ -211,11 +224,11 @@ export default function ItineraryScreen() {
                 accessibilityLabel={t("itinerary.daysLabel")}
                 contentContainerStyle={{ gap: 8 }}
               >
-                {days.map((d, i) => (
+                {all.map((d) => (
                   <DayTile
                     key={d}
                     date={d}
-                    n={i + 1}
+                    n={days.includes(d) ? days.indexOf(d) + 1 : undefined}
                     locale={locale}
                     selected={d === current}
                     onPress={() => setDay(d)}
@@ -226,11 +239,20 @@ export default function ItineraryScreen() {
               {current ? (
                 <View style={{ gap: 2 }}>
                   <Text variant="title" heading style={{ fontSize: 24, lineHeight: 30 }}>
-                    {t("itinerary.dayTab", {
-                      n: days.indexOf(current) + 1,
-                      date: formatDate(isoToDate(current), locale, { timeZone: "UTC" }),
-                    })}
+                    {inTrip
+                      ? t("itinerary.dayTab", {
+                          n: days.indexOf(current) + 1,
+                          date: formatDate(isoToDate(current), locale, { timeZone: "UTC" }),
+                        })
+                      : formatDate(isoToDate(current), locale, { timeZone: "UTC" })}
                   </Text>
+                  {!inTrip && days.length > 0 ? (
+                    <Text variant="caption" color="vermilion">
+                      {[t("itinerary.outside"), canEdit ? t("itinerary.outsideHint") : ""]
+                        .filter(Boolean)
+                        .join(". ")}
+                    </Text>
+                  ) : null}
                   {todays.length > 0 ? (
                     <Text variant="caption">
                       {[
@@ -424,7 +446,7 @@ export default function ItineraryScreen() {
           )}
         </View>
       </ScrollView>
-      {canEdit && current ? (
+      {canEdit && inTrip ? (
         <Fab
           label={t("itinerary.add")}
           onPress={() => router.push(`/trips/${id}/add-place?date=${current}`)}
@@ -444,7 +466,8 @@ export default function ItineraryScreen() {
             tripId={id}
             stop={editing}
             stops={stops}
-            days={days}
+            days={days.length > 0 ? days : outside}
+            numbered={days.length > 0}
             onSaved={(saved) => {
               setState({ kind: "ready", trip, stops: withSaved(stops, saved) });
               // Follow it, so a stop that moved to another day does not seem to vanish.

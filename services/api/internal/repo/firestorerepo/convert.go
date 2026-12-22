@@ -171,9 +171,10 @@ type flexibleDoc struct {
 }
 
 type datesDoc struct {
-	Start    string       `firestore:"start,omitempty"`
-	End      string       `firestore:"end,omitempty"`
-	Flexible *flexibleDoc `firestore:"flexible,omitempty"`
+	Start     string       `firestore:"start,omitempty"`
+	End       string       `firestore:"end,omitempty"`
+	Flexible  *flexibleDoc `firestore:"flexible,omitempty"`
+	PlanStart string       `firestore:"planStart,omitempty"`
 }
 
 type moneyDoc struct {
@@ -225,7 +226,7 @@ func destinationsToDoc(in []model.Destination) []destinationDoc {
 }
 
 func datesToDoc(d model.TripDates) datesDoc {
-	out := datesDoc{Start: d.Start, End: d.End}
+	out := datesDoc{Start: d.Start, End: d.End, PlanStart: d.PlanStart}
 	if d.Flexible != nil {
 		out.Flexible = &flexibleDoc{Days: d.Flexible.Days, Month: d.Flexible.Month}
 	}
@@ -278,7 +279,7 @@ func tripFromDoc(id string, d tripDoc) model.Trip {
 		OwnerUID:             d.OwnerUID,
 		MemberUIDs:           d.MemberUIDs,
 		DestinationCountries: d.DestinationCountries,
-		Dates:                model.TripDates{Start: d.Dates.Start, End: d.Dates.End},
+		Dates:                model.TripDates{Start: d.Dates.Start, End: d.Dates.End, PlanStart: d.Dates.PlanStart},
 		TimeZone:             d.TimeZone,
 		SettlementCurrency:   d.SettlementCurrency,
 		Status:               model.TripStatus(d.Status),

@@ -152,7 +152,8 @@ func (h *handlers) UpdateStop(ctx context.Context, req api.UpdateStopRequestObje
 	}
 	b := req.Body
 	patch := model.StopPatch{StartLocal: b.StartLocal, DurationMin: b.DurationMin, Note: b.Note}
-	if b.Date != nil {
+	// A stop left outside the dates can still be put in order on the day it has.
+	if b.Date != nil && *b.Date != cur.Date {
 		if msg := dateOutsideTrip(trip, *b.Date); msg != "" {
 			return api.UpdateStop400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, msg)}, nil
 		}
@@ -162,8 +163,8 @@ func (h *handlers) UpdateStop(ctx context.Context, req api.UpdateStopRequestObje
 		day = *b.Date
 		patch.Date = b.Date
 	}
-	// The order changes when the stop goes before another, or to a different day.
-	if before := strOr(b.BeforeStopId); before != "" || day != cur.Date {
+	// The order changes when the stop goes before another, or to the end of a day, its own included.
+	if before := strOr(b.BeforeStopId); before != "" || b.Date != nil {
 		order, err := h.orderFor(ctx, req.TripId, day, before, cur.ID)
 		if err != nil {
 			return h.updateStopError(ctx, err)

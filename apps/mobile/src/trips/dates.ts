@@ -22,6 +22,48 @@ export function pickDay(range: DateRange, day: string): DateRange {
   return { start: range.start, end: day };
 }
 
+/** The trip's fixed first and last day, or how many days when they are not fixed. As the API has it. */
+export interface TripDates extends DateRange {
+  flexible?: { days: number; month?: string };
+  /** While the dates are flexible: the first day the trip had when its stops got their days. */
+  planStart?: string;
+}
+
+/**
+ * How many days every stop moves when the trip gets new dates. The server does the moving, in
+ * services/api/internal/model/planmove.go; this says it before saving. Both are tested with the
+ * same cases.
+ */
+export function planShift(from: TripDates, to: DateRange, stopDays: string[]): number {
+  if (!to.start || !to.end) return 0;
+  const within = (a: DateRange, b: DateRange) =>
+    (a.start ?? "") >= (b.start ?? "") && (a.end ?? "") <= (b.end ?? "");
+  // Only longer or shorter at either end: the plan stays where it is.
+  if (from.start && (within(from, to) || within(to, from))) return 0;
+  let start = from.start ?? from.planStart;
+  if (!start) {
+    start = [...stopDays].sort()[0];
+    if (!start || (start >= to.start && start <= to.end)) return 0;
+  }
+  return daysBetween(start, to.start) - 1;
+}
+
+export const addDays = (iso: string, n: number) =>
+  new Date(isoToDate(iso).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The days a plan or journal shows: the trip's own, and the ones outside its dates that still hold
+ * something, so nothing is out of reach after the dates change.
+ */
+export function shownDays({ start, end }: DateRange, used: string[]) {
+  const fixed = start && end ? { start, end } : undefined;
+  const outside = [
+    ...new Set(used.filter((d) => !fixed || d < fixed.start || d > fixed.end)),
+  ].sort();
+  const days = fixed ? daysInRange(fixed.start, fixed.end) : [];
+  return { days, outside, all: [...days, ...outside].sort() };
+}
+
 /** The cells of a month: blanks before day 1 (so the first day lands under its weekday), then every day. */
 export function monthCells(year: number, month: number, firstWeekday: number): (string | null)[] {
   const lead = (new Date(Date.UTC(year, month, 1)).getUTCDay() - firstWeekday + 7) % 7;

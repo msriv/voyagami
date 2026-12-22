@@ -727,6 +727,11 @@ export interface paths {
          * @description Changes only the fields that are sent. Owners and editors can change
          *     details. Only the owner can change `status`; setting it to `past`
          *     archives the trip, and setting it back unarchives it. Nothing is deleted.
+         *
+         *     New `dates` keep the plan. A trip that moves takes its stops with it, so
+         *     day 2 stays day 2. A trip that only gets longer or shorter at either end
+         *     leaves them on their days, and a stop can end up outside the dates.
+         *     Bookings and journal entries always keep their own dates.
          */
         patch: operations["updateTrip"];
         trace?: never;
@@ -2860,6 +2865,11 @@ export interface components {
                 /** @description YYYY-MM, optional. */
                 month?: string;
             };
+            /**
+             * @description YYYY-MM-DD. While the dates are flexible, the first day the trip had
+             *     when its stops got their days. Set by the server; ignored when sent.
+             */
+            planStart?: string;
         };
         /** @enum {string} */
         TripStatus: "draft" | "planned" | "active" | "past";

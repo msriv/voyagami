@@ -3052,6 +3052,10 @@ type TripDates struct {
 		Month *string `json:"month,omitempty"`
 	} `json:"flexible,omitempty"`
 
+	// PlanStart YYYY-MM-DD. While the dates are flexible, the first day the trip had
+	// when its stops got their days. Set by the server; ignored when sent.
+	PlanStart *string `json:"planStart,omitempty"`
+
 	// Start YYYY-MM-DD
 	Start *string `json:"start,omitempty"`
 }

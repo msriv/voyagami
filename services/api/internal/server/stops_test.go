@@ -170,6 +170,12 @@ func TestStopsOrderAndMoveBetweenDays(t *testing.T) {
 	}
 	r.expect(d1, "E", "C", "A", "B", "D")
 
+	// Its own day sent back puts it last.
+	if code := patch(b.Id, `{"date":"`+d1+`"}`); code != 200 {
+		t.Fatalf("to the end of its day: %d", code)
+	}
+	r.expect(d1, "E", "C", "A", "D", "B")
+
 	// Move to another day: lands at the end, then before an existing stop.
 	if code := patch(b.Id, `{"date":"`+d2+`"}`); code != 200 {
 		t.Fatalf("move: %d", code)

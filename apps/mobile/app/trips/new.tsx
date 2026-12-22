@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { track } from "@/analytics/track";
 import { useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { signInErrorKey, useAuth, withDetail } from "@/auth";
@@ -12,10 +12,9 @@ import { PlacePhoto } from "@/photos/PlacePhoto";
 import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { countryName, suggestedDestinations } from "@/trips/destinations";
-import { DateRangePicker } from "@/trips/DateRangePicker";
 import { addFirstJobs } from "@/trips/firstJobs";
 import { StopsField, toDestination, type PickedStop } from "@/trips/StopsField";
-import type { DateRange } from "@/trips/dates";
+import { datesOf, TripDatesField, type When } from "@/trips/TripDatesField";
 import { Button, IconButton, Input, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
@@ -33,8 +32,6 @@ function startingStops(destination: string | undefined): PickedStop[] {
   }
 }
 
-type Mode = "dates" | "flexible";
-
 /** "Asia/Makassar" as people say it: Makassar. */
 const zoneCity = (d: PickedStop) => d.timeZone.split("/").at(-1)?.replace(/_/g, " ") ?? "";
 
@@ -47,9 +44,7 @@ export default function NewTripScreen() {
 
   const { destination } = useLocalSearchParams<{ destination?: string }>();
   const [stops, setStops] = useState<PickedStop[]>(() => startingStops(destination));
-  const [mode, setMode] = useState<Mode>("dates");
-  const [range, setRange] = useState<DateRange>({});
-  const [days, setDays] = useState(7);
+  const [when, setWhen] = useState<When>({ mode: "dates", range: {}, days: 7 });
   const [name, setName] = useState("");
   // Until the person types one, the trip's money follows their home currency.
   const [typedCurrency, setCurrency] = useState<string | undefined>();
@@ -70,12 +65,7 @@ export default function NewTripScreen() {
 
   async function save() {
     const code = currency.trim().toUpperCase();
-    const dates =
-      mode === "flexible"
-        ? { flexible: { days } }
-        : range.start && range.end
-          ? { start: range.start, end: range.end }
-          : undefined;
+    const dates = datesOf(when);
     const problem = !first
       ? t("newTrip.errors.noStops")
       : !dates
@@ -192,85 +182,7 @@ export default function NewTripScreen() {
             ) : null}
           </View>
 
-          <View style={{ gap: 12 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: 8,
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <Text variant="title" heading>
-                {t("newTrip.when")}
-              </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  backgroundColor: colors.white,
-                  borderRadius: 22,
-                  padding: 4,
-                }}
-              >
-                {(["dates", "flexible"] as const).map((m) => (
-                  <Pressable
-                    key={m}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: mode === m }}
-                    hitSlop={4}
-                    onPress={() => setMode(m)}
-                    style={{
-                      minHeight: 40,
-                      paddingHorizontal: 16,
-                      borderRadius: 18,
-                      justifyContent: "center",
-                      backgroundColor: mode === m ? colors.ink : "transparent",
-                    }}
-                  >
-                    <Text variant="bodyStrong" color={mode === m ? "white" : "ink"}>
-                      {t(`newTrip.${m}`)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-            {mode === "dates" ? (
-              <DateRangePicker value={range} onChange={setRange} locale={tag} />
-            ) : (
-              <View
-                style={{ backgroundColor: colors.white, borderRadius: 22, padding: 14, gap: 8 }}
-              >
-                <Text variant="bodyStrong">{t("newTrip.flexibleDays")}</Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <IconButton
-                    accessibilityLabel={t("newTrip.fewerDays")}
-                    variant="secondary"
-                    disabled={days <= 1}
-                    onPress={() => setDays((d) => Math.max(1, d - 1))}
-                  >
-                    <Text variant="title">{"−"}</Text>
-                  </IconButton>
-                  <Text variant="title" accessibilityLiveRegion="polite">
-                    {t("newTrip.daysCount", { count: days })}
-                  </Text>
-                  <IconButton
-                    accessibilityLabel={t("newTrip.moreDays")}
-                    variant="secondary"
-                    onPress={() => setDays((d) => Math.min(60, d + 1))}
-                  >
-                    <Icon name="plus" color={colors.ink} />
-                  </IconButton>
-                </View>
-              </View>
-            )}
-          </View>
+          <TripDatesField value={when} onChange={setWhen} locale={tag} />
 
           <Input
             label={t("newTrip.nameLabel")}

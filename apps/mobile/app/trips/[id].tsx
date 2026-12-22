@@ -1,7 +1,7 @@
 import { formatDate } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -102,9 +102,12 @@ export default function TripScreen() {
 
   useTripChanges(id, () => void load());
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Also on coming back from changing the dates.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   async function change(body: { title?: string; status?: "past" | "planned" }) {
     setBusy(true);
@@ -171,6 +174,7 @@ export default function TripScreen() {
   const archived = trip.status === "past";
   const canEdit = trip.role !== "viewer";
   const photo = cityPhoto(trip.destinations);
+  const openDates = () => router.push(`/trips/${id}/dates`);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.indigo }}>
@@ -240,9 +244,33 @@ export default function TripScreen() {
               <Text color="white">
                 {trip.destinations.map((d) => d.name).join(t("home.listSeparator"))}
               </Text>
-              <Text variant="caption" color="white">
-                {dates}
-              </Text>
+              {canEdit ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("tripDates.changeLabel", { dates })}
+                  onPress={openDates}
+                  style={{
+                    minHeight: 44,
+                    alignSelf: "flex-start",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Icon name="calendar" size={18} color={colors.white} />
+                  <Text
+                    variant="caption"
+                    color="white"
+                    style={{ flexShrink: 1, textDecorationLine: "underline" }}
+                  >
+                    {start && end ? dates : [dates, t("tripDates.set")].join(" · ")}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text variant="caption" color="white">
+                  {dates}
+                </Text>
+              )}
               <SyncStatus onDark onPress={() => router.push(`/trips/${id}/sync`)} />
               {plan === "pass" || plan === "plus" ? (
                 <Text variant="caption" color="white">
@@ -412,8 +440,17 @@ export default function TripScreen() {
                   : setFormError(t("trip.errors.blankName"))
               }
             />
-            {trip.role === "owner" ? (
-              <ListGroup>
+            <ListGroup>
+              <ListRow
+                label={t(start && end ? "tripDates.change" : "tripDates.set")}
+                detail={dates}
+                icon="calendar"
+                onPress={() => {
+                  setMenu(false);
+                  openDates();
+                }}
+              />
+              {trip.role === "owner" ? (
                 <ListRow
                   label={archived ? t("trip.unarchive") : t("trip.archive")}
                   accessibilityLabel={archived ? t("trip.unarchive") : t("trip.archive")}
@@ -422,8 +459,8 @@ export default function TripScreen() {
                   loading={busy}
                   onPress={() => void change({ status: archived ? "planned" : "past" })}
                 />
-              </ListGroup>
-            ) : null}
+              ) : null}
+            </ListGroup>
             {formError ? (
               <Text color="vermilion" accessibilityLiveRegion="polite">
                 {formError}

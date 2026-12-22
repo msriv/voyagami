@@ -158,6 +158,9 @@ type TripDates struct {
 	Start    string // YYYY-MM-DD
 	End      string // YYYY-MM-DD
 	Flexible *FlexibleDates
+	// PlanStart is set only while the dates are flexible: the first day the trip had when its stops
+	// got their days. It lets the plan follow when the trip gets fixed dates again. Storage sets it.
+	PlanStart string
 }
 
 // Budget is the optional trip budget.

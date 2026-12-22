@@ -106,6 +106,33 @@ describe("Ask", () => {
     expect(asks[1]?.body).toMatchObject({ exclude: ["w", "p1", "p2"] });
   });
 
+  it("opens the calendar when the trip has no dates, and adds the places after it", async () => {
+    let dates: object = { flexible: { days: 3 } };
+    const calls = mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "POST /v1/trips/t1/ask/drafts": () => json(200, draft),
+      "GET /v1/trips/t1": () => json(200, { ...trip, role: "owner", dates }),
+      "GET /v1/trips/t1/stops": () => json(200, { stops: [] }),
+      "PATCH /v1/trips/t1": () => {
+        dates = trip.dates;
+        return json(200, { ...trip, dates });
+      },
+      "POST /v1/trips/t1/stops": () => json(201, { id: "s1" }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/ask?idea=rain" });
+    await press("Keep B-52 Lake");
+    await press("Skip Egg coffee stop");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Wild card/ }));
+    await press("Skip Clay village");
+    await press("Add 1 to my trip");
+    expect(await screen.findByText(/Add dates to your trip first/)).toBeTruthy();
+    await press("Set dates");
+    await press("Flexible");
+    await press("Save dates");
+    expect(await screen.findByText("Added 1 place to your trip.")).toBeTruthy();
+    expect(calls.filter((c) => c.key === "POST /v1/trips/t1/stops")).toHaveLength(1);
+  });
+
   it("starts at once from an idea tapped elsewhere, and does not add a place twice after a failure", async () => {
     let fail = true;
     const calls = mockApi({

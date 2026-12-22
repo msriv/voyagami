@@ -19,7 +19,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { PlacePhoto } from "@/photos/PlacePhoto";
-import { daysBetween } from "@/trips/dates";
+import { daysBetween, isoToDate } from "@/trips/dates";
 import { directionsUrl, hasPin } from "@/trips/mapPins";
 import { loadPlan } from "@/trips/plan";
 import { displayTime, placeInDay, type Stop } from "@/trips/stops";
@@ -235,8 +235,12 @@ export default function CommentsScreen() {
 
   const canEdit = trip.role !== "viewer";
   const stop = plan?.stops.find((s) => s.id === stopId);
-  const { start } = trip.dates;
-  const dayNumber = stop && start ? daysBetween(start, stop.date) : 0;
+  const { start, end } = trip.dates;
+  // 0 for a stop on a day outside the trip's dates, or on a trip without any.
+  const dayNumber =
+    stop && start && end && stop.date >= start && stop.date <= end
+      ? daysBetween(start, stop.date)
+      : 0;
   const pin = stop && hasPin(stop) ? stop.place : undefined;
   const canDelete = (c: Comment) => c.authorUid === me || trip.role === "owner";
 
@@ -265,8 +269,9 @@ export default function CommentsScreen() {
           {stop ? (
             <View style={{ gap: 8 }}>
               <Text variant="caption" style={{ fontWeight: "800", letterSpacing: 1 }}>
-                {t("comments.stopLine", {
+                {t(dayNumber > 0 ? "comments.stopLine" : "comments.stopLineDate", {
                   day: dayNumber,
+                  date: formatDate(isoToDate(stop.date), locale, { timeZone: "UTC" }),
                   n: placeInDay(plan?.stops ?? [], stop) + 1,
                 }).toUpperCase()}
               </Text>
