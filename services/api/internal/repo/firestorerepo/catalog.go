@@ -306,10 +306,14 @@ func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]pl
 			continue
 		}
 		m := match{p: d.place(s.Ref.ID), order: -float64(len(d.Photos) + min(len(d.Hours), 1))}
-		// A whole word beats the start of one, so "pho" gives Phở before Phòng.
+		// A whole word beats the start of one, so "pho" gives Phở before Phòng. The
+		// name we show beats the others, so it comes before a "Thành phố" museum.
 		for _, n := range d.Name {
 			if have := fold.Words(n); !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(have, w) }) {
-				m.whole = 1
+				m.whole = max(m.whole, 1)
+				if n == m.p.DisplayName("en") {
+					m.whole = 2
+				}
 			}
 		}
 		if near != nil {
