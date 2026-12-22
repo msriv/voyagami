@@ -101,7 +101,7 @@ func TestStories(t *testing.T) {
 		}
 		answer, _ := json.Marshal([]verdict{
 			{ID: "Q1", Visit: true, Group: "see", Unusual: 2, Hook: "A quiet lake", Story: "Built in 1066."},
-			{ID: "Q2", Visit: true, Group: "see", Unusual: 5, Hook: "A bomber in a pond!", Story: "It fell in 1972 and still lies there."},
+			{ID: "Q2", Visit: true, Group: "see", Unusual: 5, Hook: "a bomber  in a pond!", Story: "It fell in 1972 and still lies there."},
 			{ID: "Q9", Visit: true, Group: "see", Unusual: 5, Hook: "Made up", Story: "Not asked for."},
 		})
 		_ = json.NewEncoder(w).Encode(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]any{"text": string(answer)}}}}}})

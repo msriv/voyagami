@@ -28,11 +28,11 @@ export const hi: Partial_<typeof en> = {
     quick: {
       place: "{{trip}} में जगह जोड़ें",
       booking: "{{trip}} में बुकिंग जोड़ें",
-      todo: "{{trip}} की टू-डू सूची खोलें",
+      todo: "{{trip}} की चेकलिस्ट खोलें",
       expense: "{{trip}} में ख़र्च जोड़ें",
       placeShort: "जगह",
       bookingShort: "बुकिंग",
-      todoShort: "टू-डू",
+      todoShort: "चेकलिस्ट",
       expenseShort: "ख़र्च",
     },
     brand: "voyagami",

@@ -33,7 +33,7 @@ const trip = (role: string) => ({
   role,
 });
 
-describe("Trip to-dos", () => {
+describe("Trip checklist", () => {
   it("lists, ticks, adds and deletes", async () => {
     const calls = mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),
@@ -58,8 +58,8 @@ describe("Trip to-dos", () => {
       }),
     );
 
-    await fireEvent.changeText(screen.getByLabelText("New to-do"), "Buy adapter");
-    await fireEvent.press(screen.getByRole("button", { name: "Add to-do" }));
+    await fireEvent.changeText(screen.getByLabelText("New item"), "Buy adapter");
+    await fireEvent.press(screen.getByRole("button", { name: "Add to the checklist" }));
     expect(await screen.findByRole("checkbox", { name: "Buy adapter" })).toBeTruthy();
     expect(calls.find((c) => c.key === "POST /v1/trips/t1/tasks")?.body).toEqual({
       title: "Buy adapter",
@@ -95,7 +95,7 @@ describe("Trip to-dos", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1" });
     const box = await screen.findByRole("checkbox", { name: "Book SIM" });
     expect(box.props.accessibilityState.disabled).toBe(true);
-    expect(screen.queryByLabelText("New to-do")).toBeNull();
+    expect(screen.queryByLabelText("New item")).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete Book SIM" })).toBeNull();
   });
 });
