@@ -255,8 +255,7 @@ func (h *handlers) ClosePoll(ctx context.Context, req api.ClosePollRequestObject
 		if err != nil {
 			return nil, err
 		}
-		s := stopFrom(created)
-		out.Stop = &s
+		out.Stop = &h.savedStops(ctx, created)[0]
 	}
 	return api.ClosePoll200JSONResponse(out), nil
 }

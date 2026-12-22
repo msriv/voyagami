@@ -131,11 +131,7 @@ func (h *handlers) SetDayOrder(ctx context.Context, req api.SetDayOrderRequestOb
 	if err != nil {
 		return nil, err
 	}
-	out := api.StopList{Stops: make([]api.Stop, len(day))}
-	for i, s := range day {
-		out.Stops[i] = stopFrom(s)
-	}
-	return api.SetDayOrder200JSONResponse(out), nil
+	return api.SetDayOrder200JSONResponse(api.StopList{Stops: h.savedStops(ctx, day...)}), nil
 }
 
 // sameStops reports whether ids lists each stop of the day exactly once.

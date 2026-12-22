@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
@@ -70,28 +71,11 @@ func (h *handlers) ListStops(ctx context.Context, req api.ListStopsRequestObject
 	if err != nil {
 		return nil, err
 	}
-	out := api.StopList{Stops: make([]api.Stop, len(stops))}
-	known := map[string]api.PlaceRef{}
-	for i, s := range stops {
-		out.Stops[i] = stopFrom(s)
-		if s.Place.Custom() || h.catalog == nil {
-			continue
-		}
-		ref, ok := known[s.Place.PlaceID]
-		if !ok {
-			p, err := h.catalog.Get(ctx, s.Place.PlaceID)
-			if err != nil && !errors.Is(err, repo.ErrNotFound) {
-				return nil, err
-			}
-			ref = out.Stops[i].Place
-			if err == nil {
-				ref = catalogRef(p)
-			}
-			known[s.Place.PlaceID] = ref
-		}
-		out.Stops[i].Place = ref
+	out, err := h.fullStops(ctx, stops)
+	if err != nil {
+		return nil, err
 	}
-	return api.ListStops200JSONResponse(out), nil
+	return api.ListStops200JSONResponse(api.StopList{Stops: out}), nil
 }
 
 // CreateStop adds a stop to a day.
@@ -142,7 +126,7 @@ func (h *handlers) CreateStop(ctx context.Context, req api.CreateStopRequestObje
 		h.countPlace(ctx, id.UserID)
 		h.emit(ctx, notify.KindStopAdded, trip.ID, id.UserID)
 	}
-	return api.CreateStop201JSONResponse(stopFrom(created)), nil
+	return api.CreateStop201JSONResponse(h.savedStops(ctx, created)[0]), nil
 }
 
 func (h *handlers) createStopError(ctx context.Context, err error) (api.CreateStopResponseObject, error) {
@@ -198,7 +182,7 @@ func (h *handlers) UpdateStop(ctx context.Context, req api.UpdateStopRequestObje
 	if err != nil {
 		return h.updateStopError(ctx, err)
 	}
-	return api.UpdateStop200JSONResponse(stopFrom(updated)), nil
+	return api.UpdateStop200JSONResponse(h.savedStops(ctx, updated)[0]), nil
 }
 
 func (h *handlers) updateStopError(ctx context.Context, err error) (api.UpdateStopResponseObject, error) {
@@ -340,6 +324,44 @@ func catalogRef(p model.CatalogPlace) api.PlaceRef {
 	return out
 }
 
+// fullStops is stops as people see them: a catalogue place comes with its name, pin and photo.
+// When a lookup fails the stops are still usable, but the places not read hold only their ID.
+func (h *handlers) fullStops(ctx context.Context, stops []model.Stop) ([]api.Stop, error) {
+	out := make([]api.Stop, len(stops))
+	known := map[string]api.PlaceRef{}
+	var failed error
+	for i, s := range stops {
+		out[i] = stopFrom(s)
+		if s.Place.Custom() || h.catalog == nil {
+			continue
+		}
+		ref, ok := known[s.Place.PlaceID]
+		if !ok {
+			ref = out[i].Place
+			p, err := h.catalog.Get(ctx, s.Place.PlaceID)
+			if err == nil {
+				ref = catalogRef(p)
+			} else if !errors.Is(err, repo.ErrNotFound) {
+				failed = err
+			}
+			known[s.Place.PlaceID] = ref
+		}
+		out[i].Place = ref
+	}
+	return out, failed
+}
+
+// savedStops is fullStops for stops just written. A failed place lookup is logged, not returned:
+// the write went through, and an error would have the app try it again.
+func (h *handlers) savedStops(ctx context.Context, stops ...model.Stop) []api.Stop {
+	out, err := h.fullStops(ctx, stops)
+	if err != nil {
+		slog.Default().Error("stop place lookup failed", "requestId", requestIDFrom(ctx), "error", err)
+	}
+	return out
+}
+
+// stopFrom leaves a catalogue place as its ID alone. Answers use fullStops or savedStops.
 func stopFrom(s model.Stop) api.Stop {
 	out := api.Stop{Id: s.ID, TripId: s.TripID, Date: s.Date, Order: s.Order, TimeZone: s.TimeZone}
 	out.Place = placeTo(s.Place)
