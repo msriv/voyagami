@@ -8,6 +8,7 @@ export { useReducedMotion } from "./useReducedMotion";
 export { Card, type CardProps } from "./Card";
 export { Chip, type ChipProps } from "./Chip";
 export { Input, type InputProps } from "./Input";
+export { SearchField, type SearchFieldProps } from "./SearchField";
 export { Sheet, type SheetProps } from "./Sheet";
 export { Toast, type ToastProps } from "./Toast";
 export * from "./motifs";

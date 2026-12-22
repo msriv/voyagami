@@ -12,7 +12,17 @@ import { localStore } from "@/local/store";
 import { useConsent } from "@/privacy/Consent";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { Avatar, Button, Card, IconButton, Input, ScreenHeader, Text } from "@/ui";
+import {
+  Avatar,
+  Button,
+  Card,
+  IconButton,
+  Input,
+  ListGroup,
+  ListRow,
+  ScreenHeader,
+  Text,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 
 const MAX_PHOTOS = 4;
@@ -33,7 +43,8 @@ export default function ShareScreen() {
   const from = useLocalSearchParams<{ text?: string; place?: string }>();
   const [agreed, setAgreed] = useState<boolean | undefined>();
   const [text, setText] = useState((from.text ?? "").slice(0, MAX_TEXT));
-  const [place, setPlace] = useState(from.place ?? "");
+  // Kept in the address, because the location search hands it back that way.
+  const place = from.place ?? "";
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState<"photos" | "uploading" | "checking" | undefined>();
   const [error, setError] = useState<string | undefined>();
@@ -47,10 +58,10 @@ export default function ShareScreen() {
       .catch(() => setAgreed(false));
   }, []);
 
-  // The server copies the name into a draft, so a new name needs a new draft.
+  // The server copies the name and the place into a draft, so a new one needs a new draft.
   useEffect(() => {
     draft.current = undefined;
-  }, [displayName]);
+  }, [displayName, place]);
 
   const changed = () => {
     draft.current = undefined;
@@ -245,17 +256,41 @@ export default function ShareScreen() {
               maxLength={MAX_TEXT}
               multiline
             />
-            <Input
-              label={t("share.placeLabel")}
-              hint={t("share.placeHint")}
-              value={place}
-              editable={busy === undefined}
-              onChangeText={(v) => {
-                changed();
-                setPlace(v);
-              }}
-              maxLength={80}
-            />
+            <View style={{ gap: 6 }}>
+              <Text variant="bodyStrong">{t("share.placeLabel")}</Text>
+              <ListGroup>
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <View style={{ flex: 1 }}>
+                    <ListRow
+                      icon="pin"
+                      label={place || t("share.placeAdd")}
+                      detail={place ? undefined : t("share.placeHint")}
+                      {...(place
+                        ? { accessibilityLabel: t("share.placeChange", { place }), end: <></> }
+                        : null)}
+                      disabled={busy !== undefined}
+                      onPress={() => {
+                        setError(undefined);
+                        router.push("/share-place");
+                      }}
+                    />
+                  </View>
+                  {place ? (
+                    <IconButton
+                      accessibilityLabel={t("share.placeRemove")}
+                      disabled={busy !== undefined}
+                      style={{ marginRight: 6 }}
+                      onPress={() => {
+                        setError(undefined);
+                        router.setParams({ place: "" });
+                      }}
+                    >
+                      <Icon name="close" size={20} color={colors.ink} />
+                    </IconButton>
+                  ) : null}
+                </View>
+              </ListGroup>
+            </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <Avatar seed={avatarSeed} />
               <Text style={{ flex: 1 }}>

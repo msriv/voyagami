@@ -70,6 +70,7 @@ const screens = [
   "/explore",
   "/feed",
   "/share",
+  "/share-place",
   "/plans",
   "/help",
   "/privacy",

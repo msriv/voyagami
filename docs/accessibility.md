@@ -11,6 +11,7 @@
 - Accent (vermilion) buttons use ink text, never white, so contrast passes.
 - `Chip` is a button with `selected` and `disabled` state; selection is also shown by fill and weight, not colour alone.
 - `Input` shows its label above the field (not as a placeholder), sets it as the accessible label, and shows errors in a polite live region with a vermilion border plus text.
+- `SearchField` has no visible label, so it needs one for screen readers.
 - `Sheet` is a modal with a heading, a close button and a tappable backdrop, both labelled; content scrolls so it stays reachable at 200% text. It has no slide animation when reduce motion is on.
 - `Toast` is announced as an alert, lasts 5 seconds by default and always has a labelled dismiss button.
 - Labels for close and dismiss are props, so the caller passes them through i18n.
