@@ -1940,6 +1940,22 @@ export const en = {
     dataNote: "Trips, expenses and journal entries stay in this region.",
     appVersion: "Voyagami",
   },
+  // Test builds only (src/dev/ViewAs.tsx). Not shown to people.
+  viewAs: {
+    section: "Testing",
+    title: "View as",
+    close: "Close",
+    note: "Test people share three sample trips in Hanoi: one without Plus, one with Plus and one with a Trip Pass. Anyone who knows their numbers can open them, so keep them off your real trips.",
+    unsent: "Some of your changes haven't been sent yet. Get back online and send them, then switch.",
+    people: {
+      you: { name: "You", note: "Your own account, with no limits" },
+      viewer: { name: "Crew viewer", note: "Sees every plan, changes nothing" },
+      editor: { name: "Crew editor", note: "Changes plans, but not the crew" },
+      free: { name: "Owner without Plus", note: "Free limits, and Plus offered" },
+      plus: { name: "Owner with Plus", note: "Everything Plus opens" },
+      pass: { name: "Owner with a Trip Pass", note: "Free, but the trip is covered" },
+    },
+  },
   // Dev-only component gallery (VOY-103). Not shown to people.
   gallery: {
     title: "Component gallery",

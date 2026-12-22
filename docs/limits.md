@@ -30,12 +30,14 @@ A refused request answers `403` with `code: "limit_reached"` and `feature` set t
 
 ## Dev
 
-Dev gives each account its own plan. An ordinary dev account has no limits, so the owner can test freely. Three mock accounts stand for one plan each. Sign in with the number and the dev code `123456`:
+Dev gives each account its own plan. An ordinary dev account has no limits, so the owner can test freely. Five test people stand for one way of seeing the app each. The mark is stored on the account (`entitlements/{uid}.devPlan`) and set again each time that person signs in, which also undoes a test purchase. `DEV_PLAN=free` or `DEV_PLAN=plus` still forces every account onto one plan. How to switch between them is in [testing.md](testing.md).
 
-| Number          | Plan                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| +1 555 555 0101 | Free, with the real Free limits and counters                                                                 |
-| +1 555 555 0102 | Plus                                                                                                         |
-| +1 555 555 0103 | Trip Pass: this account is Free, but every trip it is a member of has a Pass, so the crew sees the Pass plan |
+| Number          | Person        | Plan                                                                         |
+| --------------- | ------------- | ---------------------------------------------------------------------------- |
+| +1 555 555 0101 | Owner         | Free, with the real Free limits and counters                                 |
+| +1 555 555 0102 | Owner         | Plus                                                                         |
+| +1 555 555 0103 | Owner         | Trip Pass: Free itself, but every trip this account is on counts as having one |
+| +1 555 555 0104 | Crew editor   | Free                                                                         |
+| +1 555 555 0105 | Crew viewer   | Free                                                                         |
 
-The mark is stored on the account (`entitlements/{uid}.devPlan`) and set again at every sign-in. These numbers are in the fictional 555-01xx range and only work when `APP_ENV` is dev. `DEV_PLAN=free` or `DEV_PLAN=plus` still forces every account onto one plan.
+The numbers are in the fictional 555-01xx range and only work when `APP_ENV` is dev, because no other server has the fixed code.

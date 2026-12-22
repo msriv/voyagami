@@ -1,5 +1,6 @@
 import { regionName } from "@voyagami/locale";
 import { useRouter } from "expo-router";
+import { createElement } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -49,6 +50,14 @@ export default function ProfileScreen() {
             <Icon name="pencil" color={colors.ink} />
           </IconButton>
         </View>
+
+        {/* For testing only. The bundler leaves it out of every other build, and CI checks that. */}
+        {process.env.EXPO_PUBLIC_TEST_PEOPLE === "1"
+          ? createElement(
+              // eslint-disable-next-line @typescript-eslint/no-require-imports
+              (require("@/dev/ViewAs") as typeof import("@/dev/ViewAs")).ViewAs,
+            )
+          : null}
 
         <ListGroup title={t("profile.sectionHome")}>
           <ListRow
