@@ -159,4 +159,9 @@ func TestStories(t *testing.T) {
 	if p := st.places["wd-Q2"]; p.Story == nil || len(p.Photos) > 0 {
 		t.Errorf("stories were not saved before the photos: %+v", p)
 	}
+	goneArticles = append(goneArticles, "Lake")
+	run()
+	if len(st.places) != 0 {
+		t.Errorf("a place on the list of gone ones must go, also when OpenStreetMap has it: %+v", st.places)
+	}
 }
