@@ -32,8 +32,8 @@ func TestPhotonSearch(t *testing.T) {
 	if rs[1].Name != "10 Ly Quoc Su" || rs[1].Address != "Hanoi" {
 		t.Errorf("address only: %+v", rs[1])
 	}
-	if rs[1].Street || !rs[2].Street {
-		t.Errorf("only the last is a street: %+v", rs)
+	if rs[1].Kind != "house" || rs[2].Kind != "street" {
+		t.Errorf("a house, then a street: %+v", rs)
 	}
 	if _, err := (Photon{URL: srv.URL}).Search(context.Background(), "other", nil); err == nil {
 		t.Error("want an error when the server refuses")
@@ -79,7 +79,8 @@ func TestOwnFirst(t *testing.T) {
 func TestOwnFirstPutsTheBestMatchFirst(t *testing.T) {
 	own := &stub{rs: []Result{{Name: "Can Tho Noodles", Lat: 21}}}
 	rest := &stub{rs: []Result{
-		{Name: "Can Tho", Street: true, Lat: 1}, {Name: "Tho Hotel", Lat: 2}, {Name: "Can Tho Bridge", Lat: 3}, {Name: "Cần Thơ", Lat: 4},
+		{Name: "Can Tho", Kind: "street", Lat: 1}, {Name: "Tho Hotel", Lat: 2}, {Name: "Tho Can House", Lat: 3},
+		{Name: "Can Tho Bridge", Lat: 4}, {Name: "Can Tho", Kind: "house", Lat: 5}, {Name: "Cần Thơ", Kind: "city", Lat: 6},
 	}}
 	rs, err := OwnFirst{own, rest}.Search(context.Background(), "can tho", nil)
 	if err != nil {
@@ -89,7 +90,7 @@ func TestOwnFirstPutsTheBestMatchFirst(t *testing.T) {
 	for _, r := range rs {
 		names = append(names, r.Name)
 	}
-	if want := []string{"Cần Thơ", "Can Tho Noodles", "Can Tho Bridge", "Tho Hotel", "Can Tho"}; !slices.Equal(names, want) {
+	if want := []string{"Cần Thơ", "Can Tho Noodles", "Can Tho Bridge", "Can Tho", "Tho Can House", "Tho Hotel", "Can Tho"}; !slices.Equal(names, want) {
 		t.Errorf("got %q, want %q", names, want)
 	}
 }

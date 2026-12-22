@@ -25,7 +25,7 @@ type Result struct {
 	Address  string
 	Lat, Lng float64
 	Category string // one of the stop categories, or empty
-	Street   bool   // a road rather than a place on it
+	Kind     string // what Photon calls it: house, street, city, state and so on
 }
 
 // Near biases results to a point. Nil means no bias.
@@ -125,7 +125,7 @@ func (p Photon) Search(ctx context.Context, q string, near *Near) ([]Result, err
 				parts = append(parts, s)
 			}
 		}
-		rs = append(rs, Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue), Street: pr.Type == "street"})
+		rs = append(rs, Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue), Kind: pr.Type})
 	}
 	return rs, nil
 }
@@ -161,18 +161,22 @@ func (o OwnFirst) Search(ctx context.Context, q string, near *Near) ([]Result, e
 	return found, nil
 }
 
-// rank is lower for a better match: the name that was typed, then a name with
-// every word of it, then the rest. A street comes after every place.
+// rank is lower for a better match: the city or region that was typed, then a
+// name that holds what was typed as it is, then one with every word of it, then
+// the rest. A street comes after every place.
 func rank(words []string, r Result) int {
 	have := fold.Words(r.Name)
-	n := 2
-	if slices.Equal(have, words) {
+	n := 3
+	switch {
+	case slices.Equal(have, words) && slices.Contains([]string{"city", "county", "state", "country"}, r.Kind):
 		n = 0
-	} else if !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(have, w) }) {
+	case strings.Contains(" "+strings.Join(have, " ")+" ", " "+strings.Join(words, " ")+" "):
 		n = 1
+	case !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(have, w) }):
+		n = 2
 	}
-	if r.Street {
-		n += 3
+	if r.Kind == "street" {
+		n += 4
 	}
 	return n
 }
