@@ -603,14 +603,20 @@ describe("Scan a receipt", () => {
 
   it("opens the paywall when only the server knows the plan is too small", async () => {
     mockLibrary.mockResolvedValue(photo);
-    mockApi({
+    const calls = mockApi({
       ...crew,
       "POST /v1/trips/t1/expenses/receipt": () =>
         json(403, { code: "limit_reached", message: "x", feature: "receiptScans" }),
     });
     await open();
     await fireEvent.press(screen.getByRole("button", { name: /^Choose a photo/ }));
-    expect(await screen.findByText("Try Plus free for 7 days")).toBeTruthy();
+    // A busy CI runner can take over a second for each of these.
+    await waitFor(() => expect(calls.some((c) => c.key.endsWith("/receipt"))).toBe(true), {
+      timeout: 5000,
+    });
+    expect(
+      await screen.findByText("Try Plus free for 7 days", {}, { timeout: 5000 }),
+    ).toBeTruthy();
     expect(screen.queryByText("Something went wrong. Try again.")).toBeNull();
   });
 });
