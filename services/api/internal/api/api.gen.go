@@ -2331,6 +2331,24 @@ type Money struct {
 	Currency string `json:"currency"`
 }
 
+// OfflineMap defines model for OfflineMap.
+type OfflineMap struct {
+	CityId    string    `json:"cityId"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Name      string    `json:"name"`
+
+	// Size Bytes.
+	Size int64 `json:"size"`
+
+	// Url Signed link to the file. Works until expiresAt.
+	Url string `json:"url"`
+}
+
+// OfflineMapList defines model for OfflineMapList.
+type OfflineMapList struct {
+	Maps []OfflineMap `json:"maps"`
+}
+
 // OpeningPeriod defines model for OpeningPeriod.
 type OpeningPeriod struct {
 	// Close Closing time. Earlier than `open` means it closes after midnight, on the next day.
@@ -3812,6 +3830,9 @@ type ServerInterface interface {
 	// SetMemberRole Change a member's role
 	// (PATCH /v1/trips/{tripId}/members/{uid})
 	SetMemberRole(w http.ResponseWriter, r *http.Request, tripId string, uid string)
+	// ListOfflineMaps Maps of the trip's cities to keep on the phone
+	// (GET /v1/trips/{tripId}/offline-maps)
+	ListOfflineMaps(w http.ResponseWriter, r *http.Request, tripId string)
 	// ListPolls List polls
 	// (GET /v1/trips/{tripId}/polls)
 	ListPolls(w http.ResponseWriter, r *http.Request, tripId string)
@@ -6578,6 +6599,32 @@ func (siw *ServerInterfaceWrapper) SetMemberRole(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListOfflineMaps operation middleware
+func (siw *ServerInterfaceWrapper) ListOfflineMaps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOfflineMaps(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPolls operation middleware
 func (siw *ServerInterfaceWrapper) ListPolls(w http.ResponseWriter, r *http.Request) {
 
@@ -7523,6 +7570,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/entitlements", wrapper.GetMyEntitlements)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/plans/free", wrapper.GetFreePlanLimits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/entitlements", wrapper.GetTripEntitlements)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/offline-maps", wrapper.ListOfflineMaps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/stays/links", wrapper.ListStayLinks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/stays/clicks", wrapper.RecordStayClick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/recommendations", wrapper.ListRecommendations)
@@ -14323,6 +14371,84 @@ func (response SetMemberRole503JSONResponse) VisitSetMemberRoleResponse(w http.R
 	return err
 }
 
+type ListOfflineMapsRequestObject struct {
+	TripId string `json:"tripId"`
+}
+
+type ListOfflineMapsResponseObject interface {
+	VisitListOfflineMapsResponse(w http.ResponseWriter) error
+}
+
+type ListOfflineMaps200JSONResponse OfflineMapList
+
+func (response ListOfflineMaps200JSONResponse) VisitListOfflineMapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOfflineMaps401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListOfflineMaps401JSONResponse) VisitListOfflineMapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOfflineMaps403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListOfflineMaps403JSONResponse) VisitListOfflineMapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOfflineMaps404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListOfflineMaps404JSONResponse) VisitListOfflineMapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOfflineMaps503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ListOfflineMaps503JSONResponse) VisitListOfflineMapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPollsRequestObject struct {
 	TripId string `json:"tripId"`
 }
@@ -16492,6 +16618,9 @@ type StrictServerInterface interface {
 	// SetMemberRole Change a member's role
 	// (PATCH /v1/trips/{tripId}/members/{uid})
 	SetMemberRole(ctx context.Context, request SetMemberRoleRequestObject) (SetMemberRoleResponseObject, error)
+	// ListOfflineMaps Maps of the trip's cities to keep on the phone
+	// (GET /v1/trips/{tripId}/offline-maps)
+	ListOfflineMaps(ctx context.Context, request ListOfflineMapsRequestObject) (ListOfflineMapsResponseObject, error)
 	// ListPolls List polls
 	// (GET /v1/trips/{tripId}/polls)
 	ListPolls(ctx context.Context, request ListPollsRequestObject) (ListPollsResponseObject, error)
@@ -19280,6 +19409,32 @@ func (sh *strictHandler) SetMemberRole(w http.ResponseWriter, r *http.Request, t
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetMemberRoleResponseObject); ok {
 		if err := validResponse.VisitSetMemberRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOfflineMaps operation middleware
+func (sh *strictHandler) ListOfflineMaps(w http.ResponseWriter, r *http.Request, tripId string) {
+	var request ListOfflineMapsRequestObject
+
+	request.TripId = tripId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListOfflineMaps(ctx, request.(ListOfflineMapsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOfflineMaps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOfflineMapsResponseObject); ok {
+		if err := validResponse.VisitListOfflineMapsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

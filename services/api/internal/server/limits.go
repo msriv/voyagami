@@ -21,6 +21,7 @@ const (
 	msgBestOrderLimit = "The Free plan includes one best-order run per trip. Plus lifts that."
 	msgPhotoLimit     = "The Free plan holds 30 journal photos per trip. Plus lifts that."
 	msgFilesLimit     = "The Free plan holds three files per trip. Plus lifts that."
+	msgOfflineMaps    = "Offline maps are part of Plus."
 	msgImportLimit    = "The Free plan includes five imported bookings per trip. Plus lifts that."
 )
 

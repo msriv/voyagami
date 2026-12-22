@@ -513,6 +513,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trips/{tripId}/offline-maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Maps of the trip's cities to keep on the phone
+         * @description One file per city, made by infra/scripts/render-offline-maps.py, which
+         *     says how to read it. Cities without a map are left out. Any member;
+         *     `limit_reached` with `offlineMaps` when the plan does not include it. The
+         *     maps must be shown with "© OpenStreetMap contributors".
+         */
+        get: operations["listOfflineMaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/{tripId}/stays/links": {
         parameters: {
             query?: {
@@ -3203,6 +3228,22 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        OfflineMapList: {
+            maps: components["schemas"]["OfflineMap"][];
+        };
+        OfflineMap: {
+            cityId: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes.
+             */
+            size: number;
+            /** @description Signed link to the file. Works until expiresAt. */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         SignedLink: {
             url: string;
             /** Format: date-time */
@@ -4376,6 +4417,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listOfflineMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineMapList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
