@@ -33,6 +33,16 @@ func (m *memStore) PutDestination(_ context.Context, d model.CatalogDestination)
 	return nil
 }
 
+func (m *memStore) Places(_ context.Context, ids []string) ([]model.CatalogPlace, error) {
+	var out []model.CatalogPlace
+	for _, id := range ids {
+		if p, ok := m.places[id]; ok {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 type memFiles map[string][]byte
 
 func (m memFiles) Stat(_ context.Context, o string) (int64, string, error) {

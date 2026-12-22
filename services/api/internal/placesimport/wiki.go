@@ -1,6 +1,7 @@
 package placesimport
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -43,7 +44,18 @@ type item struct {
 	file     string   // photo on Commons, without "File:"
 	articles int      // how many Wikipedias write about it
 	names    []string // folded labels
-	lat, lng float64  // only for items found by position
+	labels   map[string]string
+	lat, lng float64 // only for items found by position
+}
+
+// name is the item's English name, else its local one, else its article's title.
+func (it item) name(lang, title string) string {
+	return cmp.Or(it.labels["en"], it.labels[lang], title)
+}
+
+// wikipedia is the address of one language's Wikipedia.
+func (im *Importer) wikipedia(lang string) string {
+	return strings.Replace(im.Wikipedia, "//en.", "//"+lang+".", 1)
 }
 
 // itemsNear lists the Wikidata items around a city, with their positions.
@@ -109,7 +121,9 @@ func (im *Importer) describe(ctx context.Context, found map[string]item, lang st
 			_ = json.Unmarshal(e.Sitelinks, &links)
 			_ = json.Unmarshal(e.Labels, &labels)
 			it.articles = len(links)
-			for _, l := range labels {
+			it.labels = map[string]string{}
+			for lang, l := range labels {
+				it.labels[lang] = l.Value
 				it.names = append(it.names, strings.Join(fold.Words(l.Value), " "))
 			}
 			if p18 := claims.P18; len(p18) > 0 {

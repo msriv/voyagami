@@ -88,6 +88,22 @@ type CatalogPlace struct {
 	Reviews    int
 	PriceLevel int
 	Tags       []string
+	// Articles is how many Wikipedias write about it, which stands in for fame.
+	Articles int
+	// Story is what makes the place worth telling about, nil when we have none.
+	Story *PlaceStory
+}
+
+// PlaceStory is a short true story about a place, told from one open source.
+type PlaceStory struct {
+	Hook    string // one line, without the place's name
+	Text    string
+	Unusual int // 1, a top sight or nothing odd, to 5
+	Source  string
+	URL     string
+	Licence string
+	// Revision is the version of the source it was told from.
+	Revision int64
 }
 
 // DisplayName picks the name in lang, then English, then any name.

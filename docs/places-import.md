@@ -10,18 +10,30 @@ The workflow runs `infra/scripts/import-places-dev.sh`: it builds the API image,
 
 ## Where the data comes from
 
-| Data                                                 | Source                                                                                                                                     | Licence                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Names, positions, addresses, opening hours, cuisines | OpenStreetMap, through Overpass                                                                                                            | ODbL 1.0                                                        |
-| Which photo belongs to a place                       | Wikidata, by the ID on the OpenStreetMap place, or by name within 300 m; for up to 40 sights and activities per city also Commons, by name | CC0                                                             |
-| Photos                                               | Wikimedia Commons, 960 px copies                                                                                                           | per photo; only CC0, CC BY, CC BY-SA and public domain are kept |
-| City photos                                          | The lead photo of a landmark's English Wikipedia article, else of the city's best known place                                              | same                                                            |
+| Data                                                                          | Source                                                                                                                                     | Licence                                                         |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Names, positions, addresses, opening hours, cuisines                          | OpenStreetMap, through Overpass                                                                                                            | ODbL 1.0                                                        |
+| Which photo belongs to a place                                                | Wikidata, by the ID on the OpenStreetMap place, or by name within 300 m; for up to 40 sights and activities per city also Commons, by name | CC0                                                             |
+| Photos                                                                        | Wikimedia Commons, 960 px copies                                                                                                           | per photo; only CC0, CC BY, CC BY-SA and public domain are kept |
+| City photos                                                                   | The lead photo of a landmark's English Wikipedia article, else of the city's best known place                                              | same                                                            |
+| Stories: a hook, two or three sentences and how unusual the place is (1 to 5) | English and local-language Wikipedia, put into words by Gemini                                                                             | CC BY-SA 4.0, with a link to the article                        |
 
-No source needs a key or an account, and none charges. Each field keeps its source and licence, each photo its author, licence and page.
+No source needs a key or an account, and none charges, except Gemini, which writes the stories and costs a little each time it reads an article. Each field keeps its source and licence, each photo its author, licence and page.
 
 ## What it keeps
 
 Up to 520 places per city, the best described first: 200 to eat, 120 to see, 60 to stay, 60 to shop, 40 to do, 40 for nightlife. The same name twice within 150 m counts once. Opening hours it cannot read in full are left out rather than guessed.
+
+Places with a story are kept on top of that.
+
+## Stories
+
+What makes Ask more than a list. For up to 160 Wikipedia articles about places within 10 km of a city's centre, longest first, Gemini reads the start of the article once, at import time, and says whether a traveller can visit, how surprising it is, and what the story is. An article with a photo whose place is not in OpenStreetMap becomes a place of its own (`wd-` and its Wikidata ID).
+
+- The model may use only what the article says. A story with a number, a year or a century that is not in the article is refused, and so is one with a link in it. The import's log shows every story told and refused.
+- One story has one source: the English article, or the local one when it says more than twice as much. The app must show the source and link to it.
+- A place keeps its story until its article changes, so running the import again asks the model only about new and changed articles, and about the ones it turned down.
+- The log's `stories told` line has the tokens.
 
 ## Search by name
 

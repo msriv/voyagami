@@ -64,8 +64,20 @@ type catalogDoc struct {
 	Reviews     int                  `firestore:"reviews"`
 	PriceLevel  int                  `firestore:"priceLevel"`
 	Tags        []string             `firestore:"tags"`
+	Articles    int                  `firestore:"articles,omitempty"`
+	Story       *storyDoc            `firestore:"story,omitempty"`
 	// NameTokens holds the starts of every word of every name, for search.
 	NameTokens []string `firestore:"nameTokens"`
+}
+
+type storyDoc struct {
+	Hook     string `firestore:"hook"`
+	Text     string `firestore:"text"`
+	Unusual  int    `firestore:"unusual"`
+	Source   string `firestore:"source"`
+	URL      string `firestore:"url"`
+	Licence  string `firestore:"licence"`
+	Revision int64  `firestore:"revision"`
 }
 
 type photoDoc struct {
@@ -99,6 +111,7 @@ func (d catalogDoc) place(id string) model.CatalogPlace {
 		ID: id, CityID: d.CityID, Name: d.Name, Lat: d.Location.Lat, Lng: d.Location.Lng, Address: d.Address.Formatted,
 		Group: model.PlaceGroup(d.Group), Categories: d.Categories, CountryCode: d.CountryCode, TimeZone: d.TimeZone,
 		Rating: d.Rating, Reviews: d.Reviews, PriceLevel: d.PriceLevel, Tags: d.Tags,
+		Articles: d.Articles, Story: (*model.PlaceStory)(d.Story),
 	}
 	for _, h := range d.Hours {
 		p.Hours = append(p.Hours, model.OpeningPeriod(h))
@@ -138,7 +151,7 @@ func placeDocFrom(p model.CatalogPlace) catalogDoc {
 		CityID: p.CityID, Name: p.Name, Geohash: geohash.Encode(p.Lat, p.Lng, geohash.MaxPrecision),
 		Group: string(p.Group), Categories: p.Categories, CountryCode: p.CountryCode, TimeZone: p.TimeZone,
 		Rating: p.Rating, Reviews: p.Reviews, PriceLevel: p.PriceLevel, Tags: p.Tags, Provenance: map[string]sourceDoc{},
-		NameTokens: nameTokens(p.Name),
+		NameTokens: nameTokens(p.Name), Articles: p.Articles, Story: (*storyDoc)(p.Story),
 	}
 	d.Location.Lat, d.Location.Lng, d.Address.Formatted = p.Lat, p.Lng, p.Address
 	for _, h := range p.Hours {
@@ -174,6 +187,30 @@ func (c *Catalog) PutPlaces(ctx context.Context, list []model.CatalogPlace) erro
 		}
 	}
 	return nil
+}
+
+// Places reads the places that exist among ids.
+func (c *Catalog) Places(ctx context.Context, ids []string) ([]model.CatalogPlace, error) {
+	refs := make([]*firestore.DocumentRef, len(ids))
+	for i, id := range ids {
+		refs[i] = c.client.Collection(placesCollection).Doc(id)
+	}
+	snaps, err := c.client.GetAll(ctx, refs)
+	if err != nil {
+		return nil, mapErr("read places", err)
+	}
+	var out []model.CatalogPlace
+	for _, s := range snaps {
+		if !s.Exists() {
+			continue
+		}
+		var d catalogDoc
+		if err := s.DataTo(&d); err != nil {
+			return nil, mapErr("decode place", err)
+		}
+		out = append(out, d.place(s.Ref.ID))
+	}
+	return out, nil
 }
 
 // PutDestination creates or replaces a city's Explore card.
