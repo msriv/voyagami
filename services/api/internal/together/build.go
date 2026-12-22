@@ -3,6 +3,7 @@ package together
 import (
 	"cmp"
 	"encoding/xml"
+	"errors"
 	"io"
 	"maps"
 	"math"
@@ -112,7 +113,7 @@ func readDump(r io.Reader) (map[string]article, map[string]string, error) {
 	d := xml.NewDecoder(r)
 	for {
 		tok, err := d.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return articles, redirects, nil
 		}
 		if err != nil {
@@ -259,7 +260,7 @@ func Build(r io.Reader, countryOf func(title string) string, also []string) (*Da
 	with := map[string][]string{}
 	for t, a := range articles {
 		isCountry := countryOf(t) != ""
-		if country[t] == "" || !(goodFor(t) || isCountry || a.kind == "region") {
+		if country[t] == "" || (!goodFor(t) && !isCountry && a.kind != "region") {
 			continue
 		}
 		n := &Node{Title: t, Country: country[t], Lat: a.lat, Lng: a.lng, IsCountry: isCountry}
