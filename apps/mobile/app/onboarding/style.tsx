@@ -205,7 +205,7 @@ function Segmented<K extends string>({
         style={{
           flexDirection: large ? "column" : "row",
           gap: 4,
-          backgroundColor: colors.white,
+          backgroundColor: colors.surface,
           borderRadius: 16,
           padding: 4,
         }}
@@ -225,7 +225,12 @@ function Segmented<K extends string>({
               backgroundColor: value === o.key ? colors.vermilion : "transparent",
             }}
           >
-            <Text variant={value === o.key ? "bodyStrong" : "body"}>{o.label}</Text>
+            <Text
+              variant={value === o.key ? "bodyStrong" : "body"}
+              color={value === o.key ? "night" : "ink"}
+            >
+              {o.label}
+            </Text>
           </Pressable>
         ))}
       </View>

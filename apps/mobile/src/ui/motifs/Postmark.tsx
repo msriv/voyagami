@@ -31,20 +31,20 @@ export function Postmark({ city, date }: PostmarkProps) {
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
       >
-        <Circle cx={28} cy={28} r={22} fill="none" stroke={colors.indigo} strokeWidth={2.5} />
-        <Circle cx={28} cy={28} r={15} fill="none" stroke={colors.indigo} strokeWidth={1.2} />
+        <Circle cx={28} cy={28} r={22} fill="none" stroke={colors.link} strokeWidth={2.5} />
+        <Circle cx={28} cy={28} r={15} fill="none" stroke={colors.link} strokeWidth={1.2} />
         <Path
           d="M50 18 q8 -5 16 0 t16 0 t14 0 M50 28 q8 -5 16 0 t16 0 t14 0 M50 38 q8 -5 16 0 t16 0 t14 0"
           fill="none"
-          stroke={colors.indigo}
+          stroke={colors.link}
           strokeWidth={2}
         />
       </Svg>
       <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Text variant="bodyStrong" color="indigo">
+        <Text variant="bodyStrong" color="link">
           {city}
         </Text>
-        <Text variant="caption" color="indigo">
+        <Text variant="caption" color="link">
           {date}
         </Text>
       </View>

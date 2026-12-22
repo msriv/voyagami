@@ -52,12 +52,12 @@ export function DayTile({
         borderRadius: 18,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: selected ? colors.ink : n ? colors.white : "transparent",
+        backgroundColor: selected ? colors.night : n ? colors.surface : "transparent",
         ...(n ? null : { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.muted }),
         ...pressFeedback(pressed, reduceMotion),
       })}
     >
-      <Text variant="caption" color={selected ? "chipOff" : "muted"} style={{ fontSize: 11 }}>
+      <Text variant="caption" color={selected ? "quiet" : "muted"} style={{ fontSize: 11 }}>
         {formatWeekday(at, locale, UTC).toUpperCase()}
       </Text>
       <Text variant="title" color={selected ? "white" : "ink"} style={{ fontSize: 19 }}>

@@ -37,7 +37,7 @@ export function Fab({ label, icon = "plus", onPress }: FabProps) {
         backgroundColor: colors.vermilion,
         alignItems: "center",
         justifyContent: "center",
-        shadowColor: colors.ink,
+        shadowColor: colors.night,
         shadowOpacity: 0.25,
         shadowRadius: 10,
         shadowOffset: { width: 0, height: 5 },
@@ -45,7 +45,7 @@ export function Fab({ label, icon = "plus", onPress }: FabProps) {
         ...pressFeedback(pressed, reduceMotion),
       })}
     >
-      <Icon name={icon} size={28} color={colors.ink} />
+      <Icon name={icon} size={28} color={colors.night} />
     </Pressable>
   );
 }

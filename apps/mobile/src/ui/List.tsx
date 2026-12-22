@@ -22,7 +22,7 @@ export function ListGroup({ title, children }: { title?: string; children: React
       <View
         style={{
           borderRadius: radius.card,
-          backgroundColor: colors.white,
+          backgroundColor: colors.surface,
           paddingVertical: 4,
           overflow: "hidden",
         }}
@@ -79,7 +79,7 @@ export function ListRow({
   const { colors, hitArea } = useTheme();
   const large = useLargeText();
   const trailing = loading ? (
-    <ActivityIndicator color={colors.indigo} />
+    <ActivityIndicator color={colors.link} />
   ) : (
     (end ??
     (on !== undefined ? (
@@ -88,7 +88,7 @@ export function ListRow({
       <Icon
         name={selected ? "check" : "forward"}
         size={18}
-        color={selected ? colors.indigo : colors.muted}
+        color={selected ? colors.link : colors.muted}
       />
     ) : null))
   );

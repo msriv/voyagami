@@ -29,7 +29,7 @@ export function Seal({ size = 60, accessibilityLabel }: SealProps) {
         <Path
           d="M170 790 C 250 700, 330 700, 392 742"
           fill="none"
-          stroke={colors.gold}
+          stroke={colors.goldBright}
           strokeWidth={18}
           strokeLinecap="round"
           strokeDasharray="0.1 44"

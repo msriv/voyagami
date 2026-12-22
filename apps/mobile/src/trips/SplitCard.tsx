@@ -93,7 +93,7 @@ export function SplitCard({
   const share = (uid: string) => (weight(uid) > 0 && total !== undefined ? each[uid] : undefined);
 
   return (
-    <View style={{ borderRadius: 22, padding: 16, gap: 14, backgroundColor: colors.white }}>
+    <View style={{ borderRadius: 22, padding: 16, gap: 14, backgroundColor: colors.surface }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
         <Text variant="bodyStrong" style={{ flexGrow: 1 }}>
           {t("addExpense.sharedByLabel")}
@@ -120,7 +120,7 @@ export function SplitCard({
                 paddingHorizontal: 13,
                 justifyContent: "center",
                 borderRadius: radius.pill,
-                backgroundColor: m === method ? colors.ink : "transparent",
+                backgroundColor: m === method ? colors.night : "transparent",
               }}
             >
               <Text

@@ -2,7 +2,7 @@ import { useFonts } from "expo-font";
 import { Stack, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AuthProvider, useAuth } from "@/auth";
 import "@/i18n";
@@ -13,7 +13,7 @@ import { AnalyticsSender } from "@/analytics/Analytics";
 import { ConsentProvider } from "@/privacy/Consent";
 import { TourProvider } from "@/tour/Tour";
 import { ProfileProvider } from "@/profile";
-import { fontAssets, ThemeProvider } from "@/theme";
+import { fontAssets, loadLook, ThemeProvider, useTheme, type Look } from "@/theme";
 
 // Shows a render error on screen with Retry and Reset buttons instead of a blank screen.
 export { ErrorScreen as ErrorBoundary } from "@/ErrorScreen";
@@ -23,7 +23,13 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
-  const ready = fontsLoaded || fontError !== null;
+  const [look, setLook] = useState<Look | undefined>();
+  const ready = (fontsLoaded || fontError !== null) && look !== undefined;
+
+  // Read before the first screen, so a dark app never opens with a white flash.
+  useEffect(() => {
+    loadLook().then(setLook, () => setLook("light"));
+  }, []);
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -32,10 +38,10 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <ThemeProvider>
+    <ThemeProvider initial={look}>
       <AuthProvider>
         <ProfileProvider>
-          <StatusBar style="dark" />
+          <Bar />
           <ConsentProvider>
             <AnalyticsSender />
             <PurchasesProvider>
@@ -48,6 +54,10 @@ export default function RootLayout() {
       </AuthProvider>
     </ThemeProvider>
   );
+}
+
+function Bar() {
+  return <StatusBar style={useTheme().scheme === "dark" ? "light" : "dark"} />;
 }
 
 // Signed-in people only reach the tabs; everyone else only reaches sign-in. Nothing shows
@@ -69,11 +79,14 @@ function Screens() {
     previous.current = status;
   }, [status, router]);
 
+  const { colors } = useTheme();
   if (status === "loading") return null;
   const signedIn = status === "signedIn";
   return (
     <PaywallProvider>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.washi } }}
+      >
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="gallery" />

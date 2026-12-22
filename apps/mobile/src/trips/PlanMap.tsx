@@ -66,7 +66,7 @@ export function StopNumber({ n, size = 24 }: { n: number; size?: number }) {
         justifyContent: "center",
       }}
     >
-      <Text variant="caption" color={first ? "ink" : "white"} style={{ fontWeight: "800" }}>
+      <Text variant="caption" color={first ? "night" : "white"} style={{ fontWeight: "800" }}>
         {n}
       </Text>
     </View>

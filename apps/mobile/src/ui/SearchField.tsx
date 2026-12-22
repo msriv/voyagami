@@ -29,7 +29,7 @@ export function SearchField({ label, ...rest }: SearchFieldProps) {
           borderRadius: radius.pill,
           borderWidth: 1,
           borderColor: colors.line,
-          backgroundColor: colors.white,
+          backgroundColor: colors.surface,
           color: colors.ink,
           fontSize: 16,
         }}

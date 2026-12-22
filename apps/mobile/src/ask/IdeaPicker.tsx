@@ -44,13 +44,13 @@ export function IdeaPicker({ onAsk }: { onAsk: (prompt: string) => void }) {
               <Scene
                 name={idea.scene}
                 height={92}
-                ground={colors.white}
+                ground={colors.surface}
                 style={{ backgroundColor: colors[idea.tint] }}
               />
               <View
                 style={{
                   flexGrow: 1,
-                  backgroundColor: colors.white,
+                  backgroundColor: colors.surface,
                   paddingHorizontal: 14,
                   paddingTop: 4,
                   paddingBottom: 14,

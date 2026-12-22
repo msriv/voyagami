@@ -65,9 +65,9 @@ export function Input({
           borderColor: invalid
             ? theme.colors.vermilion
             : focused
-              ? theme.colors.indigo
+              ? theme.colors.link
               : theme.colors.chipOff,
-          backgroundColor: editable ? theme.colors.white : theme.colors.line,
+          backgroundColor: editable ? theme.colors.surface : theme.colors.line,
           color: theme.colors.ink,
           fontFamily: theme.fontFamily.body,
           fontSize: 16,

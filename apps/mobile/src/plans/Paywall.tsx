@@ -41,6 +41,8 @@ const MOMENTS = [
   "topPicks",
   "offlineMaps",
   "askDrafts",
+  "darkMode",
+  "receiptScans",
 ] as const;
 type Moment = (typeof MOMENTS)[number];
 const momentFor = (feature: string): Moment | "default" =>

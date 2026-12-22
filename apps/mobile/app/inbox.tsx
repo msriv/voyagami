@@ -125,7 +125,7 @@ export default function InboxScreen() {
                     borderRadius: radius.card,
                     borderWidth: 2,
                     borderColor: colors.vermilion,
-                    backgroundColor: colors.white,
+                    backgroundColor: colors.surface,
                   }}
                 >
                   <View

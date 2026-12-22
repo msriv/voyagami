@@ -68,8 +68,8 @@ export function TaskSheet({ task, crew, locale, onChange, onRemove, onClose }: T
                     padding: 10,
                     borderRadius: 18,
                     borderWidth: 2,
-                    borderColor: checked ? colors.indigo : "transparent",
-                    backgroundColor: colors.white,
+                    borderColor: checked ? colors.link : "transparent",
+                    backgroundColor: colors.surface,
                   }}
                 >
                   {p.uid ? <Avatar seed={p.seed} size={44} /> : <NobodyFace size={44} />}

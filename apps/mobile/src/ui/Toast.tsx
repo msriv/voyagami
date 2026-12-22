@@ -47,7 +47,7 @@ export function Toast({
         paddingRight: 4,
         paddingVertical: 4,
         borderRadius: theme.radius.button,
-        backgroundColor: tone === "success" ? theme.colors.matcha : theme.colors.ink,
+        backgroundColor: tone === "success" ? theme.colors.matcha : theme.colors.night,
       }}
     >
       <Text

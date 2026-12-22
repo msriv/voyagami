@@ -6,9 +6,9 @@ import { Text } from "@/ui";
 
 import { useSyncStatus, type SyncState } from "./syncStatus";
 
-const dot: Record<SyncState, "matcha" | "gold" | "white" | "vermilion"> = {
-  synced: "matcha",
-  syncing: "gold",
+const dot: Record<SyncState, "matchaBright" | "goldBright" | "white" | "vermilion"> = {
+  synced: "matchaBright",
+  syncing: "goldBright",
   offline: "white",
   attention: "vermilion",
 };

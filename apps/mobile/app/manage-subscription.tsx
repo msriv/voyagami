@@ -152,7 +152,7 @@ export default function ManageSubscriptionScreen() {
             </Text>
           ) : null}
           {sub?.billingIssue ? (
-            <Text variant="bodyStrong" color="gold" accessibilityLiveRegion="polite">
+            <Text variant="bodyStrong" color="goldBright" accessibilityLiveRegion="polite">
               {t("manageSub.billingIssue")}
             </Text>
           ) : null}

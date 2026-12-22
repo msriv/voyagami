@@ -245,7 +245,7 @@ function Finder({ query, onQuery, onChoose, onWrite }: FinderProps) {
           accessibilityLiveRegion="polite"
           style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 }}
         >
-          <ActivityIndicator color={colors.indigo} />
+          <ActivityIndicator color={colors.link} />
           <Text color="muted">{t(link ? "addPlace.link.reading" : "addPlace.search.loading")}</Text>
         </View>
       ) : trouble ? (
@@ -269,7 +269,7 @@ function Finder({ query, onQuery, onChoose, onWrite }: FinderProps) {
                 detail={[r.category ? t(`addPlace.categories.${r.category}`) : "", r.address]
                   .filter(Boolean)
                   .join(" · ")}
-                end={<Icon name="plus" size={18} color={colors.indigo} />}
+                end={<Icon name="plus" size={18} color={colors.link} />}
                 onPress={() => onChoose(r)}
               />
             ))}

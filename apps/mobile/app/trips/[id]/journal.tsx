@@ -338,7 +338,7 @@ function DayEntry({
                   borderRadius: 23,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: m === mood ? colors.vermilion : colors.white,
+                  backgroundColor: m === mood ? colors.vermilion : colors.surface,
                 }}
               >
                 <MoodFace mood={m} />
@@ -354,7 +354,7 @@ function DayEntry({
           ))}
         </View>
       </View>
-      <View style={{ backgroundColor: colors.white, borderRadius: 22, padding: 16, gap: 10 }}>
+      <View style={{ backgroundColor: colors.surface, borderRadius: 22, padding: 16, gap: 10 }}>
         <Input
           label={t("journal.entryLabel")}
           value={text}

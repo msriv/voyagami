@@ -29,7 +29,7 @@ export function Passport({
   const inks = [
     { fill: colors.gold, text: "ink" },
     { fill: colors.matcha, text: "ink" },
-    { fill: colors.ink, text: "white" },
+    { fill: colors.night, text: "white" },
   ] as const;
   return (
     <View style={{ gap: 6 }}>

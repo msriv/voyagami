@@ -139,7 +139,7 @@ export function Deck({
             <Verdict
               word={t("ask.keep")}
               side="left"
-              color={colors.gold}
+              color={colors.goldBright}
               opacity={shown(20, FAR)}
             />
             <Verdict
@@ -165,7 +165,7 @@ export function Deck({
           icon="close"
           word={t("ask.skip")}
           label={t("ask.skipLabel", { name })}
-          fill={colors.white}
+          fill={colors.surface}
           disabled={hidden}
           onPress={() => decide(false)}
         />
@@ -236,7 +236,7 @@ function Behind({ find, photoHeight }: { find: Find; photoHeight: number }) {
         bottom: -16,
         borderRadius: radius.card + 6,
         overflow: "hidden",
-        backgroundColor: find.wildCard ? colors.indigo : colors.white,
+        backgroundColor: find.wildCard ? colors.indigo : colors.surface,
         // A tall card at large text would swing far out to the side.
         transform: [{ scale: 0.95 }, { rotate: large ? "0deg" : "1.6deg" }],
       }}
@@ -271,14 +271,16 @@ function Verdict({
         opacity,
         backgroundColor: color,
         borderWidth: 3,
-        borderColor: colors.ink,
+        borderColor: colors.night,
         borderRadius: 12,
         paddingHorizontal: 16,
         paddingVertical: 6,
         transform: [{ rotate: side === "left" ? "-12deg" : "12deg" }],
       }}
     >
-      <Text variant="display">{word}</Text>
+      <Text variant="display" color="night">
+        {word}
+      </Text>
     </Animated.View>
   );
 }
@@ -323,7 +325,7 @@ function Round({
           justifyContent: "center",
         }}
       >
-        <Icon name={icon} size={28} color={colors.ink} />
+        <Icon name={icon} size={28} color={fill === colors.vermilion ? colors.night : colors.ink} />
       </View>
       <Text variant="caption" color="ink">
         {word}

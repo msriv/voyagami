@@ -127,7 +127,7 @@ export default function TrialEndScreen() {
                     flexBasis: "45%",
                     padding: 16,
                     borderRadius: radius.card,
-                    backgroundColor: i === 0 ? colors.indigo : colors.white,
+                    backgroundColor: i === 0 ? colors.indigo : colors.surface,
                   }}
                 >
                   <Text variant="display" color={i === 0 ? "white" : "ink"}>

@@ -27,7 +27,7 @@ export function DemoStopRow({ stop, compact = false }: { stop: DemoStop; compact
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         borderRadius: radius.card,
         padding: compact ? 10 : 14,
       }}
@@ -45,7 +45,7 @@ export function DemoStopRow({ stop, compact = false }: { stop: DemoStop; compact
         <Icon name={stop.icon} size={compact ? 18 : 22} color={colors.ink} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="caption" style={{ fontWeight: "700", color: colors.indigo }}>
+        <Text variant="caption" style={{ fontWeight: "700", color: colors.link }}>
           {[time, t("demo.minutes", { count: stop.minutes })].join(t("home.listSeparator"))}
         </Text>
         <Text variant="bodyStrong">{name}</Text>
@@ -106,7 +106,7 @@ export function DemoJournal() {
   return (
     <View
       style={{
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         borderRadius: 6,
         padding: 14,
         transform: [{ rotate: "-1.5deg" }],

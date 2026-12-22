@@ -403,7 +403,7 @@ export default function ItineraryScreen() {
                               })
                             }
                           >
-                            <Icon name="chat" size={20} color={colors.indigo} />
+                            <Icon name="chat" size={20} color={colors.link} />
                             {count > 0 ? (
                               <View
                                 style={{
