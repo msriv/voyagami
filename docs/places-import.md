@@ -6,6 +6,8 @@ Fills `places` and `destinations` in Firestore, and the photos in the media buck
 
 GitHub, Actions, **Import places (dev)**, Run workflow. Leave the box empty for every city, or type city IDs such as `hanoi hoi-an`. It is safe to run again: places keep their IDs and each photo is downloaded once.
 
+It also runs by itself every night, see [Every month](#every-month).
+
 The workflow runs `infra/scripts/import-places-dev.sh`: it builds the API image, points the `places-import` Cloud Run job at it, waits, and prints the job's log. **Import places log (dev)** prints it while the job is still running. The job runs as the API's own service account and is not in Terraform.
 
 ## Where the data comes from
@@ -32,9 +34,24 @@ What makes Ask more than a list. For up to 160 Wikipedia articles about places w
 
 - The model may use only what the article says. A story with a number, a year or a century that is not in the article is refused, and so is one with a link in it. The import's log shows every story told and refused.
 - One story has one source: the English article, or the local one when it says more than twice as much. The app must show the source and link to it.
-- A place keeps its story until its article changes, so running the import again asks the model only about new and changed articles, and about the ones it turned down.
+- A place keeps its story until its article changes, so running the import again asks the model only about new and changed articles, and about stories that were refused. If no new story holds up, the old one stays. Articles it turned down, because nobody can visit the place, are kept in `noStories/{cityId}` with their revision. Delete that document after a change to the prompt that should bring some back.
 - A place that was added for its story and turns out to be demolished or closed is hidden from Ask, Nearby and search. Trips that have it keep it. We only know what the article says. When a place is gone and its article is behind, add its title to `goneArticles` in `stories.go`. The log marks stories whose article has a word such as "demolished" in it with `mayBeGone`: check those by hand.
 - The log's `stories told` line has the tokens.
+
+## Every month
+
+Each night at 20:40 UTC the workflow runs the import with `--due 4`: up to four cities whose places are 30 days old, the longest overdue first. That covers our own cities and the ones that loaded because a trip went there. `refreshAt` in `cityLoads/{cityId}` says when a city is next, and any import of it moves that on. A city that fails is tried again after 3 days, and the workflow run turns red.
+
+A refresh brings in new places, photos and stories, and hides what should not be shown any more:
+
+- a place that left OpenStreetMap, which is how a closed one usually looks, or that we no longer take, such as a chain restaurant from an early import;
+- a double: the same place under a second ID.
+
+Hidden means gone from picks, Ask, Nearby and search. Trips that have it keep it, and it comes back if the source does. When more than a fifth of a city's places (and more than five) seem gone, or Overpass says its answer is not complete, nothing is hidden for being gone and the log says `gone places left alone`: look at why, then run that city again.
+
+We only know what OpenStreetMap knows. A cafe that closed and that nobody took off the map stays.
+
+shortcut: four a night is 120 cities a month. Raise the number in the workflow when there are more. GitHub stops schedules in a repository without activity for 60 days.
 
 ## Search by name
 
@@ -64,4 +81,3 @@ While that goes on, picks, things to do and Ask answer `loading: true` in place 
 
 - Foursquare Open Source Places. It moved behind an account and an access token, so it needs one from Mihir.
 - Most cafes and restaurants have no photo, because Wikimedia rarely has one.
-- A schedule, and cleaning up places that disappear from the sources (P1).

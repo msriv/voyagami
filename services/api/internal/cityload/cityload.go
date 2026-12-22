@@ -40,6 +40,11 @@ const (
 	// RetryAfter is how long a failed load rests.
 	RetryAfter = 6 * time.Hour
 
+	// RefreshEvery is how often the places import goes through a city again.
+	RefreshEvery = 30 * 24 * time.Hour
+	// RefreshRetry is when it tries again after a refresh that failed.
+	RefreshRetry = 3 * 24 * time.Hour
+
 	startTimeout = 6 * time.Second
 	loadTimeout  = 55 * time.Minute // inside Cloud Run's hour and Stale
 	nearKm       = 30               // a load this near a trip's area is for that trip

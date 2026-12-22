@@ -2,6 +2,7 @@
 //
 //	places-import                 every city
 //	places-import hanoi hoi-an    only these
+//	places-import --due 4         up to 4 cities not imported for a month
 //
 // It needs GCP_PROJECT, MEDIA_BUCKET, PHOTO_BASE_URL (the API's public address)
 // and VERTEX_LOCATION, where Gemini writes the places' stories. VERTEX_MODEL is optional.
@@ -14,11 +15,13 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"cloud.google.com/go/firestore"
 
 	"github.com/msriv/voyagami/services/api/internal/cities"
+	"github.com/msriv/voyagami/services/api/internal/cityload"
 	"github.com/msriv/voyagami/services/api/internal/media"
 	"github.com/msriv/voyagami/services/api/internal/placesimport"
 	"github.com/msriv/voyagami/services/api/internal/repo/firestorerepo"
@@ -33,8 +36,13 @@ func main() {
 }
 
 func run(ctx context.Context, ids []string) error {
-	list := cities.All
-	if len(ids) > 0 {
+	list, due := cities.All, 0
+	if len(ids) == 2 && ids[0] == "--due" {
+		var err error
+		if due, err = strconv.Atoi(ids[1]); err != nil || due < 1 {
+			return fmt.Errorf("--due %q is not a number of cities", ids[1])
+		}
+	} else if len(ids) > 0 {
 		list = nil
 		for _, id := range ids {
 			c, ok := cities.ByID(id)
@@ -65,5 +73,24 @@ func run(ctx context.Context, ids []string) error {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	im := placesimport.New(firestorerepo.NewCatalog(client), bucket, base, log)
 	im.Gemini = &vertex.Client{Project: project, Location: location, Model: os.Getenv("VERTEX_MODEL"), HTTP: &http.Client{Timeout: time.Minute}}
-	return im.Run(ctx, list)
+	loads := firestorerepo.NewCityLoads(client)
+	if due > 0 {
+		if list, err = loads.Due(ctx, time.Now(), due); err != nil {
+			return err
+		}
+	}
+	var errs []error
+	for _, c := range list {
+		log.Info("city begins", "city", c.ID)
+		// Planned before it starts, so a city that ends the whole run does not hold up the others every night.
+		if c.Radius > 0 {
+			errs = append(errs, loads.RefreshAt(ctx, c.ID, time.Now().Add(cityload.RefreshRetry)))
+		}
+		err := im.Run(ctx, []cities.City{c})
+		if err == nil && c.Radius > 0 {
+			err = loads.RefreshAt(ctx, c.ID, time.Now().Add(cityload.RefreshEvery))
+		}
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }

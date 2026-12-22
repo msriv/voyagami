@@ -2,6 +2,7 @@ package firestorerepo
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -72,5 +73,52 @@ func TestCityLoads(t *testing.T) {
 	}
 	if !claim(80, "a", now.Add(24*time.Hour)) {
 		t.Error("a new day must start at zero")
+	}
+}
+
+func TestCityRefresh(t *testing.T) {
+	client := testClient(t)
+	s, ctx := NewCityLoads(client), testCtx(t)
+	id := fmt.Sprint("t", time.Now().UnixNano())
+	ended := time.Now().UTC()
+	c := cities.City{ID: id, Name: "Porto", CountryCode: "PT", Lang: "pt", TimeZone: "Europe/Lisbon", Lat: 1, Lng: 2, Radius: 9000}
+	if _, err := client.Collection(cityLoadsCollection).Doc(id).Set(ctx, cityLoadDoc{
+		Name: c.Name, CountryCode: c.CountryCode, Lat: c.Lat, Lng: c.Lng, Status: loadReady, EndedAt: ended, TimeZone: c.TimeZone, Radius: c.Radius,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	due := func(id string, at time.Time) *cities.City {
+		t.Helper()
+		list, err := s.Due(ctx, at, 10000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range list {
+			if c.ID == id {
+				return &c
+			}
+		}
+		return nil
+	}
+	month := ended.Add(cityload.RefreshEvery + time.Hour)
+	if due(id, ended.Add(time.Hour)) != nil {
+		t.Error("due right after it loaded")
+	}
+	if got := due(id, month); got == nil || !reflect.DeepEqual(*got, c) {
+		t.Errorf("got %+v, want %+v", got, c)
+	}
+	for _, id := range []string{id, "hanoi"} { // one that loaded, and one of ours, which has no load
+		if err := s.RefreshAt(ctx, id, month.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		if due(id, month) != nil || due(id, month.Add(2*time.Hour)) == nil {
+			t.Errorf("%s is not due when it was planned", id)
+		}
+	}
+	if list, err := s.Due(ctx, month.Add(2*time.Hour), 1); err != nil || len(list) != 1 {
+		t.Errorf("%v %v", list, err)
+	}
+	if ok, err := s.Claim(ctx, c, "a", month); err != nil || ok {
+		t.Errorf("planning a refresh made the city claimable: %v %v", ok, err)
 	}
 }
