@@ -15,6 +15,15 @@ Anyone can search a list of sights. What Ask adds is places most people miss, an
 
 When we hold no places where the trip goes, the answer is an empty draft with `covered: false`, and the model is not called.
 
+## In the app
+
+`apps/mobile/src/ask`. `AskBanner` puts Ask on Home (for the next trip) and at the top of the trip page, for people who can edit. Its ideas open `/trips/{id}/ask?idea=surprise`, which deals the cards at once.
+
+- **Ideas** (`ideas.ts`, words in `en.ts` under `ask.ideas`): six to tap, or the person's own words.
+- **Deck**: one card at a time, swiped right to keep or left to skip. The buttons below do the same, for a screen reader and for anyone who can't swipe. One step back is always possible. The wild card comes last, face down.
+- **Card**: the photo, the story's hook as the title, the story with its source, and why it suits the person. A place without a story shows its name as the title and what kind of place it is. A place without a photo gets a drawing, never another place's photo.
+- **Finds**: what was kept, each with its day, and one button that adds it all. "Deal me more" asks again and leaves out every card seen since the screen was opened.
+
 ## What is true and what is written
 
 | Field   | Where it comes from                                                                                                                                                                            |
