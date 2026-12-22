@@ -153,6 +153,7 @@ func TestAskCoversEveryCityOfTheTrip(t *testing.T) {
 	}
 	cat := &cityCatalog{fakeCatalog{places: []model.NearbyPlace{
 		at("hanoi-plain", "hanoi", model.GroupSee, false), at("hanoi-photo", "hanoi", model.GroupSee, true), at("hanoi-eat", "hanoi", model.GroupEat, false),
+		at("hanoi-eat2", "hanoi", model.GroupEat, false), at("hanoi-shop", "hanoi", model.GroupShop, false),
 		at("hanoi-hotel", "hanoi", model.GroupStay, true), at("hoian-eat", "hoi-an", model.GroupEat, false),
 		told("hanoi-famous", "hanoi", 1, 60), told("hanoi-odd", "hanoi", 4, 2), told("hoian-odd", "hoi-an", 3, 0),
 	}}}
@@ -182,8 +183,8 @@ func TestAskCoversEveryCityOfTheTrip(t *testing.T) {
 	}
 
 	vietnam := trip("Vietnam", "VN")
-	if got := offered(vietnam, "food walk"); got != "hanoi-odd hoian-odd hanoi-famous hanoi-eat hoian-eat hanoi-photo hanoi-plain" {
-		t.Errorf("whole country: %q (stories first, odd before famous, cities and groups mixed, no hotels)", got)
+	if got := offered(vietnam, "food walk"); got != "hanoi-odd hoian-odd hanoi-famous hanoi-eat hoian-eat hanoi-shop hanoi-eat2 hanoi-photo hanoi-plain" {
+		t.Errorf("whole country: %q (stories first, odd before famous, half the rest is food, cities and groups mixed, no hotels)", got)
 	}
 	if p := dr.got.Places; p[0].City != "Hanoi" || p[0].Story != "Hook. Text" || p[0].Unusual != 4 || p[0].Famous || !p[2].Famous {
 		t.Errorf("place %+v", p)

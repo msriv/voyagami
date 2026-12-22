@@ -8,7 +8,7 @@ Anyone can search a list of sights. What Ask adds is places most people miss, an
 
 1. The server picks the places the model may use. If the text names a city we cover, it looks there. Otherwise it looks within 15 km of each area the trip goes to: where its stops are, and its destinations (a destination such as "Vietnam" stands for every city we cover there). Stops are never averaged.
    - Up to 90 places with a **story** (see [places-import.md](places-import.md#stories)), the most unusual first, then those with a photo. How many Wikipedias write about a place counts against it, because that is what famous means.
-   - Up to 40 places without one, an even mix of food, shops, bars, activities and sights. We know little more than their names, so they are for requests about food, drink and shopping.
+   - Up to 40 places without one, half of them food, the rest a mix of shops, bars, activities and sights. We know little more than their names, so they are for requests about food, drink and shopping.
    - Stays, places already in the trip and the IDs in `exclude` (the cards the person has seen) are left out.
 2. It sends those places, how long the trip is, which city it is in on the days that have stops, and the person's text to Gemini on Vertex, through the API's own service account.
 3. The reply is cleaned (`ask.Clean`): only places we offered are kept, each at most once, 10 in all, on days the trip has. One place is the **wild card**, the one the person would least expect.

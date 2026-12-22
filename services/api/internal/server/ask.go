@@ -218,8 +218,8 @@ func cityName(p model.CatalogPlace) string {
 
 // askPlaces picks the places the model may use: around the cities the text
 // names, else around the trip. Places with a story come first, the most unusual
-// ones at the front; the rest are an even mix of what there is to see, eat, do,
-// buy and drink. Stays have their own screen. covered is false when we hold no
+// ones at the front; of the rest, half are places to eat and half a mix of what
+// there is to buy, drink, do and see. Stays have their own screen. covered is false when we hold no
 // places there at all, skipped or not.
 func (h *handlers) askPlaces(ctx context.Context, tripID, prompt string, skip map[string]bool) (out []model.CatalogPlace, covered bool, err error) {
 	var anchors []bestorder.Point
@@ -257,7 +257,8 @@ func (h *handlers) askPlaces(ctx context.Context, tripID, prompt string, skip ma
 		for _, l := range append(byGroup, stories[i]) { // stable, so equally good places stay nearest first
 			slices.SortStableFunc(l, func(a, b model.CatalogPlace) int { return askWorth(b) - askWorth(a) })
 		}
-		plain[i] = interleave(byGroup)
+		// Half of them are food: few places to eat have a story, and food is asked for a lot.
+		plain[i] = interleave([][]model.CatalogPlace{byGroup[0], interleave(byGroup[1:])})
 	}
 	told, rest := interleave(stories), interleave(plain)
 	return append(told[:min(askStories, len(told))], rest[:min(askPlain, len(rest))]...), covered, nil

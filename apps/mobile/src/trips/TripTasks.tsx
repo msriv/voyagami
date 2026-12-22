@@ -19,7 +19,7 @@ type State = { kind: "loading" } | { kind: "ready"; tasks: Task[] } | { kind: "e
 
 const PENDING = "pending-";
 
-/** A trip's to-dos. Ticking and deleting show at once and roll back if the server says no. */
+/** A trip's checklist. Ticking and deleting show at once and roll back if the server says no. */
 export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolean }) {
   const { t } = useTranslation();
   const { colors, radius, hitArea } = useTheme();
@@ -118,6 +118,7 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
       <Text variant="title" heading>
         {t("tasks.heading")}
       </Text>
+      <Text variant="caption">{t("tasks.hint")}</Text>
       {state.kind === "loading" ? <Text color="muted">{t("tasks.loading")}</Text> : null}
       {state.kind === "error" ? (
         <View style={{ gap: 8 }}>

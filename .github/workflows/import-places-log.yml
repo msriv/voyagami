@@ -1,7 +1,7 @@
 name: Import places log (dev)
 
 # Prints what the places import has logged in the last three hours, also while
-# it is still running.
+# it is still running, and how many tokens each Ask used (counts only, never words).
 
 on:
   workflow_dispatch:
@@ -27,3 +27,7 @@ jobs:
           gcloud logging read 'resource.type=cloud_run_job AND resource.labels.job_name=places-import'
           --project voyagami-dev-512208 --freshness 3h --order asc --limit 1000
           --format 'value(timestamp,labels."run.googleapis.com/execution_name",jsonPayload,textPayload)'
+      - run: >-
+          gcloud logging read 'resource.type=cloud_run_revision AND textPayload:"ask draft requestId"'
+          --project voyagami-dev-512208 --freshness 3h --order asc --limit 100
+          --format 'value(textPayload)'
