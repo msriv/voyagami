@@ -45,6 +45,8 @@ export interface ListRowProps {
   icon: IconName;
   /** The colour behind the icon. */
   tint?: string;
+  /** Stands in for the icon, such as a small photo. */
+  start?: ReactNode;
   /** What is set now, under the label. Screen readers hear it too. */
   detail?: string | undefined;
   accessibilityLabel?: string;
@@ -64,6 +66,7 @@ export function ListRow({
   label,
   icon,
   tint,
+  start,
   detail,
   accessibilityLabel,
   selected,
@@ -91,18 +94,20 @@ export function ListRow({
   );
   const content = (
     <>
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 13,
-          backgroundColor: tint ?? colors.matcha,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon name={icon} size={20} color={tint === colors.indigo ? colors.white : colors.ink} />
-      </View>
+      {start ?? (
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 13,
+            backgroundColor: tint ?? colors.matcha,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon name={icon} size={20} color={tint === colors.indigo ? colors.white : colors.ink} />
+        </View>
+      )}
       <View style={{ flex: 1 }}>
         <Text variant="bodyStrong">{label}</Text>
         {detail ? <Text variant="caption">{detail}</Text> : null}
