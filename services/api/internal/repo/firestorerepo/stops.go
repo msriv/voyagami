@@ -51,12 +51,20 @@ func (s *Stops) ref(tripID, stopID string) *firestore.DocumentRef {
 	return s.client.Collection(tripsCollection).Doc(tripID).Collection(stopsCollection).Doc(stopID)
 }
 
-func stopToDoc(st model.Stop) stopDoc {
-	p := placeDoc{Kind: "catalog", PlaceID: st.Place.PlaceID, Name: st.Place.Name, Lat: st.Place.Lat, Lng: st.Place.Lng, Address: st.Place.Address, Category: st.Place.Category}
-	if st.Place.Custom() {
-		p.Kind = "custom"
+func refToDoc(p model.PlaceRef) placeDoc {
+	d := placeDoc{Kind: "catalog", PlaceID: p.PlaceID, Name: p.Name, Lat: p.Lat, Lng: p.Lng, Address: p.Address, Category: p.Category}
+	if p.Custom() {
+		d.Kind = "custom"
 	}
-	return stopDoc{Date: st.Date, Order: st.Order, Place: p, StartLocal: st.StartLocal, DurationMin: st.DurationMin,
+	return d
+}
+
+func refFromDoc(d placeDoc) model.PlaceRef {
+	return model.PlaceRef{PlaceID: d.PlaceID, Name: d.Name, Lat: d.Lat, Lng: d.Lng, Address: d.Address, Category: d.Category}
+}
+
+func stopToDoc(st model.Stop) stopDoc {
+	return stopDoc{Date: st.Date, Order: st.Order, Place: refToDoc(st.Place), StartLocal: st.StartLocal, DurationMin: st.DurationMin,
 		TimeZone: st.TimeZone, Note: st.Note}
 }
 
@@ -67,7 +75,7 @@ func stopFromSnap(snap *firestore.DocumentSnapshot, tripID string) (model.Stop, 
 	}
 	return model.Stop{
 		ID: snap.Ref.ID, TripID: tripID, Date: d.Date, Order: d.Order,
-		Place:      model.PlaceRef{PlaceID: d.Place.PlaceID, Name: d.Place.Name, Lat: d.Place.Lat, Lng: d.Place.Lng, Address: d.Place.Address, Category: d.Place.Category},
+		Place:      refFromDoc(d.Place),
 		StartLocal: d.StartLocal, DurationMin: d.DurationMin, TimeZone: d.TimeZone, Note: d.Note,
 		DeletedAt: d.DeletedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}, nil

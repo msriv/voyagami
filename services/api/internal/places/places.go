@@ -17,11 +17,13 @@ import (
 
 	"github.com/msriv/voyagami/services/api/internal/bestorder"
 	"github.com/msriv/voyagami/services/api/internal/fold"
+	"github.com/msriv/voyagami/services/api/internal/model"
 )
 
 // Result is one match.
 type Result struct {
-	PlaceID  string // set for a place in our catalogue
+	PlaceID  string            // set for a place in our catalogue
+	Photo    *model.PlacePhoto // the one that stands for it, when our catalogue has one
 	Name     string
 	Address  string
 	Lat, Lng float64

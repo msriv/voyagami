@@ -27,7 +27,7 @@ func NewFeed(client *firestore.Client) *Feed { return &Feed{client: client} }
 // and presence are left out: they are private to one person.
 var feedKinds = []string{
 	"members", stopsCollection, tasksCollection, expensesCollection, settlementsCollection,
-	bookingsCollection, pollsCollection, meetPointsCollection, commentsCollection,
+	bookingsCollection, pollsCollection, meetPointsCollection, commentsCollection, savedCollection,
 }
 
 // Watch listens to the trip document and each subcollection. The first

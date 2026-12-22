@@ -2297,6 +2297,9 @@ type PlaceSearchResult struct {
 	Lng      float64                    `json:"lng"`
 	Name     string                     `json:"name"`
 
+	// Photo Only for a place in our catalogue that has one.
+	Photo *CatalogPlacePhoto `json:"photo,omitempty"`
+
 	// PlaceId Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo.
 	PlaceId *string `json:"placeId,omitempty"`
 }
@@ -2627,6 +2630,34 @@ type RecommendationReason string
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
+}
+
+// SavedPlace defines model for SavedPlace.
+type SavedPlace struct {
+	Id   string  `json:"id"`
+	Note *string `json:"note,omitempty"`
+
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
+	Place   PlaceRef  `json:"place"`
+	SavedAt time.Time `json:"savedAt"`
+	SavedBy string    `json:"savedBy"`
+}
+
+// SavedPlaceCreate defines model for SavedPlaceCreate.
+type SavedPlaceCreate struct {
+	Note *string `json:"note,omitempty"`
+
+	// Place A catalogue place by `placeId`, or a pin the person dropped (`name`,
+	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
+	// name, position, address and category.
+	Place PlaceRef `json:"place"`
+}
+
+// SavedPlaceList defines model for SavedPlaceList.
+type SavedPlaceList struct {
+	Places []SavedPlace `json:"places"`
 }
 
 // SessionTokens defines model for SessionTokens.
@@ -3310,6 +3341,9 @@ type ClosePollJSONRequestBody = PollClose
 // VotePollJSONRequestBody defines body for VotePoll for application/json ContentType.
 type VotePollJSONRequestBody = PollVote
 
+// SavePlaceJSONRequestBody defines body for SavePlace for application/json ContentType.
+type SavePlaceJSONRequestBody = SavedPlaceCreate
+
 // RecordSettlementJSONRequestBody defines body for RecordSettlement for application/json ContentType.
 type RecordSettlementJSONRequestBody = SettlementCreate
 
@@ -3633,6 +3667,15 @@ type ServerInterface interface {
 	// ListRecommendations Picks for you in one category
 	// (GET /v1/trips/{tripId}/recommendations)
 	ListRecommendations(w http.ResponseWriter, r *http.Request, tripId string, params ListRecommendationsParams)
+	// ListSavedPlaces List places saved to a trip without a day
+	// (GET /v1/trips/{tripId}/saved)
+	ListSavedPlaces(w http.ResponseWriter, r *http.Request, tripId string)
+	// SavePlace Save a place without a day
+	// (POST /v1/trips/{tripId}/saved)
+	SavePlace(w http.ResponseWriter, r *http.Request, tripId string)
+	// DeleteSavedPlace Take a place off the saved list
+	// (DELETE /v1/trips/{tripId}/saved/{savedId})
+	DeleteSavedPlace(w http.ResponseWriter, r *http.Request, tripId string, savedId string)
 	// ListSettlements List recorded payments
 	// (GET /v1/trips/{tripId}/settlements)
 	ListSettlements(w http.ResponseWriter, r *http.Request, tripId string)
@@ -6601,6 +6644,93 @@ func (siw *ServerInterfaceWrapper) ListRecommendations(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListSavedPlaces operation middleware
+func (siw *ServerInterfaceWrapper) ListSavedPlaces(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSavedPlaces(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SavePlace operation middleware
+func (siw *ServerInterfaceWrapper) SavePlace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SavePlace(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSavedPlace operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSavedPlace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "savedId" -------------
+	var savedId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "savedId", r.PathValue("savedId"), &savedId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "savedId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSavedPlace(w, r, tripId, savedId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSettlements operation middleware
 func (siw *ServerInterfaceWrapper) ListSettlements(w http.ResponseWriter, r *http.Request) {
 
@@ -7166,6 +7296,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}", wrapper.GetTrip)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/trips/{tripId}", wrapper.UpdateTrip)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/activity", wrapper.ListActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/saved", wrapper.ListSavedPlaces)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/saved", wrapper.SavePlace)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/saved/{savedId}", wrapper.DeleteSavedPlace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/tasks", wrapper.ListTasks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/tasks", wrapper.CreateTask)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/tasks/{taskId}", wrapper.DeleteTask)
@@ -14432,6 +14565,222 @@ func (response ListRecommendations503JSONResponse) VisitListRecommendationsRespo
 	return err
 }
 
+type ListSavedPlacesRequestObject struct {
+	TripId string `json:"tripId"`
+}
+
+type ListSavedPlacesResponseObject interface {
+	VisitListSavedPlacesResponse(w http.ResponseWriter) error
+}
+
+type ListSavedPlaces200JSONResponse SavedPlaceList
+
+func (response ListSavedPlaces200JSONResponse) VisitListSavedPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedPlaces401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListSavedPlaces401JSONResponse) VisitListSavedPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedPlaces404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListSavedPlaces404JSONResponse) VisitListSavedPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedPlaces503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ListSavedPlaces503JSONResponse) VisitListSavedPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePlaceRequestObject struct {
+	TripId string `json:"tripId"`
+	Body   *SavePlaceJSONRequestBody
+}
+
+type SavePlaceResponseObject interface {
+	VisitSavePlaceResponse(w http.ResponseWriter) error
+}
+
+type SavePlace201JSONResponse SavedPlace
+
+func (response SavePlace201JSONResponse) VisitSavePlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePlace400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SavePlace400JSONResponse) VisitSavePlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePlace401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SavePlace401JSONResponse) VisitSavePlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePlace404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SavePlace404JSONResponse) VisitSavePlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePlace503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response SavePlace503JSONResponse) VisitSavePlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedPlaceRequestObject struct {
+	TripId  string `json:"tripId"`
+	SavedId string `json:"savedId"`
+}
+
+type DeleteSavedPlaceResponseObject interface {
+	VisitDeleteSavedPlaceResponse(w http.ResponseWriter) error
+}
+
+type DeleteSavedPlace204Response struct {
+}
+
+func (response DeleteSavedPlace204Response) VisitDeleteSavedPlaceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSavedPlace401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteSavedPlace401JSONResponse) VisitDeleteSavedPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedPlace403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteSavedPlace403JSONResponse) VisitDeleteSavedPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedPlace404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteSavedPlace404JSONResponse) VisitDeleteSavedPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedPlace503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response DeleteSavedPlace503JSONResponse) VisitDeleteSavedPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSettlementsRequestObject struct {
 	TripId string `json:"tripId"`
 }
@@ -15759,6 +16108,15 @@ type StrictServerInterface interface {
 	// ListRecommendations Picks for you in one category
 	// (GET /v1/trips/{tripId}/recommendations)
 	ListRecommendations(ctx context.Context, request ListRecommendationsRequestObject) (ListRecommendationsResponseObject, error)
+	// ListSavedPlaces List places saved to a trip without a day
+	// (GET /v1/trips/{tripId}/saved)
+	ListSavedPlaces(ctx context.Context, request ListSavedPlacesRequestObject) (ListSavedPlacesResponseObject, error)
+	// SavePlace Save a place without a day
+	// (POST /v1/trips/{tripId}/saved)
+	SavePlace(ctx context.Context, request SavePlaceRequestObject) (SavePlaceResponseObject, error)
+	// DeleteSavedPlace Take a place off the saved list
+	// (DELETE /v1/trips/{tripId}/saved/{savedId})
+	DeleteSavedPlace(ctx context.Context, request DeleteSavedPlaceRequestObject) (DeleteSavedPlaceResponseObject, error)
 	// ListSettlements List recorded payments
 	// (GET /v1/trips/{tripId}/settlements)
 	ListSettlements(ctx context.Context, request ListSettlementsRequestObject) (ListSettlementsResponseObject, error)
@@ -18687,6 +19045,92 @@ func (sh *strictHandler) ListRecommendations(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRecommendationsResponseObject); ok {
 		if err := validResponse.VisitListRecommendationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSavedPlaces operation middleware
+func (sh *strictHandler) ListSavedPlaces(w http.ResponseWriter, r *http.Request, tripId string) {
+	var request ListSavedPlacesRequestObject
+
+	request.TripId = tripId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSavedPlaces(ctx, request.(ListSavedPlacesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSavedPlaces")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSavedPlacesResponseObject); ok {
+		if err := validResponse.VisitListSavedPlacesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SavePlace operation middleware
+func (sh *strictHandler) SavePlace(w http.ResponseWriter, r *http.Request, tripId string) {
+	var request SavePlaceRequestObject
+
+	request.TripId = tripId
+
+	var body SavePlaceJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SavePlace(ctx, request.(SavePlaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SavePlace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SavePlaceResponseObject); ok {
+		if err := validResponse.VisitSavePlaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSavedPlace operation middleware
+func (sh *strictHandler) DeleteSavedPlace(w http.ResponseWriter, r *http.Request, tripId string, savedId string) {
+	var request DeleteSavedPlaceRequestObject
+
+	request.TripId = tripId
+	request.SavedId = savedId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteSavedPlace(ctx, request.(DeleteSavedPlaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSavedPlace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSavedPlaceResponseObject); ok {
+		if err := validResponse.VisitDeleteSavedPlaceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

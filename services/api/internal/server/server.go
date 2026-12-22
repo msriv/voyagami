@@ -81,6 +81,7 @@ type handlers struct {
 	media         FileStore
 	flights       flightstatus.Provider
 	journal       JournalStore
+	saved         SavedPlaceStore
 	journalPhotos *journalPhotos
 	posts         *posts
 	invites       repo.Invites

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/places"
 )
 
@@ -18,7 +19,7 @@ type fakePlaces struct {
 
 func (f *fakePlaces) Search(_ context.Context, q string, near *places.Near) ([]places.Result, error) {
 	f.near = near
-	return []places.Result{{Name: q, Address: "Hanoi", Lat: 21.03, Lng: 105.85, Category: "food"}}, f.err
+	return []places.Result{{Name: q, Address: "Hanoi", Lat: 21.03, Lng: 105.85, Category: "food", Photo: &model.PlacePhoto{URL: "https://x.test/pho", Attribution: "Someone"}}}, f.err
 }
 
 func TestSearchPlaces(t *testing.T) {
@@ -33,6 +34,9 @@ func TestSearchPlaces(t *testing.T) {
 	var out api.PlaceSearchResults
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 || len(out.Results) != 1 || out.Results[0].Name != "pho" || f.near == nil || f.near.Lat != 21 {
 		t.Fatalf("search: %d %s", rec.Code, rec.Body)
+	}
+	if ph := out.Results[0].Photo; ph == nil || ph.SmallUrl != "https://x.test/pho?size=small" || ph.Attribution != "Someone" {
+		t.Errorf("photo: %s", rec.Body)
 	}
 	if rec := call(h, "GET", "/v1/places/search?q=p", "owner", ""); rec.Code != 400 {
 		t.Errorf("short q: %d", rec.Code)

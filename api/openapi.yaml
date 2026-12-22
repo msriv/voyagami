@@ -1053,6 +1053,87 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/saved:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSavedPlaces
+      tags: [trips]
+      summary: List places saved to a trip without a day
+      description: Newest first. Any member can read.
+      responses:
+        "200":
+          description: The trip's saved places.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedPlaceList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: savePlace
+      tags: [trips]
+      summary: Save a place without a day
+      description: |
+        Any member can save. A trip keeps a place once: saving it again answers
+        the one that is there. A trip holds up to 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedPlaceCreate"
+      responses:
+        "201":
+          description: The saved place.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedPlace"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/saved/{savedId}:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: savedId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteSavedPlace
+      tags: [trips]
+      summary: Take a place off the saved list
+      description: Owners and editors any place, a viewer only what they saved. One that is already gone succeeds.
+      responses:
+        "204":
+          description: Gone.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/trips/{tripId}/tasks:
     parameters:
       - name: tripId
@@ -4559,6 +4640,38 @@ components:
             - $ref: "#/components/schemas/CatalogPlacePhoto"
           readOnly: true
           description: Only when stops are listed, for a catalogue place that has one.
+    SavedPlace:
+      type: object
+      required: [id, place, savedBy, savedAt]
+      properties:
+        id:
+          type: string
+        place:
+          $ref: "#/components/schemas/PlaceRef"
+        note:
+          type: string
+        savedBy:
+          type: string
+        savedAt:
+          type: string
+          format: date-time
+    SavedPlaceList:
+      type: object
+      required: [places]
+      properties:
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedPlace"
+    SavedPlaceCreate:
+      type: object
+      required: [place]
+      properties:
+        place:
+          $ref: "#/components/schemas/PlaceRef"
+        note:
+          type: string
+          maxLength: 2000
     StopFields:
       type: object
       properties:
@@ -5218,6 +5331,10 @@ components:
         placeId:
           type: string
           description: Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo.
+        photo:
+          allOf:
+            - $ref: "#/components/schemas/CatalogPlacePhoto"
+          description: Only for a place in our catalogue that has one.
         name:
           type: string
         address:

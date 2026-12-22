@@ -301,15 +301,17 @@ The API (`/v1/trips/{tripId}/stops`) assigns `order` with `internal/fracindex`: 
 
 ### `trips/{tripId}/saved/{savedId}`
 
-A place a member saved to the trip before it has a day. These feed crew-ranked recommendations.
+A place kept on the trip before it has a day (VOY-266). These will feed crew-ranked recommendations.
 
-| Field     | Type     | Notes                          |
-| --------- | -------- | ------------------------------ |
-| `place`   | PlaceRef |                                |
-| `note`    | string?  |                                |
-| `savedBy` | string   | One save per person per place. |
+| Field     | Type     | Notes                                                                |
+| --------- | -------- | -------------------------------------------------------------------- |
+| `place`   | PlaceRef | A catalogue place keeps our copy of its name and position, as a stop |
+| `note`    | string?  |                                                                      |
+| `savedBy` | string   | Whoever saved it first.                                              |
 
-Write: any member for their own saves.
+The ID is made from the place, so a trip keeps a place once. `GET /v1/trips/{id}/saved` lists them newest first, `POST` saves one (up to 200 a trip) and `DELETE .../saved/{savedId}` takes one off. Putting one on a day is a new stop, after which the app deletes the saved copy.
+
+Write: **server**, for any member. Owners and editors can take off any place, viewers only their own.
 
 ### `trips/{tripId}/bookings/{bookingId}`
 

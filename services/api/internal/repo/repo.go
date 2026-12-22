@@ -355,6 +355,18 @@ type Tasks interface {
 	Delete(ctx context.Context, tripID, taskID string) error
 }
 
+// SavedPlaces stores places on a trip that have no day yet.
+type SavedPlaces interface {
+	// Save keeps a place. One that is there already is returned as it is.
+	Save(ctx context.Context, tripID string, p model.SavedPlace) (model.SavedPlace, error)
+	// List returns a trip's saved places, newest first.
+	List(ctx context.Context, tripID string) ([]model.SavedPlace, error)
+	// Get returns ErrNotFound if it is gone.
+	Get(ctx context.Context, tripID, id string) (model.SavedPlace, error)
+	// Delete removes one. Deleting a missing one is not an error.
+	Delete(ctx context.Context, tripID, id string) error
+}
+
 // Accounts links a phone number to a user without storing the number. The
 // caller passes a keyed hash of the number, never the number itself.
 type Accounts interface {
