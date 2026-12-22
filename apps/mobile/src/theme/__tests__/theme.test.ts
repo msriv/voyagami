@@ -42,6 +42,7 @@ describe("theme", () => {
     ["night", "vermilion"],
     ["goldBright", "indigo"],
     ["goldBright", "night"],
+    ["quiet", "night"],
   ];
   it.each(pairs)("%s reads on %s in both looks", (text, ground) => {
     expect(contrast(lightPalette[text], lightPalette[ground])).toBeGreaterThanOrEqual(4.5);

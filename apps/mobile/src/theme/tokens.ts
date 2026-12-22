@@ -15,6 +15,8 @@ const light = {
   /** Gold and matcha on a dark fill. `gold` and `matcha` are fills under ink text. */
   goldBright: tokens.color.gold,
   matchaBright: tokens.color.matcha,
+  /** Quiet text on `night`. */
+  quiet: tokens.color.chipOff,
 };
 
 export const colors = light;

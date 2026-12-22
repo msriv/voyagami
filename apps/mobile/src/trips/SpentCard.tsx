@@ -42,7 +42,7 @@ export function SpentCard({
     >
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 10 }}>
         <View style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}>
-          <Text variant="caption" color="chipOff">
+          <Text variant="caption" color="quiet">
             {t("money.total")}
           </Text>
           <Text
@@ -55,11 +55,11 @@ export function SpentCard({
           >
             {money(total)}
           </Text>
-          <RateEstimate minor={total} quote={homeRate} color="chipOff" />
+          <RateEstimate minor={total} quote={homeRate} color="quiet" />
           {targetMinor !== undefined && remainingMinor !== undefined ? (
             <Text
               variant="caption"
-              color={overBudget ? "goldBright" : "chipOff"}
+              color={overBudget ? "goldBright" : "quiet"}
               accessibilityLiveRegion="polite"
             >
               {t(overBudget ? "money.budget.over" : "money.budget.left", {

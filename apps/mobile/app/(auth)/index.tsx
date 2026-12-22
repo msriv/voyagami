@@ -47,14 +47,18 @@ export default function WelcomeScreen() {
       <Text
         variant="caption"
         style={{
-          color: key === "keep" ? colors.indigo : key === "live" ? colors.night : colors.ink,
+          color: key === "keep" ? colors.link : key === "live" ? colors.night : colors.ink,
           textTransform: "uppercase",
           letterSpacing: 1,
         }}
       >
         {t(`onboarding.welcome.cards.${key}.label`)}
       </Text>
-      <Text variant="display" style={{ fontSize: 24, lineHeight: 26 }}>
+      <Text
+        variant="display"
+        color={key === "live" ? "night" : "ink"}
+        style={{ fontSize: 24, lineHeight: 26 }}
+      >
         {t(`onboarding.welcome.cards.${key}.text`)}
       </Text>
     </View>
@@ -74,7 +78,7 @@ export default function WelcomeScreen() {
         <View style={{ height: 330, marginTop: 12 }} accessibilityElementsHidden>
           {card("plan", colors.gold, "3%", 40, "-9deg", false)}
           {card("live", colors.vermilion, "34%", 8, "4deg", true)}
-          {card("keep", colors.white, "54%", 128, "-3deg", true)}
+          {card("keep", colors.surface, "54%", 128, "-3deg", true)}
           <View
             style={{
               position: "absolute",

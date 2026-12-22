@@ -241,7 +241,7 @@ export default function CrewScreen() {
                 <Text variant="bodyStrong" style={{ fontSize: 14, textAlign: "center" }}>
                   {m.uid === me ? t("crew.you", { name }) : name}
                 </Text>
-                <Text variant="caption" color={manage ? "indigo" : "muted"}>
+                <Text variant="caption" color={manage ? "link" : "muted"}>
                   {t(`trip.roles.${m.role}`)}
                 </Text>
               </Pressable>

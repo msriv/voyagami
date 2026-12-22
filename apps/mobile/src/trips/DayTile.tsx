@@ -57,7 +57,7 @@ export function DayTile({
         ...pressFeedback(pressed, reduceMotion),
       })}
     >
-      <Text variant="caption" color={selected ? "chipOff" : "muted"} style={{ fontSize: 11 }}>
+      <Text variant="caption" color={selected ? "quiet" : "muted"} style={{ fontSize: 11 }}>
         {formatWeekday(at, locale, UTC).toUpperCase()}
       </Text>
       <Text variant="title" color={selected ? "white" : "ink"} style={{ fontSize: 19 }}>

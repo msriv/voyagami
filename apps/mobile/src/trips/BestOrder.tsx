@@ -6,7 +6,7 @@ import type { components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
-import { colors as tokens, useTheme } from "@/theme";
+import { useTheme } from "@/theme";
 import { Button, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
@@ -29,7 +29,7 @@ interface Props {
 export function BestOrder({ tripId, date, stops, onStops }: Props) {
   const { t } = useTranslation();
   const { api } = useAuth();
-  const { hitArea, radius } = useTheme();
+  const { colors, hitArea, radius } = useTheme();
   const [suggestion, setSuggestion] = useState<Suggestion | undefined>();
   const [undoTo, setUndoTo] = useState<string[] | undefined>();
   const [busy, setBusy] = useState(false);
@@ -119,11 +119,11 @@ export function BestOrder({ tripId, date, stops, onStops }: Props) {
           minHeight: hitArea.min,
           paddingHorizontal: 14,
           borderRadius: radius.pill,
-          backgroundColor: tokens.gold,
+          backgroundColor: colors.gold,
           opacity: busy ? 0.5 : 1,
         }}
       >
-        <Icon name="route" size={18} color={tokens.ink} />
+        <Icon name="route" size={18} color={colors.ink} />
         <Text variant="caption" color="ink" style={{ flexShrink: 1, fontWeight: "800" }}>
           {[t("itinerary.best.title"), saves ? t("itinerary.best.saves", { minutes: saves }) : ""]
             .filter(Boolean)
@@ -151,7 +151,7 @@ export function BestOrder({ tripId, date, stops, onStops }: Props) {
         onClose={() => setSuggestion(undefined)}
         title={t("itinerary.best.title")}
         closeLabel={t("itinerary.best.close")}
-        closeIcon={<Icon name="close" color={tokens.ink} />}
+        closeIcon={<Icon name="close" color={colors.ink} />}
       >
         {suggestion ? (
           <View style={{ gap: 12, paddingBottom: 12 }}>
