@@ -8,7 +8,7 @@ const mockUpload = jest.fn();
 jest.mock("expo-file-system", () => ({
   UploadType: { BINARY_CONTENT: 0 },
   File: class {
-    static pickFileAsync = () =>
+    static pickFileAsync = (): Promise<unknown> =>
       Promise.resolve({
         canceled: false,
         result: { uri: "file:///t.pdf", name: "ticket.pdf", size: 5000 },
@@ -148,7 +148,7 @@ describe("Tickets on a booking", () => {
         json(200, { url: "https://download.test/f1", expiresAt: "2099-01-01T00:00:00Z" }),
       [`DELETE ${files}/f1`]: () => json(204),
     });
-    const browser = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const browser = jest.spyOn(Linking, "openURL").mockResolvedValue();
     await openBooking();
     await addPdf();
     await fireEvent.press(await screen.findByRole("button", { name: /^ticket\.pdf/ }));
