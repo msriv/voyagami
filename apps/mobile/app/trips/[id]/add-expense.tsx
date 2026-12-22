@@ -12,6 +12,7 @@ import { useAuth } from "@/auth";
 import { pickPhotos, RECEIPT_LONGEST } from "@/feed/photos";
 import { newId, queueExpense } from "@/local/offlineHook";
 import { useTranslation } from "@/i18n";
+import { usePlanGate } from "@/plans/usePlanGate";
 import { useConsent } from "@/privacy/Consent";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
@@ -90,6 +91,7 @@ export default function AddExpenseScreen() {
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const { choices } = useConsent();
+  const scanning = usePlanGate("receiptScans", id);
   const [scan, setScan] = useState<"closed" | "open" | "reading" | "done">("closed");
   const [lines, setLines] = useState<ReceiptLine[] | undefined>();
 
@@ -293,7 +295,7 @@ export default function AddExpenseScreen() {
                 )}
                 loading={scan === "reading"}
                 selected={scan === "done"}
-                onPress={() => setScan(scan === "open" ? "closed" : "open")}
+                onPress={() => scanning.run(() => setScan(scan === "open" ? "closed" : "open"))}
               />
               {scan === "open" ? (
                 <ListRow

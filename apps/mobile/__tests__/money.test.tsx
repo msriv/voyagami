@@ -583,7 +583,25 @@ describe("Scan a receipt", () => {
     expect(await screen.findByText(/couldn't read a receipt/)).toBeTruthy();
   });
 
-  it("opens the paywall on Free", async () => {
+  it("opens the paywall before the photo when the plan is known to be too small", async () => {
+    mockApi({
+      ...crew,
+      "GET /v1/trips/t1/entitlements": () =>
+        json(200, {
+          plan: "free",
+          features: { receiptScans: { allowed: false, limit: 0, used: 0, needsPlus: true } },
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
+    const scan = await screen.findByRole("button", { name: /^Scan a receipt/ });
+    await waitFor(async () => {
+      await fireEvent.press(scan);
+      expect(screen.getByText("Try Plus free for 7 days")).toBeTruthy();
+    });
+    expect(screen.queryByText("Take a photo")).toBeNull();
+  });
+
+  it("opens the paywall when only the server knows the plan is too small", async () => {
     mockLibrary.mockResolvedValue(photo);
     mockApi({
       ...crew,
