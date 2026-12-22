@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/bestorder"
 	"github.com/msriv/voyagami/services/api/internal/countries"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/places"
@@ -102,10 +103,9 @@ func (h *handlers) SearchDestinations(ctx context.Context, req api.SearchDestina
 	return api.SearchDestinations200JSONResponse(out), nil
 }
 
-// DestinationSuggester lists places people visit on the same trip as a
-// destination. together.Guide implements it.
+// DestinationSuggester lists places that go with the ones a trip already has. together.Guide implements it.
 type DestinationSuggester interface {
-	With(name, country string, lat, lng float64) []together.Place
+	Suggest(picked []together.Pick, gaps []together.Gap) []together.Place
 	Photo(name string) (together.Photo, bool)
 }
 
@@ -115,7 +115,7 @@ func WithDestinationSuggestions(s DestinationSuggester, photoBase string, copier
 	return func(h *handlers) { h.together, h.photoBase, h.copier = s, strings.TrimSuffix(photoBase, "/"), copier }
 }
 
-// SuggestDestinations lists places that go well with a destination.
+// SuggestDestinations lists places that go with the ones a trip already has.
 func (h *handlers) SuggestDestinations(ctx context.Context, req api.SuggestDestinationsRequestObject) (api.SuggestDestinationsResponseObject, error) {
 	if _, err := identity(ctx, "SuggestDestinations"); err != nil {
 		return nil, err
@@ -123,17 +123,34 @@ func (h *handlers) SuggestDestinations(ctx context.Context, req api.SuggestDesti
 	if h.together == nil {
 		return api.SuggestDestinations503JSONResponse{UnavailableJSONResponse: api.UnavailableJSONResponse(errBody(ctx, codeUnavailable, "Suggestions are not available right now."))}, nil
 	}
-	p := req.Params
-	var lat, lng float64
-	if p.Lat != nil && p.Lng != nil {
-		lat, lng = *p.Lat, *p.Lng
+	bad := func(msg string) (api.SuggestDestinationsResponseObject, error) {
+		return api.SuggestDestinations400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, msg)}, nil
 	}
-	// Written so that NaN fails too.
-	if n := utf8.RuneCountInString(p.Name); n < 1 || n > 100 || len(p.CountryCode) != 2 || !(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) { //nolint:staticcheck // De Morgan would let NaN through
-		return api.SuggestDestinations400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "name must be 1 to 100 characters, countryCode two letters, lat from -90 to 90 and lng from -180 to 180.")}, nil
+	if req.Body == nil || len(req.Body.Destinations) < 1 || len(req.Body.Destinations) > 30 || (req.Body.Gaps != nil && len(*req.Body.Gaps) > 30) {
+		return bad("destinations must hold 1 to 30 places, and gaps at most 30.")
+	}
+	var picked []together.Pick
+	for _, d := range req.Body.Destinations {
+		p := together.Pick{Name: d.Name, Country: d.CountryCode}
+		if d.Lat != nil && d.Lng != nil {
+			p.Lat, p.Lng = *d.Lat, *d.Lng
+		}
+		if n := utf8.RuneCountInString(p.Name); n < 1 || n > 100 || len(p.Country) != 2 || !onEarth(p.Lat, p.Lng) {
+			return bad("Each destination needs a name of 1 to 100 characters, a countryCode of two letters, lat from -90 to 90 and lng from -180 to 180.")
+		}
+		picked = append(picked, p)
+	}
+	var gaps []together.Gap
+	if req.Body.Gaps != nil {
+		for _, g := range *req.Body.Gaps {
+			if !onEarth(g.From.Lat, g.From.Lng) || !onEarth(g.To.Lat, g.To.Lng) {
+				return bad("In gaps, lat must be from -90 to 90 and lng from -180 to 180.")
+			}
+			gaps = append(gaps, together.Gap{From: bestorder.Point{Lat: g.From.Lat, Lng: g.From.Lng}, To: bestorder.Point{Lat: g.To.Lat, Lng: g.To.Lng}})
+		}
 	}
 	out := api.SuggestDestinations200JSONResponse{Suggestions: []api.DestinationSuggestion{}}
-	for _, f := range h.together.With(p.Name, p.CountryCode, lat, lng) {
+	for _, f := range h.together.Suggest(picked, gaps) {
 		zone, err := places.ZoneAt(f.Country, f.Lat, f.Lng)
 		if err != nil {
 			return nil, err
@@ -153,6 +170,9 @@ func (h *handlers) SuggestDestinations(ctx context.Context, req api.SuggestDesti
 	}
 	return out, nil
 }
+
+// onEarth is written so that NaN fails too.
+func onEarth(lat, lng float64) bool { return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 }
 
 // ResolvePlaceLink reads a pin out of a pasted maps link.
 func (h *handlers) ResolvePlaceLink(ctx context.Context, req api.ResolvePlaceLinkRequestObject) (api.ResolvePlaceLinkResponseObject, error) {

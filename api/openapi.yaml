@@ -2389,45 +2389,50 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
   /v1/destinations/suggestions:
-    get:
+    post:
       operationId: suggestDestinations
       tags: [places]
-      summary: Places people visit on the same trip as a destination
+      summary: Places that go with the ones a trip already has
       description: |
-        Where to go next from a city, the known places in its region, and the
-        best known ones in its country, from Wikivoyage. For a country, which has
-        no `lat` and `lng`, its cities and other destinations. Places in the
-        same country come first; neighbouring countries fill up only when it has
-        few. The app must credit Wikivoyage (CC BY-SA 4.0). Any signed-in person
-        can ask. The first answer for a destination takes a few seconds, and
-        later ones are kept.
-      parameters:
-        - name: name
-          in: query
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 100
-        - name: countryCode
-          in: query
-          required: true
-          schema:
-            type: string
-            pattern: "^[A-Z]{2}$"
-        - name: lat
-          in: query
-          schema:
-            type: number
-            format: double
-        - name: lng
-          in: query
-          schema:
-            type: number
-            format: double
+        For one destination, the places people visit on the same trip, from
+        Wikivoyage; for a country, its own best known places. For several, those
+        near them or on the way from one to the next come first, above all where
+        the plan has empty days (`gaps`). Every place is in one of the trip's
+        countries, unless a country is too small to have six places of its own;
+        no country counts more than another. The app must credit Wikivoyage
+        (CC BY-SA 4.0). Any signed-in person can ask, and nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destinations]
+              properties:
+                destinations:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    $ref: "#/components/schemas/Destination"
+                gaps:
+                  type: array
+                  maxItems: 30
+                  description: |
+                    For each run of days with nothing planned, where the plan is
+                    before it and after it. Both are the same place at the start
+                    or the end of the trip.
+                  items:
+                    type: object
+                    required: [from, to]
+                    properties:
+                      from:
+                        $ref: "#/components/schemas/LatLng"
+                      to:
+                        $ref: "#/components/schemas/LatLng"
       responses:
         "200":
-          description: Up to 12 places, best first. Empty when nothing is written about it.
+          description: Up to 15 places, best first. Empty when nothing is written about them.
           content:
             application/json:
               schema:
@@ -4791,6 +4796,16 @@ components:
           description: |
             True for a country with more than one time zone. `timeZone` is then
             the one at its middle, so tell the person.
+    LatLng:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
     DestinationSuggestionList:
       type: object
       required: [suggestions]

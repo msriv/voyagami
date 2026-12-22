@@ -21,6 +21,7 @@ import {
   suggestedDestinations,
   type Destination,
 } from "./destinations";
+import type { Gap } from "./gaps";
 import { useNextPlaces } from "./useNextPlaces";
 
 /** `severalTimeZones` marks a country whose `timeZone` is only the one at its middle. */
@@ -36,12 +37,14 @@ export function toDestination(stop: PickedStop): Destination {
 export interface StopsFieldProps {
   stops: PickedStop[];
   onChange: (stops: PickedStop[]) => void;
+  /** Empty days in the plan, whose surroundings are suggested first. */
+  gaps?: Gap[] | undefined;
   /** Scroll it up here, so the results stay clear of the keyboard. */
   onFocus: () => void;
 }
 
 /** Where a trip goes: one box that holds the stops picked so far and searches for the next one. */
-export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
+export function StopsField({ stops, onChange, gaps, onFocus }: StopsFieldProps) {
   const { t } = useTranslation();
   const { colors, fontFamily, hitArea } = useTheme();
   const cityPhoto = useCityPhotos();
@@ -52,7 +55,16 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
 
   const q = query.trim().toLowerCase();
   const picked = (d: Destination) => stops.some((s) => sameDestination(s, d));
-  const { next, loading, fromGuide } = useNextPlaces(stops);
+  const { next, loading, from } = useNextPlaces(stops, gaps);
+  const hint = {
+    start: "newTrip.destinationHint",
+    style: "newTrip.styleHint",
+    guide: gaps?.length
+      ? "newTrip.gapsHint"
+      : stops.length > 1
+        ? "newTrip.alongHint"
+        : "newTrip.nextHint",
+  } as const;
   const row = useRef<ComponentRef<typeof ScrollView>>(null);
   const suggested = next.map(({ destination, photo }) => ({
     ...destination,
@@ -176,11 +188,7 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
         </>
       ) : (
         <>
-          {suggested.length > 0 || loading ? (
-            <Text color="muted">
-              {t(fromGuide ? "newTrip.nextHint" : "newTrip.destinationHint")}
-            </Text>
-          ) : null}
+          {suggested.length > 0 || loading ? <Text color="muted">{t(hint[from])}</Text> : null}
           {loading && suggested.length === 0 ? (
             <ActivityIndicator
               accessibilityLabel={t("newTrip.nextLoading")}
@@ -221,7 +229,7 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
               </Pressable>
             ))}
           </ScrollView>
-          {fromGuide && suggested.length > 0 ? (
+          {from === "guide" && suggested.length > 0 ? (
             <Text variant="caption" style={{ textAlign: "center" }}>
               {t("newTrip.nextCredit")}
             </Text>

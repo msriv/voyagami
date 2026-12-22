@@ -30,13 +30,22 @@ for q in reyk bali santorini goa indonesia "new york"; do
     jq -r --arg q "$q" '"trip to \($q): " + ([.destinations[:4][] | "\(.destination.name) (\(.area // "")), \(.destination.timeZone), \(.destination.localCurrency // "?")\(if .severalTimeZones then ", several zones" else "" end)"] | join("; "))'
 done
 
-for q in "Tokyo JP" "Hokkaido JP 43.4 142.9" "Japan JP" "Lisbon PT" "Bengaluru IN" "Thailand TH" "Singapore SG 1.35 103.8"; do
-  read -r name country lat lng <<<"$q"
-  answer="$(want "next places" 200 "$(call GET "/v1/destinations/suggestions?name=$name&countryCode=$country${lat:+&lat=$lat&lng=$lng}")")"
-  jq -r --arg q "$name" '"with \($q): " + ([.suggestions[] | "\(.destination.name)\(if .photo then "" else " (no photo here)" end)"] | join(", "))' <<<"$answer"
+dest() { printf '{"name":"%s","countryCode":"%s","timeZone":"Asia/Tokyo"%s}' "$1" "$2" "${3:+,\"lat\":$3,\"lng\":$4}"; }
+next_places() { # what destinations [gaps]
+  answer="$(want "next places" 200 "$(call POST /v1/destinations/suggestions "{\"destinations\":[$2],\"gaps\":[${3:-}]}")")"
+  jq -r --arg q "$1" '"with \($q): " + ([.suggestions[] | "\(.destination.name)\(if .photo then "" else " (no photo here)" end)"] | join(", "))' <<<"$answer"
   photo="$(jq -r 'first(.suggestions[].photo | values | .smallUrl) // empty' <<<"$answer")"
   if [ -n "$photo" ]; then curl -sS --max-time 60 -o /dev/null -w '  first photo: HTTP %{http_code}, %{size_download} bytes, %{time_total} s\n' "$photo"; fi
-done
+}
+tokyo="$(dest Tokyo JP)" hokkaido="$(dest Hokkaido JP 43.4 142.9)" hanoi="$(dest Hanoi VN)"
+next_places Tokyo "$tokyo"
+next_places Japan "$(dest Japan JP)"
+next_places Lisbon "$(dest Lisbon PT)"
+next_places Bengaluru "$(dest Bengaluru IN)"
+next_places Singapore "$(dest Singapore SG 1.35 103.8)"
+next_places "Tokyo and Hokkaido" "$tokyo,$hokkaido"
+next_places "Tokyo, Hokkaido and Hanoi" "$tokyo,$hokkaido,$hanoi"
+next_places "Tokyo and Hanoi, with days empty from Hanoi to Hue" "$tokyo,$hanoi" '{"from":{"lat":21.03,"lng":105.85},"to":{"lat":16.46,"lng":107.59}}'
 
 want "rates" 200 "$(call GET '/v1/rates?from=INR&to=VND')" |
   jq -r '"one rupee: \(.rate.numerator / .rate.denominator * 100) dong, for \(.asOf), read \(.fetchedAt)"'

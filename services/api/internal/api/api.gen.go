@@ -2175,6 +2175,12 @@ type JournalWriteMood string
 // JournalWriteVisibility Defaults to crew. Private means only the author can read it.
 type JournalWriteVisibility string
 
+// LatLng defines model for LatLng.
+type LatLng struct {
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	// AvatarSeed The phone draws the person's avatar from this. It is the same for one person everywhere, and their account ID cannot be read from it.
@@ -3324,12 +3330,17 @@ type SearchDestinationsParams struct {
 	Q string `form:"q" json:"q"`
 }
 
-// SuggestDestinationsParams defines parameters for SuggestDestinations.
-type SuggestDestinationsParams struct {
-	Name        string   `form:"name" json:"name"`
-	CountryCode string   `form:"countryCode" json:"countryCode"`
-	Lat         *float64 `form:"lat,omitempty" json:"lat,omitempty"`
-	Lng         *float64 `form:"lng,omitempty" json:"lng,omitempty"`
+// SuggestDestinationsJSONBody defines parameters for SuggestDestinations.
+type SuggestDestinationsJSONBody struct {
+	Destinations []Destination `json:"destinations"`
+
+	// Gaps For each run of days with nothing planned, where the plan is
+	// before it and after it. Both are the same place at the start
+	// or the end of the trip.
+	Gaps *[]struct {
+		From LatLng `json:"from"`
+		To   LatLng `json:"to"`
+	} `json:"gaps,omitempty"`
 }
 
 // GetPhotoParams defines parameters for GetPhoto.
@@ -3448,6 +3459,9 @@ type VerifyOtpJSONRequestBody = OtpVerifyRequest
 
 // RefreshSessionJSONRequestBody defines body for RefreshSession for application/json ContentType.
 type RefreshSessionJSONRequestBody = RefreshRequest
+
+// SuggestDestinationsJSONRequestBody defines body for SuggestDestinations for application/json ContentType.
+type SuggestDestinationsJSONRequestBody SuggestDestinationsJSONBody
 
 // SendEventsJSONRequestBody defines body for SendEvents for application/json ContentType.
 type SendEventsJSONRequestBody = EventBatch
@@ -3595,9 +3609,9 @@ type ServerInterface interface {
 	// SearchDestinations Search for somewhere a trip can go
 	// (GET /v1/destinations/search)
 	SearchDestinations(w http.ResponseWriter, r *http.Request, params SearchDestinationsParams)
-	// SuggestDestinations Places people visit on the same trip as a destination
-	// (GET /v1/destinations/suggestions)
-	SuggestDestinations(w http.ResponseWriter, r *http.Request, params SuggestDestinationsParams)
+	// SuggestDestinations Places that go with the ones a trip already has
+	// (POST /v1/destinations/suggestions)
+	SuggestDestinations(w http.ResponseWriter, r *http.Request)
 	// SendEvents Send product events in a batch
 	// (POST /v1/events)
 	SendEvents(w http.ResponseWriter, r *http.Request)
@@ -4111,66 +4125,8 @@ func (siw *ServerInterfaceWrapper) SearchDestinations(w http.ResponseWriter, r *
 // SuggestDestinations operation middleware
 func (siw *ServerInterfaceWrapper) SuggestDestinations(w http.ResponseWriter, r *http.Request) {
 
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SuggestDestinationsParams
-
-	// ------------- Required query parameter "name" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "countryCode" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "countryCode", r.URL.Query(), &params.CountryCode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "countryCode"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "countryCode", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "lat" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "lat", r.URL.Query(), &params.Lat, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lat"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lat", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "lng" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "lng", r.URL.Query(), &params.Lng, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lng"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lng", Err: err})
-		}
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SuggestDestinations(w, r, params)
+		siw.Handler.SuggestDestinations(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7727,7 +7683,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/search", wrapper.SearchPlaces)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations", wrapper.ListDestinations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations/search", wrapper.SearchDestinations)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations/suggestions", wrapper.SuggestDestinations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/destinations/suggestions", wrapper.SuggestDestinations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/photos/{name}", wrapper.GetPhoto)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/nearby", wrapper.ListNearbyPlaces)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/{placeId}", wrapper.GetCatalogPlace)
@@ -8185,7 +8141,7 @@ func (response SearchDestinations503JSONResponse) VisitSearchDestinationsRespons
 }
 
 type SuggestDestinationsRequestObject struct {
-	Params SuggestDestinationsParams
+	Body *SuggestDestinationsJSONRequestBody
 }
 
 type SuggestDestinationsResponseObject interface {
@@ -16523,8 +16479,8 @@ type StrictServerInterface interface {
 	// SearchDestinations Search for somewhere a trip can go
 	// (GET /v1/destinations/search)
 	SearchDestinations(ctx context.Context, request SearchDestinationsRequestObject) (SearchDestinationsResponseObject, error)
-	// SuggestDestinations Places people visit on the same trip as a destination
-	// (GET /v1/destinations/suggestions)
+	// SuggestDestinations Places that go with the ones a trip already has
+	// (POST /v1/destinations/suggestions)
 	SuggestDestinations(ctx context.Context, request SuggestDestinationsRequestObject) (SuggestDestinationsResponseObject, error)
 	// SendEvents Send product events in a batch
 	// (POST /v1/events)
@@ -17121,10 +17077,15 @@ func (sh *strictHandler) SearchDestinations(w http.ResponseWriter, r *http.Reque
 }
 
 // SuggestDestinations operation middleware
-func (sh *strictHandler) SuggestDestinations(w http.ResponseWriter, r *http.Request, params SuggestDestinationsParams) {
+func (sh *strictHandler) SuggestDestinations(w http.ResponseWriter, r *http.Request) {
 	var request SuggestDestinationsRequestObject
 
-	request.Params = params
+	var body SuggestDestinationsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.SuggestDestinations(ctx, request.(SuggestDestinationsRequestObject))

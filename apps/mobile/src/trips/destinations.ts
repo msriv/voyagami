@@ -39,6 +39,37 @@ export const suggestedDestinations: Destination[] = [
   { name: "New York", countryCode: "US", timeZone: "America/New_York", localCurrency: "USD" },
 ];
 
+// What each of those is best known for, in the words of the travel style people pick at sign-up.
+const interestsOf: Record<string, string[]> = {
+  Hanoi: ["cultureHistory", "foodTrails", "slowCafes"],
+  "Ha Long Bay": ["beaches"],
+  "Ninh Binh": ["mountains", "cultureHistory"],
+  Sapa: ["mountains", "roadTrips"],
+  Hue: ["cultureHistory", "foodTrails"],
+  "Da Nang": ["beaches", "roadTrips"],
+  "Hoi An": ["cultureHistory", "beaches", "slowCafes"],
+  "Ho Chi Minh City": ["foodTrails", "nightlife", "slowCafes"],
+  Bengaluru: ["nightlife", "slowCafes", "foodTrails"],
+  Goa: ["beaches", "nightlife", "roadTrips"],
+  Coorg: ["mountains", "slowCafes", "roadTrips"],
+  Gokarna: ["beaches"],
+  Wayanad: ["mountains", "wildlife"],
+  Pondicherry: ["beaches", "slowCafes", "roadTrips"],
+  Hampi: ["cultureHistory"],
+  Munnar: ["mountains", "roadTrips", "wildlife"],
+  Jaipur: ["cultureHistory", "foodTrails"],
+  Udaipur: ["cultureHistory"],
+  Varanasi: ["cultureHistory", "foodTrails"],
+  Leh: ["mountains", "roadTrips"],
+  Tokyo: ["foodTrails", "nightlife", "cultureHistory"],
+  Kyoto: ["cultureHistory", "slowCafes"],
+  Bali: ["beaches", "nightlife", "cultureHistory"],
+  Lisbon: ["cultureHistory", "foodTrails", "nightlife"],
+  Paris: ["cultureHistory", "foodTrails", "slowCafes"],
+  "New York": ["nightlife", "foodTrails"],
+};
+export const knownFor = (d: Destination) => interestsOf[d.name] ?? [];
+
 /** Country name for an ISO region, in English like the names of places. */
 export const countryName = (code: string) => regionName(code, "en");
 

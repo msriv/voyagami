@@ -22,6 +22,8 @@ interface ProfileValue {
   needsName: boolean;
   /** Stops asking for a name until the next sign-in on this phone. */
   putOffName: () => void;
+  /** What the person said they enjoy at sign-up or since. */
+  interests: readonly string[];
   /** ISO 3166-1 region, or null until the person or the phone gives one. */
   region: string | null;
   /** ISO 4217 code, or "" when unknown. */
@@ -36,12 +38,15 @@ interface ProfileValue {
 /** Cleared on sign-out with the rest of the local store. */
 const NAME_LATER = "nameLater";
 
+const NO_INTERESTS: readonly string[] = [];
+
 const ProfileContext = createContext<ProfileValue | null>(null);
 
 type Me = {
   id: string;
   displayName?: string | undefined;
   avatarSeed?: string | undefined;
+  travelStyle?: { interests?: string[] };
   homeRegion?: string | undefined;
   homeCurrency?: string | undefined;
   units?: Units & { firstWeekday: number };
@@ -98,6 +103,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       avatarSeed: me?.avatarSeed,
       needsName: me !== undefined && !me.displayName && nameLater === false,
       putOffName,
+      interests: me?.travelStyle?.interests ?? NO_INTERESTS,
       region,
       currency: saved?.homeCurrency ?? defaultCurrency(region) ?? "",
       units: saved?.units ?? defaultUnits(region, tag),

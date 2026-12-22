@@ -122,6 +122,11 @@ export const en = {
       "Type any city, island or country, or tap one of these. Add as many as you like.",
     nextHint:
       "People often visit these on the same trip. Tap one to add it, or type any other place.",
+    alongHint:
+      "The first ones are near your places or on the way between them. Tap one, or type any other place.",
+    gapsHint: "The first ones suit the empty days in your plan. Tap one, or type any other place.",
+    styleHint:
+      "The first ones suit your travel style. Tap one, or type any city, island or country.",
     nextLoading: "Finding places that go together",
     nextCredit: "Suggestions based on Wikivoyage, CC BY-SA 4.0",
     addStop: "Add a stop…",

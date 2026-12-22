@@ -7,6 +7,7 @@ import { NetworkError } from "@voyagami/api-client";
 
 import { useAuth, withDetail } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { Button, Chip, Scene, ScreenHeader, Text, useLargeText } from "@/ui";
 import { trackOnceOn } from "@/analytics/track";
@@ -30,6 +31,7 @@ export default function StyleScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { api } = useAuth();
+  const { reload } = useProfile();
   const [picked, setPicked] = useState<string[]>([]);
   const [pace, setPace] = useState<(typeof paces)[number] | undefined>();
   const [spend, setSpend] = useState<(typeof spends)[number] | undefined>();
@@ -72,6 +74,7 @@ export default function StyleScreen() {
           },
         }),
       );
+      void reload(); // New trip starts from it
       if (editing) return router.back();
       trackOnceOn("onboarding_step_completed", { step: "style", skipped: picked.length === 0 });
       router.replace("/onboarding/connect");

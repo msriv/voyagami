@@ -118,8 +118,8 @@ type fakeTogether struct {
 
 var kamakura = together.Photo{Thumb: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/K.jpg/960px-K.jpg", Author: "Aiko", Licence: "CC BY 4.0"}
 
-func (f *fakeTogether) With(name, _ string, lat, _ float64) []together.Place {
-	if name != "Tokyo" || lat != 35.68 {
+func (f *fakeTogether) Suggest(picked []together.Pick, gaps []together.Gap) []together.Place {
+	if len(picked) != 2 || picked[0] != (together.Pick{Name: "Tokyo", Country: "JP", Lat: 35.68, Lng: 139.69}) || picked[1].Name != "Japan" || len(gaps) != 1 || gaps[0].To.Lng != 135 {
 		return nil
 	}
 	return []together.Place{{Name: "Kamakura", Country: "JP", Lat: 35.32, Lng: 139.55, Photo: &kamakura}, {Name: "Out at sea", Country: "JP", Lat: 25, Lng: 160}, {Name: "Kyoto", Country: "JP", Lat: 35.01, Lng: 135.77}}
@@ -141,12 +141,16 @@ func TestSuggestDestinations(t *testing.T) {
 	v := tokenVerifier{"owner": "u-owner"}
 	f := &fakeTogether{photos: fakePhotos{}, err: errors.New("busy")}
 	h := NewHandler(slog.New(slog.DiscardHandler), v, WithPhotos(f.photos), WithDestinationSuggestions(f, "https://api.test/", f))
-	const tokyo = "/v1/destinations/suggestions?name=Tokyo&countryCode=JP&lat=35.68&lng=139.69"
+	const path = "/v1/destinations/suggestions"
+	dest := func(name, more string) string {
+		return `{"name":"` + name + `","countryCode":"JP","timeZone":"Asia/Tokyo"` + more + `}`
+	}
+	trip := `{"destinations":[` + dest("Tokyo", `,"lat":35.68,"lng":139.69`) + "," + dest("Japan", "") + `],"gaps":[{"from":{"lat":35,"lng":139},"to":{"lat":35,"lng":135}}]}`
 
-	if rec := call(h, "GET", tokyo, "", ""); rec.Code != 401 {
+	if rec := call(h, "POST", path, "", trip); rec.Code != 401 {
 		t.Errorf("no token: %d", rec.Code)
 	}
-	rec := call(h, "GET", tokyo, "owner", "")
+	rec := call(h, "POST", path, "owner", trip)
 	var out api.DestinationSuggestionList
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 || len(out.Suggestions) != 2 {
 		t.Fatalf("%d %s, want the two that have a time zone", rec.Code, rec.Body)
@@ -158,11 +162,16 @@ func TestSuggestDestinations(t *testing.T) {
 	if out.Suggestions[1].Photo != nil {
 		t.Errorf("Kyoto has a photo: %s", rec.Body)
 	}
-	if rec := call(h, "GET", "/v1/destinations/suggestions?name=Atlantis&countryCode=XX", "owner", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"suggestions":[]`) {
+	if rec := call(h, "POST", path, "owner", `{"destinations":[`+dest("Atlantis", "")+`]}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"suggestions":[]`) {
 		t.Errorf("unknown place: %d %s", rec.Code, rec.Body)
 	}
-	if rec := call(h, "GET", "/v1/destinations/suggestions?name=Tokyo&countryCode=JP&lat=135&lng=1", "owner", ""); rec.Code != 400 {
-		t.Errorf("bad position: %d", rec.Code)
+	for what, body := range map[string]string{
+		"no destinations": `{"destinations":[]}`, "no name": `{"destinations":[` + dest("", "") + `]}`, "bad position": `{"destinations":[` + dest("Tokyo", `,"lat":135,"lng":1`) + `]}`,
+		"bad gap": `{"destinations":[` + dest("Tokyo", "") + `],"gaps":[{"from":{"lat":35,"lng":139},"to":{"lat":35,"lng":235}}]}`,
+	} {
+		if rec := call(h, "POST", path, "owner", body); rec.Code != 400 {
+			t.Errorf("%s: %d", what, rec.Code)
+		}
 	}
 
 	photo := strings.TrimPrefix(k.Photo.SmallUrl, "https://api.test")
@@ -178,7 +187,7 @@ func TestSuggestDestinations(t *testing.T) {
 	if f.copies != 2 {
 		t.Errorf("copied %d times, want the failure and one more", f.copies)
 	}
-	if rec := call(NewHandler(slog.New(slog.DiscardHandler), v), "GET", tokyo, "owner", ""); rec.Code != 503 {
+	if rec := call(NewHandler(slog.New(slog.DiscardHandler), v), "POST", path, "owner", trip); rec.Code != 503 {
 		t.Errorf("switched off: %d", rec.Code)
 	}
 }

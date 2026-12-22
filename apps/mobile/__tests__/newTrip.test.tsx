@@ -49,6 +49,20 @@ describe("new trip", () => {
     expect(calls.some((c) => c.key === "POST /v1/trips")).toBe(false);
   });
 
+  it("starts from the person's travel style", async () => {
+    mockApi({
+      "GET /v1/me": () =>
+        json(200, { id: "u1", travelStyle: { interests: ["mountains", "wildlife"] } }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/new" });
+    expect(await screen.findByText(/suit your travel style/)).toBeTruthy();
+    const places = screen
+      .getAllByRole("button")
+      .map((b) => String(b.props.accessibilityLabel))
+      .filter((l) => ["Hanoi", "Wayanad", "Munnar", "Sapa"].includes(l));
+    expect(places).toEqual(["Wayanad", "Munnar", "Sapa", "Hanoi"]);
+  });
+
   it("asks for both days when dates are chosen", async () => {
     mockApi(me);
     await renderRouter(routes, { initialUrl: "/trips/new" });
@@ -112,7 +126,7 @@ describe("new trip", () => {
       ...me,
       "GET /v1/destinations/search": () =>
         json(200, { destinations: [match("Reykjavik", "IS", "Atlantic/Reykjavik")] }),
-      "GET /v1/destinations/suggestions": () =>
+      "POST /v1/destinations/suggestions": () =>
         json(200, { suggestions: [match("Nuuk", "GL", "America/Nuuk")] }),
       ...started,
     });
@@ -148,7 +162,7 @@ describe("new trip", () => {
       ...me,
       "GET /v1/destinations/search": () =>
         json(200, { destinations: [match("Indonesia", "ID", "Asia/Makassar", true)] }),
-      "GET /v1/destinations/suggestions": () =>
+      "POST /v1/destinations/suggestions": () =>
         json(200, { suggestions: [match("Malacca", "MY", "Asia/Kuala_Lumpur")] }),
     });
     await renderRouter(routes, { initialUrl: "/trips/new" });

@@ -81,7 +81,14 @@ While that goes on, picks, things to do and Ask answer `loading: true` in place 
 
 ## Places that go together
 
-New trip and "Where the trip goes" suggest places people visit on the same trip as the ones picked: `GET /v1/destinations/suggestions?name&countryCode&lat&lng`, for one destination at a time. The app mixes the answers for all the stops, leaves out what is picked, and keeps each answer on the phone.
+New trip and "Where the trip goes" suggest places to add, by how full the plan is (`POST /v1/destinations/suggestions`, `useNextPlaces` in the app):
+
+- **Nothing picked:** the start list in the app, with what suits the person's travel style first (`knownFor` in `src/trips/destinations.ts`).
+- **One place:** what people visit on the same trip.
+- **Several:** those near them or on the way from one to the next move up. A leg over 1,500 km is a flight, so only its ends count. The countries of the trip take turns, and none is the main one.
+- **Empty days in the plan:** up to six places near where the plan is before and after them come first. The app works out where that is (`src/trips/gaps.ts`).
+
+The app keeps the answers on the phone. Without one, it shows our own places in the trip's countries.
 
 The lists are worked out ahead of time from [Wikivoyage](https://en.wikivoyage.org), the free travel guide (`internal/together`, built by `cmd/together-build`):
 
