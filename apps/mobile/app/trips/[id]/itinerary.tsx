@@ -1,4 +1,4 @@
-import { formatDate, formatDistance } from "@voyagami/locale";
+import { formatDate, formatDistance, formatMonth, formatTemperature } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Fragment, useCallback, useMemo, useState } from "react";
@@ -34,6 +34,7 @@ import {
 import type { Trip } from "@/trips/summary";
 import { dayTravel, legBetween } from "@/trips/travel";
 import { usePlanFields } from "@/trips/usePlanFields";
+import { useUsualTemperature } from "@/trips/useUsualTemperature";
 import {
   Button,
   Card,
@@ -106,6 +107,13 @@ export default function ItineraryScreen() {
   const days = useMemo(() => (start && end ? daysInRange(start, end) : []), [start, end]);
   const current = day && days.includes(day) ? day : days[0];
 
+  const allStops = state.kind === "ready" ? state.stops : undefined;
+  const todays = useMemo(
+    () => (allStops && current ? stopsOn(allStops, current) : []),
+    [allStops, current],
+  );
+  const usual = useUsualTemperature(todays);
+
   const back = (
     <IconButton
       accessibilityLabel={t("itinerary.back")}
@@ -140,7 +148,6 @@ export default function ItineraryScreen() {
 
   const { trip, stops } = state;
   const canEdit = trip.role !== "viewer";
-  const todays = current ? stopsOn(stops, current) : [];
   const travel = dayTravel(todays);
   function fail(e: unknown) {
     setError(
@@ -238,6 +245,19 @@ export default function ItineraryScreen() {
                         .filter(Boolean)
                         .join(" · ")}
                     </Text>
+                  ) : null}
+                  {usual !== undefined ? (
+                    <View
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}
+                    >
+                      <Icon name="sun" size={18} color={colors.ink} />
+                      <Text variant="caption" color="ink" style={{ flexShrink: 1 }}>
+                        {t("itinerary.usually", {
+                          temperature: formatTemperature(usual, units.temperature, locale),
+                          month: formatMonth(isoToDate(current), locale, { year: false }),
+                        })}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
               ) : null}
@@ -395,6 +415,11 @@ export default function ItineraryScreen() {
               <PhotoCredits
                 photos={todays.map((s) => ({ name: s.place.name ?? "", photo: s.place.photo }))}
               />
+              {usual !== undefined ? (
+                <Text variant="caption" style={{ textAlign: "center" }}>
+                  {t("itinerary.climateCredit")}
+                </Text>
+              ) : null}
             </>
           )}
         </View>

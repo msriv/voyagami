@@ -51,15 +51,15 @@ export function formatTime(
   }).format(date);
 }
 
-/** A month and year for a calendar heading, for example "November 2026", or "Nov 2026" when short. The date is read in UTC, like every calendar date. */
+/** A month and year for a calendar heading, for example "November 2026", "Nov 2026" when short, or just "November" without the year. The date is read in UTC, like every calendar date. */
 export function formatMonth(
   date: Date | number,
   locale: string,
-  { short = false }: { short?: boolean } = {},
+  { short = false, year = true }: { short?: boolean; year?: boolean } = {},
 ): string {
   return new Intl.DateTimeFormat(locale, {
     month: short ? "short" : "long",
-    year: "numeric",
+    ...(year ? { year: "numeric" as const } : null),
     timeZone: "UTC",
   }).format(date);
 }

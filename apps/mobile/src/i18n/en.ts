@@ -559,6 +559,8 @@ export const en = {
     stops_other: "{{count}} stops",
     about: "about {{distance}}",
     mostlyWalking: "mostly walking",
+    usually: "Usually about {{temperature}} in {{month}}",
+    climateCredit: "Usual temperatures: NASA POWER, averages over many years.",
     walk: "About {{minutes}} on foot",
     ride: "About {{minutes}} by car",
     commentsCount_one: "{{count}} comment on {{name}}",
