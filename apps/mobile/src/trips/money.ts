@@ -23,6 +23,15 @@ export function todayIn(timeZone: string, now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
 }
 
+/** The time now in a time zone, as HH:MM, to compare with a stop's start. */
+export function timeIn(timeZone: string, now = new Date()): string {
+  // Not for display: en-GB is only used because it writes 24 hours with a leading zero.
+  // eslint-disable-next-line no-restricted-properties
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(
+    now,
+  );
+}
+
 export type RateRatio = { numerator: number; denominator: number };
 
 function gcd(a: number, b: number): number {

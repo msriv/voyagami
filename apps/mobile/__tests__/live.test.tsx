@@ -1,5 +1,6 @@
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
+import { timeIn, todayIn } from "../src/trips/money";
 import { json, mockApi, routes } from "../test-utils/api";
 
 const mockStore = new Map<string, string>();
@@ -71,6 +72,35 @@ const base = (locations: object[] = [], meets: object[] = []) => ({
 });
 
 describe("Live", () => {
+  it("says which day it is and how long until the next stop", async () => {
+    const zone = "Asia/Ho_Chi_Minh";
+    const now = new Date();
+    const today = todayIn(zone, now);
+    const day = (n: number) =>
+      new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
+    // 90 minutes on, unless that is tomorrow, when the last minute of the day will do.
+    const later = new Date(now.getTime() + 90 * 60_000);
+    const start = todayIn(zone, later) === today ? timeIn(zone, later) : "23:59";
+    const calls = base();
+    mockApi({
+      ...calls,
+      "GET /v1/trips/t1": async () => {
+        const trip = (await calls["GET /v1/trips/t1"]().json()) as object;
+        return json(200, { ...trip, dates: { start: day(-1), end: day(7) } });
+      },
+      "GET /v1/trips/t1/stops": () =>
+        json(200, {
+          stops: [
+            { id: "s1", place: { name: "Breakfast" }, startLocal: "00:00", order: "a" },
+            { id: "s2", place: { name: "Temple" }, startLocal: start, order: "b" },
+          ].map((s) => ({ ...s, tripId: "t1", date: today, timeZone: zone })),
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/live" });
+    expect(await screen.findByText("Live · Day 2 of 9")).toBeTruthy();
+    expect(screen.getByText(/^(Temple in|Next, Temple)/)).toBeTruthy();
+  });
+
   it("shares for an hour after permission, rounding accuracy", async () => {
     const calls = mockApi({
       ...base(),
@@ -128,13 +158,53 @@ describe("Live", () => {
     );
   });
 
+  it("sets a meet point at a place it found", async () => {
+    const calls = mockApi({
+      ...base(),
+      "GET /v1/places/search": () =>
+        json(200, {
+          results: [{ name: "Hoan Kiem Lake", address: "Hanoi, Vietnam", lat: 21.03, lng: 105.85 }],
+        }),
+      "POST /v1/trips/t1/meet-points": () => json(201, meet()),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/live" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Set a meet point" }));
+    await fireEvent.changeText(screen.getByLabelText("Where do you want to meet?"), "hoan");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Hoan Kiem Lake/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add meet point" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "POST /v1/trips/t1/meet-points")?.body).toEqual({
+        name: "Hoan Kiem Lake",
+        place: { name: "Hoan Kiem Lake", address: "Hanoi, Vietnam", lat: 21.03, lng: 105.85 },
+      }),
+    );
+  });
+
+  it("tells the crew in the chat how late you are, once you pick", async () => {
+    const calls = mockApi({
+      ...base(),
+      "POST /v1/trips/t1/comments": () => json(201, {}),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/live" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Running late" }));
+    expect(calls.some((c) => c.key === "POST /v1/trips/t1/comments")).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "20 min" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "POST /v1/trips/t1/comments")?.body).toEqual({
+        targetType: "trip",
+        targetId: "t1",
+        body: "I'm running about 20 minutes late.",
+      }),
+    );
+  });
+
   it("proposes a meet point", async () => {
     const calls = mockApi({
       ...base(),
       "POST /v1/trips/t1/meet-points": () => json(201, meet()),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/live" });
-    await fireEvent.press(await screen.findByRole("button", { name: "Propose a meet point" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set a meet point" }));
     await fireEvent.changeText(
       screen.getByLabelText("Where do you want to meet?"),
       "Hoan Kiem lake",

@@ -107,13 +107,73 @@ describe("Crew", () => {
         }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/crew" });
-    await fireEvent.press(await screen.findByRole("button", { name: "Can only view" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Share an invite link" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "Can only view" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Share a link" }));
     await waitFor(() => expect(share).toHaveBeenCalled());
     expect(calls.find((c) => c.key === "POST /v1/trips/t1/invites")?.body).toEqual({
       role: "viewer",
     });
     expect(JSON.stringify(share.mock.calls[0])).toContain("secret-token");
+  });
+
+  it("shows a QR code and the code to type for a new invite", async () => {
+    mockApi({
+      ...base(),
+      "POST /v1/trips/t1/invites": () =>
+        json(201, {
+          invite: {
+            id: "i2",
+            role: "editor",
+            createdBy: "u1",
+            createdAt: "2099-01-01T00:00:00Z",
+            useCount: 0,
+            revoked: false,
+          },
+          token: "secret-token",
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/crew" });
+    await fireEvent.press(await screen.findByRole("button", { name: "QR code" }));
+    expect(await screen.findByLabelText("QR code to join Hanoi food week")).toBeTruthy();
+    expect(screen.getByText("Or enter this code in the app: secret-token")).toBeTruthy();
+  });
+
+  it("says what is open and what the crew changed, and opens it", async () => {
+    const at = new Date(Date.now() - 12 * 60_000).toISOString();
+    mockApi({
+      ...base(),
+      "GET /v1/trips/t1/tasks": () =>
+        json(200, {
+          tasks: [
+            { id: "a", title: "Visa", done: false },
+            { id: "b", title: "SIM", done: true },
+          ],
+        }),
+      "GET /v1/trips/t1/activity": () =>
+        json(200, {
+          activity: [
+            {
+              id: "1",
+              kind: "stopMoved",
+              actorUid: "u2",
+              at,
+              subject: "Ha Long cruise",
+              targetId: "s1",
+              date: "2099-11-20",
+            },
+            { id: "2", kind: "commentAdded", actorUid: "u1", at, targetId: "t1" },
+          ],
+        }),
+    });
+    const view = await renderRouter(routes, { initialUrl: "/trips/t1/crew" });
+    expect(await screen.findByRole("button", { name: "Trip checklist, 1 left" })).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "You wrote in the trip chat, 12 min ago" }),
+    ).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Ben moved Ha Long cruise to Nov 20, 12 min ago" }),
+    );
+    expect(view.getPathname()).toBe("/trips/t1/itinerary");
   });
 
   it("revokes an invite and changes a member's role", async () => {
@@ -145,7 +205,7 @@ describe("Crew", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/crew" });
     expect(await screen.findByText("Ben (you)")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Share an invite link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share a link" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Manage Ben" }));
     await fireEvent.press(screen.getByRole("button", { name: "Leave this trip" }));
     await waitFor(() =>

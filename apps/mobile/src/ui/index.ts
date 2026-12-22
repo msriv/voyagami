@@ -18,4 +18,5 @@ export { Drift, Float, RiseIn, type RiseInProps } from "./motion";
 export { ScreenHeader, type ScreenHeaderProps } from "./ScreenHeader";
 export { ListGroup, ListRow, type ListRowProps } from "./List";
 export { Fab, FAB_SPACE, type FabProps } from "./Fab";
+export { QrCode } from "./QrCode";
 export { Tiles, type Tile } from "./Tiles";

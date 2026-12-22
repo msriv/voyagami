@@ -112,4 +112,16 @@ describe("Comments", () => {
       expect(calls.some((c) => c.key === "DELETE /v1/trips/t1/comments/c2")).toBe(true),
     );
   });
+
+  it("puts what someone said on the checklist", async () => {
+    const calls = mockApi({
+      ...base("owner", [comment("c1", "u2", "Carry scarves")]),
+      "POST /v1/trips/t1/tasks": () => json(201, { id: "k1", title: "x", done: false }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/comments" });
+    await fireEvent.press(await screen.findByRole("button", { name: /^Ben: / }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Put it on the checklist" }));
+    expect(await screen.findByText("On the checklist")).toBeTruthy();
+    expect(calls.filter((c) => c.key === "POST /v1/trips/t1/tasks")).toHaveLength(1);
+  });
 });
