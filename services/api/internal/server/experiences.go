@@ -64,6 +64,11 @@ func (h *handlers) ListExperiences(ctx context.Context, req api.ListExperiencesR
 		}
 		out.Items = append(out.Items, item)
 	}
+	if len(out.Items) == 0 {
+		if out.Loading, err = h.placesLoading(ctx, req.TripId, id.UserID); err != nil {
+			return nil, err
+		}
+	}
 	return api.ListExperiences200JSONResponse(out), nil
 }
 

@@ -142,6 +142,9 @@ type Destination struct {
 	CountryCode   string // ISO 3166-1 alpha-2
 	TimeZone      string // IANA
 	LocalCurrency string // ISO 4217, optional
+	// Lat and Lng are its middle. Both are zero for a country, and for trips
+	// made before we kept them.
+	Lat, Lng float64
 }
 
 // FlexibleDates is a trip with no fixed days yet, such as "9 days in Nov".

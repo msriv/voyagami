@@ -106,7 +106,7 @@ func toCandidate(e osmElement, c cities.City, now time.Time) (candidate, bool) {
 		return candidate{}, false
 	}
 	p := model.CatalogPlace{
-		ID: fmt.Sprintf("osm-%c%d", e.Type[0], e.ID), CityID: c.ID,
+		ID: fmt.Sprintf("osm-%c%d", e.Type[0], e.ID), CityID: c.ID, CityName: c.Name,
 		Name: map[string]string{c.Lang: name}, Lat: lat, Lng: lng, Address: address(t),
 		Group: group, Categories: []string{kind}, CountryCode: c.CountryCode, TimeZone: c.TimeZone,
 		Hours: parseHours(t["opening_hours"]), Tags: tagsOf(t, group, kind),

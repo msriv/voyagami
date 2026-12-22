@@ -1,4 +1,4 @@
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
 
@@ -52,6 +52,22 @@ const base = (hasMore: boolean, plan = "free") => ({
 });
 
 describe("Picks for you", () => {
+  it("says that a new city's places are on their way, and shows them when they arrive", async () => {
+    jest.useFakeTimers();
+    let asked = 0;
+    mockApi({
+      ...base(false),
+      "GET /v1/trips/t1/recommendations": () =>
+        ++asked === 1
+          ? json(200, { category: "eat", items: [], hasMore: false, loading: true })
+          : json(200, { category: "eat", items: [pick], hasMore: false }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/picks" });
+    expect(await screen.findByText(/We're gathering places for this trip/)).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(15_000));
+    expect(await screen.findByText("Bun Cha Huong Lien")).toBeTruthy();
+  });
+
   it("shows the pick with reasons and photo credit, and adds it to the trip", async () => {
     const calls = mockApi({
       ...base(false),
@@ -88,6 +104,6 @@ describe("Picks for you", () => {
       "GET /v1/trips/t1/recommendations": () => json(400, { code: "bad_request", message: "x" }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/picks" });
-    expect(await screen.findByText(/Add a stop with a pin/)).toBeTruthy();
+    expect(await screen.findByText(/Add a city, or a stop with a pin/)).toBeTruthy();
   });
 });

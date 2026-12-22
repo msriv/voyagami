@@ -20,6 +20,7 @@ type Experience = components["schemas"]["Experience"];
 type Link = Experience["links"][number];
 type State =
   | { kind: "loading" }
+  | { kind: "gathering" }
   | { kind: "ready"; items: Experience[] }
   | { kind: "off" }
   | { kind: "error" };
@@ -43,12 +44,12 @@ export default function ExperiencesScreen() {
   const [note, setNote] = useState<string | undefined>();
 
   const load = useCallback(async () => {
-    setState({ kind: "loading" });
+    setState((s) => (s.kind === "gathering" ? s : { kind: "loading" }));
     try {
-      const { items } = await api.unwrap(
+      const { items, loading } = await api.unwrap(
         api.GET("/v1/trips/{tripId}/experiences", { params: { path: { tripId: id } } }),
       );
-      setState({ kind: "ready", items });
+      setState(loading ? { kind: "gathering" } : { kind: "ready", items });
     } catch (e) {
       // 503 means the list is switched off on the server.
       setState(e instanceof ApiError && e.status === 503 ? { kind: "off" } : { kind: "error" });
@@ -58,6 +59,13 @@ export default function ExperiencesScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A new city's first places take a minute to arrive, so look again by itself.
+  useEffect(() => {
+    if (state.kind !== "gathering") return;
+    const timer = setTimeout(() => void load(), 15_000);
+    return () => clearTimeout(timer);
+  }, [state, load]);
 
   const open = (link: Link) => {
     // Counting the tap is best effort: it must never stop the person leaving for the partner.
@@ -115,6 +123,9 @@ export default function ExperiencesScreen() {
         {state.kind === "loading" ? <Text color="muted">{t("experiences.loading")}</Text> : null}
         {state.kind === "off" ? (
           <Text accessibilityLiveRegion="polite">{t("experiences.off")}</Text>
+        ) : null}
+        {state.kind === "gathering" ? (
+          <Text accessibilityLiveRegion="polite">{t("experiences.gathering")}</Text>
         ) : null}
         {state.kind === "error" ? (
           <Card>

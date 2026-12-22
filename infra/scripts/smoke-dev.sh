@@ -48,6 +48,23 @@ for prompt in "Surprise me with places most visitors walk straight past" "Food w
   seen="$(jq -c --argjson x "$seen" '$x + [.days[].items[].placeId]' <<<"$answer")"
 done
 
+# A city we did not know is loaded when a trip goes there. Only the first run
+# ever waits for it; later ones find it loaded.
+new="$(want "find a new city" 200 "$(call GET '/v1/destinations/search?q=porto')" | jq -c 'first(.destinations[] | select(.destination.countryCode == "PT")) | .destination')"
+echo "new city: $new"
+far="$(want "make a trip there" 201 "$(call POST /v1/trips "$(jq -nc --argjson d "$new" '{title: "Smoke test, new city", destinations: [$d], dates: {start: "2027-02-01", end: "2027-02-03"}, timeZone: $d.timeZone, settlementCurrency: "EUR"}')")" | jq -r .id)"
+trap 'call DELETE "/v1/trips/$trip" >/dev/null; call DELETE "/v1/trips/$far" >/dev/null' EXIT
+began=$SECONDS
+while :; do
+  picks="$(want "picks in a new city" 200 "$(call GET "/v1/trips/$far/recommendations?category=eat")")"
+  [ "$(jq '.items | length' <<<"$picks")" -eq 0 ] || break
+  [ "$(jq .loading <<<"$picks")" = true ] && [ $((SECONDS - began)) -lt 300 ] || { echo "FAIL the new city was not loaded: $picks" >&2; exit 1; }
+  sleep 10
+done
+echo "new city: picks after $((SECONDS - began)) s: $(jq -r '[.items[:5][].place.name] | join(", ")' <<<"$picks")"
+want "ask in a new city" 200 "$(call POST "/v1/trips/$far/ask/drafts" '{"prompt":"A first evening with good food"}')" |
+  jq -r '"ask in a new city:", (.days[] | "  day \(.day)", (.items[] | "    \(.name), \(.city // "?"), \(.group // "?")\(if .photo then ", photo" else "" end)\(if .story then ", story" else "" end)")), if (.days | length) == 0 then error("empty draft") else empty end'
+
 # A stop from our own places keeps its name, pin and photo when its day changes.
 place="$(want "a place with a photo" 200 "$(call GET "/v1/trips/$trip/recommendations?category=see")" | jq -r 'first(.items[] | select(.place.photos | length > 0)) | .place.id')"
 stop="$(want "add a stop" 201 "$(call POST "/v1/trips/$trip/stops" "{\"date\":\"2027-02-01\",\"place\":{\"placeId\":\"$place\"}}")" | jq -r .id)"

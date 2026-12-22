@@ -13,6 +13,7 @@ import (
 	"time"
 	_ "time/tzdata" // distroless has no zoneinfo; trip validation loads IANA zones
 
+	"github.com/msriv/voyagami/services/api/internal/cityload"
 	"github.com/msriv/voyagami/services/api/internal/config"
 	"github.com/msriv/voyagami/services/api/internal/logging"
 	"github.com/msriv/voyagami/services/api/internal/server"
@@ -40,7 +41,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + strconv.Itoa(cfg.Port),
-		Handler:           http.TimeoutHandler(server.NewHandler(logger, deps.verifier, deps.options...), cfg.RequestTimeout, `{"code":"timeout","message":"The request took too long."}`),
+		Handler:           withTimeout(server.NewHandler(logger, deps.verifier, deps.options...), cfg.RequestTimeout),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       cfg.RequestTimeout,
 		WriteTimeout:      cfg.RequestTimeout + 5*time.Second,
@@ -75,4 +76,20 @@ func run() error {
 	}
 	logger.Info("stopped")
 	return nil
+}
+
+// withTimeout cuts off slow requests, except the one that loads a city's
+// places, which takes minutes and is only for ourselves.
+func withTimeout(h http.Handler, limit time.Duration) http.Handler {
+	timed := http.TimeoutHandler(h, limit, `{"code":"timeout","message":"The request took too long."}`)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != cityload.Path {
+			timed.ServeHTTP(w, r)
+			return
+		}
+		rc := http.NewResponseController(w)
+		_ = rc.SetReadDeadline(time.Time{})
+		_ = rc.SetWriteDeadline(time.Time{})
+		h.ServeHTTP(w, r)
+	})
 }

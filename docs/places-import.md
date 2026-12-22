@@ -45,7 +45,19 @@ Wikimedia slows down clients that ask a lot. The import groups its questions, lo
 
 ## Add a city
 
-Add a row to `services/api/internal/cities/cities.go` and run the workflow with its ID. A row without a radius gets a photo and no places.
+Nothing to do for places: they load when a trip goes there (see below). To pick its photo or refresh it with the workflow, add a row to `services/api/internal/cities/cities.go` and run the workflow with its ID. A row without a radius gets a photo and no places.
+
+## Cities we do not know
+
+When a trip is made or changed, or finds no places, the API looks at its destinations (`internal/cityload`). A city without places is loaded once, for everyone:
+
+1. The person's own request finds the city: one of ours by name, else Photon. The name, position and size are Photon's and never the caller's, because everyone sees them. A whole country, or a region over 60 km wide, is left alone until the trip names a city.
+2. It claims the city in `cityLoads/{cityId}` and calls the API's own `POST /v1/jobs/load-places`, with the jobs secret. Cloud Run only gives a container processor time while a request is open, so that request stays open until the load ends. It is the reason the service has a one hour timeout and 1 GiB of memory; every other route still stops after `REQUEST_TIMEOUT`.
+3. The places arrive within a minute or so, straight from OpenStreetMap. Photos and stories follow, some minutes a city.
+
+While that goes on, picks, things to do and Ask answer `loading: true` in place of an empty list.
+
+**The cap:** 10 new cities a day for everyone together and 5 for one person (UTC days, `PerDay` and `PerPerson`). Gemini reads at most 160 articles a city, about USD 0.30 at January 2027 prices, so a day costs USD 3 at most. Raise it before launch. A load that fails rests for 6 hours, and one that dies can be claimed again after an hour. To load a city again, delete its `cityLoads` document.
 
 ## Not done
 

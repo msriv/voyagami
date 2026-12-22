@@ -2450,6 +2450,7 @@ export interface components {
             remaining?: number;
             /** @description False when we hold no places where the trip goes, so no wording would help. */
             covered?: boolean;
+            loading?: components["schemas"]["PlacesLoading"];
         };
         FlightStatus: {
             /** @enum {string} */
@@ -2494,7 +2495,13 @@ export interface components {
         };
         ExperienceList: {
             items: components["schemas"]["Experience"][];
+            loading?: components["schemas"]["PlacesLoading"];
         };
+        /**
+         * @description True when the list is empty because we are fetching the places around
+         *     this trip right now. Asking again after a minute or two helps.
+         */
+        PlacesLoading: boolean;
         RecapVideo: {
             id: string;
             /** @enum {string} */
@@ -2608,6 +2615,7 @@ export interface components {
             items: components["schemas"]["Recommendation"][];
             /** @description True when more picks exist than were returned. */
             hasMore: boolean;
+            loading?: components["schemas"]["PlacesLoading"];
         };
         /** @enum {string} */
         StampKind: "createTrip" | "inviteCrew" | "addPlaces" | "logExpense" | "writeJournal";
@@ -2690,6 +2698,15 @@ export interface components {
             timeZone: string;
             /** @description ISO 4217, upper case. Optional. */
             localCurrency?: string;
+            /**
+             * Format: double
+             * @description Its middle, with `lng`, as the destination search gave it. Left out
+             *     for a country. A city whose places we do not hold yet is loaded when
+             *     a trip goes there.
+             */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
         };
         DestinationMatchList: {
             destinations: components["schemas"]["DestinationMatch"][];
