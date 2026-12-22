@@ -32,7 +32,12 @@ describe("welcome", () => {
     mockApi({});
     await renderRouter(routes, { initialUrl: "/" });
     expect(await screen.findByText("Trips are better planned together.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Get started" }));
+    const start = screen.getByRole("button", { name: "Get started" });
+    // On a small phone the buttons are below the fold, so the screen has to scroll.
+    let around = start.parent;
+    while (around && around.type !== "RCTScrollView") around = around.parent;
+    expect(around).toBeTruthy();
+    await fireEvent.press(start);
     expect(await screen.findByLabelText("Mobile number")).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import { Linking } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 import { localStore } from "../src/local/store";
@@ -84,6 +84,29 @@ describe("Trip map", () => {
     expect(screen.getByText("Cash only")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Directions" }));
     expect(open.mock.calls[0]?.[0]).toContain("21,105");
+  });
+
+  it("never lets a long list squeeze the days or push the callout off the screen", async () => {
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/trips/t1": () => json(200, { id: "t1" }),
+      "GET /v1/trips/t1/stops": () =>
+        json(200, { stops: [stop("a", "2099-11-19", "a", "Pho Thin")] }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/map" });
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "pin 1. Pho Thin", hidden: true }),
+    );
+    const scroller = (name: string) => {
+      let node = screen.getByRole("button", { name }).parent;
+      while (node && node.type !== "RCTScrollView") node = node.parent;
+      return node;
+    };
+    const days = scroller("All days");
+    expect(StyleSheet.flatten(days?.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 0 });
+    const list = scroller("Directions");
+    expect(list).toBeTruthy();
+    expect(list).not.toBe(days);
   });
 
   it("explains an empty plan", async () => {
