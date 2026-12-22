@@ -1360,6 +1360,25 @@ export const en = {
   addExpense: {
     title: "Add an expense",
     back: "Back to money",
+    scan: {
+      open: "Scan a receipt",
+      hint: "We fill in the amount and who had what",
+      camera: "Take a photo",
+      pick: "Choose a photo",
+      reading: "Reading the receipt. This can take a few seconds.",
+      done: "Filled in from your receipt. Check it before you save.",
+      privacy: "We send it to Google's AI to read, and don't keep the photo.",
+      unreadable:
+        "We couldn't read a receipt in that photo. Try again in better light, with the whole receipt in the picture.",
+      cameraOff:
+        "Voyagami can't use the camera. Allow it in your phone's settings, or choose a photo.",
+      unavailable: "Reading receipts isn't available right now. You can type it in.",
+      items: "Who had what?",
+      itemsHint: "Everyone shares a line until you take someone off it.",
+      had: "{{name}} shares {{item}}",
+      extras: "Tax, tips and discounts are shared out in proportion.",
+      another: "Split it another way",
+    },
     descriptionLabel: "What was it for?",
     descriptionHint: "Dinner, tickets, a taxi",
     amount: "Amount",

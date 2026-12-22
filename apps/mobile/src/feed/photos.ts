@@ -1,12 +1,27 @@
 /** The longest side of a shared photo, in pixels. Enough for a phone screen, small enough to upload anywhere. */
 const LONGEST = 1600;
 
+/** A receipt is long with small print, so it keeps more. Still well under what the API reads. */
+export const RECEIPT_LONGEST = 2600;
+
 /**
  * Lets the person pick photos and makes a smaller JPEG copy of each, turned the right way up and
  * without the camera's own data (where and when it was taken). Returns the copies' file addresses,
- * or undefined when this build has no photo picker.
+ * or undefined when this build has no photo picker. `camera` takes one new photo instead, and answers
+ * "denied" when the phone does not let the app use the camera.
  */
-export async function pickPhotos(limit: number): Promise<string[] | undefined> {
+export async function pickPhotos(
+  limit: number,
+  options?: { camera?: false; longest?: number },
+): Promise<string[] | undefined>;
+export async function pickPhotos(
+  limit: number,
+  options: { camera: boolean; longest?: number },
+): Promise<string[] | "denied" | undefined>;
+export async function pickPhotos(
+  limit: number,
+  { camera = false, longest = LONGEST }: { camera?: boolean; longest?: number } = {},
+): Promise<string[] | "denied" | undefined> {
   let Picker: typeof import("expo-image-picker");
   let Manipulator: typeof import("expo-image-manipulator");
   try {
@@ -18,19 +33,22 @@ export async function pickPhotos(limit: number): Promise<string[] | undefined> {
   } catch {
     return undefined;
   }
-  const picked = await Picker.launchImageLibraryAsync({
-    mediaTypes: ["images"],
-    allowsMultipleSelection: limit > 1,
-    selectionLimit: limit,
-    orderedSelection: true,
-    exif: false,
-  });
+  if (camera && !(await Picker.requestCameraPermissionsAsync()).granted) return "denied";
+  const picked = camera
+    ? await Picker.launchCameraAsync({ mediaTypes: ["images"], exif: false })
+    : await Picker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsMultipleSelection: limit > 1,
+        selectionLimit: limit,
+        orderedSelection: true,
+        exif: false,
+      });
   const out: string[] = [];
   // Some Android pickers ignore the limit.
   for (const a of (picked.assets ?? []).slice(0, limit)) {
     const image = Manipulator.ImageManipulator.manipulate(a.uri);
-    if (Math.max(a.width, a.height) > LONGEST)
-      image.resize(a.width >= a.height ? { width: LONGEST } : { height: LONGEST });
+    if (Math.max(a.width, a.height) > longest)
+      image.resize(a.width >= a.height ? { width: longest } : { height: longest });
     const saved = await (
       await image.renderAsync()
     ).saveAsync({

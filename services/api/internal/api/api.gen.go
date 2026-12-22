@@ -912,6 +912,36 @@ func (e RecapVideoState) Valid() bool {
 	}
 }
 
+// Defines values for ReceiptCategory.
+const (
+	ReceiptCategoryActivity  ReceiptCategory = "activity"
+	ReceiptCategoryFood      ReceiptCategory = "food"
+	ReceiptCategoryOther     ReceiptCategory = "other"
+	ReceiptCategoryShopping  ReceiptCategory = "shopping"
+	ReceiptCategoryStay      ReceiptCategory = "stay"
+	ReceiptCategoryTransport ReceiptCategory = "transport"
+)
+
+// Valid indicates whether the value is a known member of the ReceiptCategory enum.
+func (e ReceiptCategory) Valid() bool {
+	switch e {
+	case ReceiptCategoryActivity:
+		return true
+	case ReceiptCategoryFood:
+		return true
+	case ReceiptCategoryOther:
+		return true
+	case ReceiptCategoryShopping:
+		return true
+	case ReceiptCategoryStay:
+		return true
+	case ReceiptCategoryTransport:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecommendationReason.
 const (
 	Distance   RecommendationReason = "distance"
@@ -2688,6 +2718,30 @@ type RecapVideo struct {
 // RecapVideoState defines model for RecapVideo.State.
 type RecapVideoState string
 
+// Receipt defines model for Receipt.
+type Receipt struct {
+	Category *ReceiptCategory `json:"category,omitempty"`
+
+	// Date Calendar date, YYYY-MM-DD.
+	Date *string `json:"date,omitempty"`
+
+	// Items The things bought, in the currency of the total. They rarely add up
+	// to it: tax, service, tips and discounts are not lines here.
+	Items    []ReceiptItem `json:"items"`
+	Merchant *string       `json:"merchant,omitempty"`
+	Total    Money         `json:"total"`
+}
+
+// ReceiptCategory defines model for Receipt.Category.
+type ReceiptCategory string
+
+// ReceiptItem defines model for ReceiptItem.
+type ReceiptItem struct {
+	// AmountMinor For the whole line, in minor units.
+	AmountMinor int64  `json:"amountMinor"`
+	Name        string `json:"name"`
+}
+
 // Recommendation defines model for Recommendation.
 type Recommendation struct {
 	Place   CatalogPlace           `json:"place"`
@@ -3308,6 +3362,12 @@ type StreamTripChangesParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// ScanReceiptJSONBody defines parameters for ScanReceipt.
+type ScanReceiptJSONBody struct {
+	// JpegBase64 A photo of the receipt as a JPEG up to 4 MB, base64 encoded.
+	JpegBase64 string `json:"jpegBase64"`
+}
+
 // ListRecommendationsParams defines parameters for ListRecommendations.
 type ListRecommendationsParams struct {
 	Category PlaceGroup `form:"category" json:"category"`
@@ -3404,6 +3464,9 @@ type SetDayOrderJSONRequestBody = DayOrder
 
 // CreateExpenseJSONRequestBody defines body for CreateExpense for application/json ContentType.
 type CreateExpenseJSONRequestBody = ExpenseCreate
+
+// ScanReceiptJSONRequestBody defines body for ScanReceipt for application/json ContentType.
+type ScanReceiptJSONRequestBody ScanReceiptJSONBody
 
 // UpdateExpenseJSONRequestBody defines body for UpdateExpense for application/json ContentType.
 type UpdateExpenseJSONRequestBody = ExpenseUpdate
@@ -3677,6 +3740,9 @@ type ServerInterface interface {
 	// ExportExpenses Export expenses as CSV
 	// (GET /v1/trips/{tripId}/expenses/export)
 	ExportExpenses(w http.ResponseWriter, r *http.Request, tripId string)
+	// ScanReceipt Read a photo of a receipt
+	// (POST /v1/trips/{tripId}/expenses/receipt)
+	ScanReceipt(w http.ResponseWriter, r *http.Request, tripId string)
 	// DeleteExpense Delete an expense
 	// (DELETE /v1/trips/{tripId}/expenses/{expenseId})
 	DeleteExpense(w http.ResponseWriter, r *http.Request, tripId string, expenseId string)
@@ -5780,6 +5846,32 @@ func (siw *ServerInterfaceWrapper) ExportExpenses(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ScanReceipt operation middleware
+func (siw *ServerInterfaceWrapper) ScanReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanReceipt(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteExpense operation middleware
 func (siw *ServerInterfaceWrapper) DeleteExpense(w http.ResponseWriter, r *http.Request) {
 
@@ -7454,6 +7546,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/trips/{tripId}/tasks/{taskId}", wrapper.UpdateTask)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/expenses", wrapper.ListExpenses)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/expenses", wrapper.CreateExpense)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/expenses/receipt", wrapper.ScanReceipt)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/expenses/export", wrapper.ExportExpenses)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/expenses/{expenseId}", wrapper.DeleteExpense)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/trips/{tripId}/expenses/{expenseId}", wrapper.UpdateExpense)
@@ -12348,6 +12441,101 @@ func (response ExportExpenses503JSONResponse) VisitExportExpensesResponse(w http
 	return err
 }
 
+type ScanReceiptRequestObject struct {
+	TripId string `json:"tripId"`
+	Body   *ScanReceiptJSONRequestBody
+}
+
+type ScanReceiptResponseObject interface {
+	VisitScanReceiptResponse(w http.ResponseWriter) error
+}
+
+type ScanReceipt200JSONResponse struct {
+	Receipt *Receipt `json:"receipt,omitempty"`
+}
+
+func (response ScanReceipt200JSONResponse) VisitScanReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanReceipt400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ScanReceipt400JSONResponse) VisitScanReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanReceipt401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ScanReceipt401JSONResponse) VisitScanReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanReceipt403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ScanReceipt403JSONResponse) VisitScanReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanReceipt404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ScanReceipt404JSONResponse) VisitScanReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanReceipt503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ScanReceipt503JSONResponse) VisitScanReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteExpenseRequestObject struct {
 	TripId    string `json:"tripId"`
 	ExpenseId string `json:"expenseId"`
@@ -16232,6 +16420,9 @@ type StrictServerInterface interface {
 	// ExportExpenses Export expenses as CSV
 	// (GET /v1/trips/{tripId}/expenses/export)
 	ExportExpenses(ctx context.Context, request ExportExpensesRequestObject) (ExportExpensesResponseObject, error)
+	// ScanReceipt Read a photo of a receipt
+	// (POST /v1/trips/{tripId}/expenses/receipt)
+	ScanReceipt(ctx context.Context, request ScanReceiptRequestObject) (ScanReceiptResponseObject, error)
 	// DeleteExpense Delete an expense
 	// (DELETE /v1/trips/{tripId}/expenses/{expenseId})
 	DeleteExpense(ctx context.Context, request DeleteExpenseRequestObject) (DeleteExpenseResponseObject, error)
@@ -18383,6 +18574,39 @@ func (sh *strictHandler) ExportExpenses(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportExpensesResponseObject); ok {
 		if err := validResponse.VisitExportExpensesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScanReceipt operation middleware
+func (sh *strictHandler) ScanReceipt(w http.ResponseWriter, r *http.Request, tripId string) {
+	var request ScanReceiptRequestObject
+
+	request.TripId = tripId
+
+	var body ScanReceiptJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ScanReceipt(ctx, request.(ScanReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScanReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScanReceiptResponseObject); ok {
+		if err := validResponse.VisitScanReceiptResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
