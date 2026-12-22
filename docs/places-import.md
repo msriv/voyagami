@@ -27,6 +27,8 @@ Up to 520 places per city, the best described first: 200 to eat, 120 to see, 60 
 
 `GET /v1/places/search` looks in the imported places first. With fewer than five matches it also asks [Photon](https://github.com/komoot/photon), a free search on OpenStreetMap, at its public server or at `PHOTON_URL`. The public server is for reasonable use and promises nothing, so run our own before launch. Google is not used for search (VOY-238). The app credits OpenStreetMap under the results.
 
+The name that was typed comes first, then names that hold every word of it, then the rest. Streets come after places, because Photon can answer a word like "eiffel" with nothing but streets.
+
 Wikimedia slows down clients that ask a lot. The import groups its questions, logs `told to wait` when it is slowed down, and gives up the name search for a city rather than the city.
 
 ## Add a city

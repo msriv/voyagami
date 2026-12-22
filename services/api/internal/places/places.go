@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/msriv/voyagami/services/api/internal/fold"
 )
 
 // Result is one match.
@@ -23,6 +25,7 @@ type Result struct {
 	Address  string
 	Lat, Lng float64
 	Category string // one of the stop categories, or empty
+	Street   bool   // a road rather than a place on it
 }
 
 // Near biases results to a point. Nil means no bias.
@@ -63,13 +66,17 @@ type Photon struct {
 	URL string // empty means the public server
 }
 
+// photonPool is how many matches to ask Photon for. It is more than we show,
+// because its first ten can all be streets.
+const photonPool = 40
+
 // Search calls Photon.
 func (p Photon) Search(ctx context.Context, q string, near *Near) ([]Result, error) {
 	u := p.URL
 	if u == "" {
 		u = "https://photon.komoot.io/api/"
 	}
-	v := url.Values{"q": {q}, "limit": {strconv.Itoa(MaxResults)}, "lang": {"en"}}
+	v := url.Values{"q": {q}, "limit": {strconv.Itoa(photonPool)}, "lang": {"en"}}
 	if near != nil {
 		v.Set("lat", strconv.FormatFloat(near.Lat, 'f', 4, 64))
 		v.Set("lon", strconv.FormatFloat(near.Lng, 'f', 4, 64))
@@ -93,8 +100,8 @@ func (p Photon) Search(ctx context.Context, q string, near *Near) ([]Result, err
 				Coordinates [2]float64 // lng, lat
 			}
 			Properties struct {
-				Name, HouseNumber, Street, District, City, State, Country string
-				OSMValue                                                  string `json:"osm_value"`
+				Name, HouseNumber, Street, District, City, State, Country, Type string
+				OSMValue                                                        string `json:"osm_value"`
 			}
 		}
 	}
@@ -118,12 +125,13 @@ func (p Photon) Search(ctx context.Context, q string, near *Near) ([]Result, err
 				parts = append(parts, s)
 			}
 		}
-		rs = append(rs, Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue)})
+		rs = append(rs, Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue), Street: pr.Type == "street"})
 	}
 	return rs, nil
 }
 
-// OwnFirst searches our own catalogue, then fills up with another searcher.
+// OwnFirst searches our own catalogue, then fills up with another searcher. The
+// best match comes first, and ours before the other's when they match as well.
 type OwnFirst struct{ Own, Rest Searcher }
 
 // enoughOwn is how many of our own matches make asking the other searcher pointless.
@@ -148,5 +156,23 @@ func (o OwnFirst) Search(ctx context.Context, q string, near *Near) ([]Result, e
 	if len(found) == 0 {
 		return nil, errors.Join(ownErr, restErr)
 	}
+	words := fold.Words(q)
+	slices.SortStableFunc(found, func(a, b Result) int { return rank(words, a) - rank(words, b) })
 	return found, nil
+}
+
+// rank is lower for a better match: the name that was typed, then a name with
+// every word of it, then the rest. A street comes after every place.
+func rank(words []string, r Result) int {
+	have := fold.Words(r.Name)
+	n := 2
+	if slices.Equal(have, words) {
+		n = 0
+	} else if !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(have, w) }) {
+		n = 1
+	}
+	if r.Street {
+		n += 3
+	}
+	return n
 }
