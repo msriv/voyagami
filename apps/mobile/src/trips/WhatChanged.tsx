@@ -59,7 +59,7 @@ export function WhatChanged({
   if (activity.length === 0) return null;
   return (
     <View
-      style={{ borderRadius: radius.card, paddingHorizontal: 14, backgroundColor: colors.white }}
+      style={{ borderRadius: radius.card, paddingHorizontal: 14, backgroundColor: colors.surface }}
     >
       {activity.map((a, i) => {
         const actor = crew.find((m) => m.uid === a.actorUid);

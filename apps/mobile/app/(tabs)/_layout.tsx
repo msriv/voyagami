@@ -1,16 +1,25 @@
 import { Redirect, Tabs } from "expo-router";
+import { useEffect } from "react";
 
 import { useAuth } from "@/auth";
+import { useEntitlement } from "@/entitlements";
 import { FloatingTabBar } from "@/ui/FloatingTabBar";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
-import { useTheme } from "@/theme";
+import { useLook, useTheme } from "@/theme";
 
 export default function TabsLayout() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { onboarded } = useAuth();
   const { needsName } = useProfile();
+  const { allowDark } = useLook();
+  const dark = useEntitlement("darkMode");
+
+  // When Plus ends the app goes back to light. No answer yet changes nothing.
+  useEffect(() => {
+    if (dark.loaded) allowDark(dark.allowed);
+  }, [dark.loaded, dark.allowed, allowDark]);
 
   // First launch goes through onboarding once; after that, straight to Home.
   if (!onboarded) return <Redirect href="/onboarding/region" />;

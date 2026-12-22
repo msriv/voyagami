@@ -40,7 +40,7 @@ export function PickerFields({ fields, open, onOpen }: PickerFieldsProps) {
   const large = useLargeText();
   const active = fields.find((f) => f.key === open);
   return (
-    <View style={{ backgroundColor: colors.white, borderRadius: 22, padding: 6 }}>
+    <View style={{ backgroundColor: colors.surface, borderRadius: 22, padding: 6 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
         {fields.map((f) => {
           const selected = f.key === open;

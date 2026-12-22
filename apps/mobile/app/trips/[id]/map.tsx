@@ -21,7 +21,7 @@ import { Icon } from "@/ui/icons";
 /** Every stop with a pin on a map, numbered by day order, with a day filter and a list for screen readers. */
 export default function MapScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -96,7 +96,7 @@ export default function MapScreen() {
             <MapView
               key={shown.join(",")}
               style={{ flex: 1 }}
-              userInterfaceStyle="light"
+              userInterfaceStyle={scheme}
               {...(pins.length > 0 ? { initialRegion: regionFor(pins) } : null)}
             >
               <PlanPins pins={pins} onPick={setPicked} />

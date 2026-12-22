@@ -317,7 +317,7 @@ export default function ImportBookingScreen() {
                 accessibilityLiveRegion="polite"
                 style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
               >
-                <ActivityIndicator color={colors.indigo} />
+                <ActivityIndicator color={colors.link} />
                 <Text color="muted" style={{ flex: 1 }}>
                   {t("importBooking.reading")}
                 </Text>

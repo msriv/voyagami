@@ -122,10 +122,10 @@ export default function FeedScreen() {
               style={{
                 borderRadius: radius.card,
                 overflow: "hidden",
-                backgroundColor: colors.white,
+                backgroundColor: colors.surface,
               }}
             >
-              <Scene name="memories" height={140} ground={colors.white} />
+              <Scene name="memories" height={140} ground={colors.surface} />
               <View style={{ padding: 20, paddingTop: 8, gap: 6 }}>
                 <Text variant="title" heading>
                   {t("feed.emptyTitle")}

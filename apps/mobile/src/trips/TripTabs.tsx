@@ -20,7 +20,7 @@ export function TripTabs({ tripId }: { tripId: string }) {
         flexWrap: large ? "wrap" : "nowrap",
         padding: 4,
         borderRadius: large ? 26 : radius.pill,
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
       }}
     >
       {TABS.map((key) => {
@@ -40,7 +40,7 @@ export function TripTabs({ tripId }: { tripId: string }) {
               borderRadius: radius.pill,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: here ? colors.ink : pressed ? colors.washi : "transparent",
+              backgroundColor: here ? colors.night : pressed ? colors.washi : "transparent",
             })}
           >
             <Text

@@ -170,7 +170,7 @@ export default function RecapScreen() {
             <View
               style={{
                 borderRadius: radius.card,
-                backgroundColor: colors.white,
+                backgroundColor: colors.surface,
                 paddingHorizontal: 18,
                 paddingVertical: 6,
               }}
@@ -238,7 +238,7 @@ export default function RecapScreen() {
                   key={`${h.date}-${h.authorUid}`}
                   style={{
                     borderRadius: radius.card,
-                    backgroundColor: colors.white,
+                    backgroundColor: colors.surface,
                     overflow: "hidden",
                   }}
                 >
@@ -304,7 +304,7 @@ function RecapStamp({ place, dates }: { place: string; dates: string }) {
     >
       <Text
         variant="bodyStrong"
-        color="gold"
+        color="goldBright"
         style={{ fontSize: 12, lineHeight: 16, letterSpacing: 2 }}
       >
         {t("recap.stamped").toUpperCase()}

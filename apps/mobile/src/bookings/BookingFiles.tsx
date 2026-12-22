@@ -161,7 +161,7 @@ export function BookingFiles({
             <ListRow
               label={t("bookings.files.add")}
               icon="plus"
-              tint={colors.indigoSoft}
+              tint={colors.matcha}
               loading={busy === "add"}
               onPress={() => {
                 if (gate.loaded && !gate.allowed) onBlocked();

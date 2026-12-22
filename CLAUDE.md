@@ -106,6 +106,8 @@ Tokens are in `design/tokens.json`. Short version:
 | gold | #FFE27A | highlight |
 | muted | #5B6070 | secondary text |
 
+Dark mode (`apps/mobile/src/theme/tokens.ts`) swaps the palette, so name a colour by what it does: `surface` for cards and fields (never `white`), `night` for a dark fill under white text and for text on vermilion, `link` for indigo as text or an icon, `goldBright` and `matchaBright` on a dark fill. `white` is only for what sits on indigo, `night` or a photo.
+
 Fonts: Bricolage Grotesque (display), Manrope (body), Instrument Serif italic (accent words), Caveat (journal handwriting).
 Motifs: wave pattern, paper-plane seal, circle brush mark, washi tape, folded corner, airmail stripe, postmark.
 

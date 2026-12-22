@@ -158,14 +158,14 @@ export default function ExperiencesScreen() {
                 style={{
                   borderRadius: radius.card,
                   overflow: "hidden",
-                  backgroundColor: colors.white,
+                  backgroundColor: colors.surface,
                 }}
               >
                 <PlacePhoto
                   photo={item.photo ?? null}
                   height={170}
                   fallback="market"
-                  ground={colors.white}
+                  ground={colors.surface}
                 />
                 <View style={{ padding: 16, paddingTop: 6, gap: 10 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

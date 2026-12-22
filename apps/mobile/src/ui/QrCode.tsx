@@ -35,7 +35,7 @@ export function QrCode({
       style={{ padding: 16, borderRadius: 24, alignSelf: "center", backgroundColor: colors.white }}
     >
       <Svg width={size} height={size} viewBox={`0 0 ${side} ${side}`}>
-        <Path d={d} fill={colors.ink} />
+        <Path d={d} fill={colors.night} />
       </Svg>
     </View>
   );

@@ -57,8 +57,8 @@ function PlusOption(p: { name: string; price: string; note?: string; best?: bool
       style={{
         borderRadius: radius.card,
         borderWidth: 2,
-        borderColor: colors.indigo,
-        backgroundColor: p.best ? colors.indigo : colors.white,
+        borderColor: colors.link,
+        backgroundColor: p.best ? colors.indigo : colors.surface,
         padding: 16,
         gap: 4,
       }}
@@ -70,7 +70,7 @@ function PlusOption(p: { name: string; price: string; note?: string; best?: bool
         {p.price}
       </Text>
       {p.note ? (
-        <Text variant="bodyStrong" color={p.best ? "gold" : "ink"}>
+        <Text variant="bodyStrong" color={p.best ? "goldBright" : "ink"}>
           {p.note}
         </Text>
       ) : null}
@@ -166,7 +166,7 @@ export default function PlansScreen() {
 
   const current = (p: Plan) =>
     plan === p ? (
-      <Text variant="caption" color="indigo" style={{ fontWeight: "800" }}>
+      <Text variant="caption" color="link" style={{ fontWeight: "800" }}>
         {t("plans.yourPlan")}
       </Text>
     ) : null;

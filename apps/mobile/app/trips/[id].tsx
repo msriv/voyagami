@@ -382,7 +382,7 @@ export default function TripScreen() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
-                    backgroundColor: colors.white,
+                    backgroundColor: colors.surface,
                   }}
                 >
                   <Icon name="plus" size={18} color={colors.ink} />

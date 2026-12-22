@@ -17,7 +17,7 @@ export function DayStamp({ place, code, date }: { place: string; code: string; d
         height: size,
         borderRadius: size / 2,
         borderWidth: 3,
-        borderColor: colors.indigo,
+        borderColor: colors.link,
         alignItems: "center",
         justifyContent: "center",
         paddingHorizontal: 10,
@@ -26,16 +26,16 @@ export function DayStamp({ place, code, date }: { place: string; code: string; d
     >
       <Text
         variant="bodyStrong"
-        color="indigo"
+        color="link"
         numberOfLines={1}
         style={{ fontSize: 10, lineHeight: 14, letterSpacing: 0.5 }}
       >
         {place.toUpperCase()}
       </Text>
-      <Text variant="display" color="indigo" style={{ fontSize: 24, lineHeight: 26 }}>
+      <Text variant="display" color="link" style={{ fontSize: 24, lineHeight: 26 }}>
         {code}
       </Text>
-      <Text variant="bodyStrong" color="indigo" style={{ fontSize: 11, lineHeight: 15 }}>
+      <Text variant="bodyStrong" color="link" style={{ fontSize: 11, lineHeight: 15 }}>
         {date}
       </Text>
     </View>

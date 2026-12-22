@@ -71,7 +71,7 @@ export default function SyncScreen() {
           style={{
             padding: 18,
             borderRadius: radius.card,
-            backgroundColor: state === "offline" ? colors.ink : colors.white,
+            backgroundColor: state === "offline" ? colors.night : colors.surface,
           }}
         >
           <SyncStatus onDark={state === "offline"} />

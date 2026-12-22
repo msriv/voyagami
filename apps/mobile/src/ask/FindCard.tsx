@@ -31,13 +31,13 @@ export function FindCard({ find, photoHeight }: { find: Find; photoHeight: numbe
   const where = [story ? undefined : kind, find.city].filter(Boolean).join(t("ask.dot"));
   return (
     <View
-      style={{ backgroundColor: colors.white, borderRadius: radius.card + 6, overflow: "hidden" }}
+      style={{ backgroundColor: colors.surface, borderRadius: radius.card + 6, overflow: "hidden" }}
     >
       <PlacePhoto
         photo={find.photo ?? null}
         height={photoHeight}
         fallback={scenes[find.group ?? "see"] ?? "map"}
-        ground={colors.white}
+        ground={colors.surface}
       />
       {find.wildCard ? (
         <View
@@ -131,7 +131,7 @@ export function CardBack({ onTurn, height }: { onTurn: () => void; height: numbe
     >
       <WavePattern opacity={0.16} />
       <Seal size={92} />
-      <Text variant="display" color="gold" style={{ textAlign: "center" }}>
+      <Text variant="display" color="goldBright" style={{ textAlign: "center" }}>
         {t("ask.wildCard")}
       </Text>
       <Text color="white" style={{ textAlign: "center" }}>
