@@ -150,4 +150,13 @@ func TestStories(t *testing.T) {
 	if _, ok := st.places["wd-Q2"]; ok || len(st.places) != 1 {
 		t.Errorf("a place that is gone must go: %+v", st.places)
 	}
+
+	// A new city shows its stories even while Wikimedia keeps the photos back.
+	gone, st.places, im.SaveEarly, im.Commons = false, map[string]model.CatalogPlace{}, true, srv.URL+"/nowhere"
+	if _, err := im.places(context.Background(), hanoi); err == nil {
+		t.Error("the photos cannot have worked")
+	}
+	if p := st.places["wd-Q2"]; p.Story == nil || len(p.Photos) > 0 {
+		t.Errorf("stories were not saved before the photos: %+v", p)
+	}
 }
