@@ -44,7 +44,13 @@ describe("PlacePhoto", () => {
     });
     const credit = screen.getByRole("button", { name: "Photo: Ann, CC BY 4.0" });
     await fireEvent.press(credit);
-    expect(screen.getByText("Photo: Ann, CC BY 4.0")).toBeTruthy();
+    expect(screen.getByText("Photo credit")).toBeTruthy();
+    expect(screen.getByText("Ann, CC BY 4.0")).toBeTruthy();
+    // The sheet has two ways to close, the cross and the backdrop.
+    const [backdrop] = screen.getAllByRole("button", { name: "Close photo credits" });
+    if (!backdrop) throw new Error("no way to close");
+    await fireEvent.press(backdrop);
+    expect(screen.queryByText("Ann, CC BY 4.0")).toBeNull();
 
     const [image] = screen.container.queryAll((n) => n.type === "Image");
     if (!image) throw new Error("no picture");
