@@ -41,7 +41,7 @@ export function formatDistance(meters: number, distance: DistanceUnit, locale: s
     style: "unit",
     unit: distance === "mi" ? "mile" : "kilometer",
     unitDisplay: "short",
-    maximumFractionDigits: 1,
+    maximumFractionDigits: value < 100 ? 1 : 0,
   }).format(value);
 }
 

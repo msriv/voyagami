@@ -7,6 +7,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
+import { announceAdded, undoPlaces } from "@/trips/added";
+import { sameDestination } from "@/trips/destinations";
 import { emptyDays, type Gap } from "@/trips/gaps";
 import { StopsField, toDestination, type PickedStop } from "@/trips/StopsField";
 import type { Trip } from "@/trips/summary";
@@ -56,11 +58,12 @@ export default function TripPlacesScreen() {
       : undefined;
 
   async function save() {
+    if (!trip) return;
     if (stops.length === 0) return setError(t("newTrip.errors.noStops"));
     setBusy(true);
     setError(undefined);
     try {
-      await api.unwrap(
+      const saved = await api.unwrap(
         api.PATCH("/v1/trips/{tripId}", {
           params: { path: { tripId: id } },
           body: {
@@ -69,6 +72,19 @@ export default function TripPlacesScreen() {
           },
         }),
       );
+      const lacking = (from: PickedStop[], list: PickedStop[]) =>
+        list.filter((d) => !from.some((x) => sameDestination(x, d)));
+      const [added, another] = lacking(trip.destinations, stops);
+      const removed = lacking(stops, trip.destinations).length > 0;
+      if (added || removed) {
+        const name = added && !another && !removed ? added.name : undefined;
+        announceAdded({
+          tripId: id,
+          message: name ? t("added.place", { name }) : t("added.places"),
+          undone: name ? t("added.placeUndone", { name }) : t("added.placesUndone"),
+          undo: () => undoPlaces(api, trip, saved),
+        });
+      }
       router.back();
     } catch (e) {
       setError(t(e instanceof NetworkError ? "trip.errors.offline" : "trip.errors.generic"));

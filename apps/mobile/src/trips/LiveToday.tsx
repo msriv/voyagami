@@ -157,7 +157,7 @@ export function LiveToday({
             ) : null}
             <View style={large ? null : { flex: 1 }}>
               <Text variant="bodyStrong">{next.place.name}</Text>
-              {leg && before ? (
+              {leg && !leg.far && before ? (
                 <Text variant="caption">
                   {t("live.fromLast", {
                     way: t(leg.walk ? "itinerary.walk" : "itinerary.ride", {
