@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NetworkError } from "@voyagami/api-client";
@@ -9,10 +9,11 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
-import { isValidTime } from "@/trips/stops";
+import { kindIcon } from "@/trips/kindIcons";
 import type { Trip } from "@/trips/summary";
+import { usePlanFields } from "@/trips/usePlanFields";
 import { zonedToUtc } from "@/trips/zoned";
-import { Button, Chip, Input, ScreenHeader, Text } from "@/ui";
+import { Button, choiceField, Input, PickerFields, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
 
 const kinds = ["flight", "stay", "train", "bus", "activity", "other"] as const;
@@ -26,6 +27,7 @@ type Kind = (typeof kinds)[number];
 export default function AddBookingScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { dayField, timeField } = usePlanFields();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -35,6 +37,7 @@ export default function AddBookingScreen() {
   const [provider, setProvider] = useState("");
   const [day, setDay] = useState<string | undefined>();
   const [time, setTime] = useState("");
+  const [open, setOpen] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -51,8 +54,6 @@ export default function AddBookingScreen() {
   async function save() {
     if (!trip) return;
     if (!title.trim()) return setError(t("addBooking.errors.title"));
-    if (!isValidTime(time.trim())) return setError(t("addBooking.errors.time"));
-    if (time.trim() && !day) return setError(t("addBooking.errors.day"));
     setBusy(true);
     setError(undefined);
     try {
@@ -65,7 +66,7 @@ export default function AddBookingScreen() {
             ...(provider.trim() ? { provider: provider.trim() } : null),
             ...(day
               ? {
-                  startsAt: zonedToUtc(day, time.trim() || "00:00", trip.timeZone),
+                  startsAt: zonedToUtc(day, time || "00:00", trip.timeZone),
                   startTimeZone: trip.timeZone,
                 }
               : null),
@@ -96,22 +97,9 @@ export default function AddBookingScreen() {
           scene="flight"
         />
 
-        <View style={{ gap: 6 }}>
-          <Text variant="bodyStrong">{t("addBooking.kindLabel")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {kinds.map((k) => (
-              <Chip
-                key={k}
-                label={t(`bookings.kinds.${k}`)}
-                selected={k === kind}
-                onPress={() => setKind(k)}
-              />
-            ))}
-          </View>
-        </View>
-
         <Input
           label={t("addBooking.titleLabel")}
+          placeholder={t("addBooking.titleHint")}
           value={title}
           onChangeText={setTitle}
           maxLength={120}
@@ -123,31 +111,37 @@ export default function AddBookingScreen() {
           maxLength={120}
         />
 
-        {days.length > 0 ? (
-          <View style={{ gap: 6 }}>
-            <Text variant="bodyStrong">{t("addBooking.dayLabel")}</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8 }}
-            >
-              {days.map((d, i) => (
-                <Chip
-                  key={d}
-                  label={t("addBooking.dayChip", { n: i + 1 })}
-                  selected={d === day}
-                  onPress={() => setDay(d === day ? undefined : d)}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
-        <Input
-          label={t("addBooking.timeLabel")}
-          value={time}
-          onChangeText={setTime}
-          maxLength={5}
-          keyboardType="numbers-and-punctuation"
+        <PickerFields
+          open={open}
+          onOpen={setOpen}
+          fields={[
+            choiceField({
+              key: "kind",
+              label: t("addBooking.kindLabel"),
+              icon: kindIcon(kind),
+              options: kinds.map((k) => ({ key: k, label: t(`bookings.kinds.${k}`) })),
+              value: kind,
+              onChange: setKind,
+            }),
+            ...(days.length > 0
+              ? [
+                  dayField({
+                    days,
+                    value: day,
+                    onChange: setDay,
+                    onClear: () => setDay(undefined),
+                  }),
+                  timeField({
+                    value: time,
+                    onChange: (next) => {
+                      setTime(next);
+                      // A time needs a day to be on.
+                      if (next && !day) setDay(days[0]);
+                    },
+                  }),
+                ]
+              : []),
+          ]}
         />
 
         {error ? (

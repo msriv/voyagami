@@ -56,7 +56,7 @@ export function Input({
           onBlur?.(e);
         }}
         style={{
-          minHeight: rest.multiline ? 110 : theme.hitArea.min,
+          minHeight: rest.multiline ? 72 : theme.hitArea.min,
           textAlignVertical: rest.multiline ? "top" : "center",
           paddingHorizontal: 14,
           paddingVertical: 10,

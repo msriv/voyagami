@@ -17,6 +17,8 @@
 - Labels for close and dismiss are props, so the caller passes them through i18n.
 - `ListRow` is one button with its label and detail as the name. With `on` it is a `switch` with a `checked` state. Without `onPress` it only informs. `Fab` and `Tiles` need words for every icon.
 - From 150% text, `useLargeText` puts side by side things under each other. `ListRow`, `ScreenHeader` and `Tiles` do it themselves.
+- `PickerFields` is a card of facts to pick. Each field is a button with its name and value, and an `expanded` state. `Wheel` inside it is one `adjustable` control with the value in words: a swipe up or down moves it, and its rows stay hidden from screen readers. Pressing a row works too, so nobody has to scroll or drag.
+- `Sheet` moves up for the keyboard.
 - `ScreenHeader` has the screen's title as a heading and a labelled back button. `PlacePhoto` has a button named with the photo's credit.
 - Motifs (`Scene`, `RouteLine`, `MoodFace`, `Seal`, `WavePattern`, `BrushCircle`, `WashiTape`, `Postmark`) are decoration: hidden from screen readers unless given a label. `Postmark` reads as one phrase, "city, date".
 - Tests for these props live in `apps/mobile/src/ui/__tests__`. They cannot show 200% text or screen reader order; check those on a device.
