@@ -15,6 +15,7 @@ import { useTheme } from "@/theme";
 import { ListGroup, ListRow, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
+import { whereabouts } from "./countries";
 import {
   countryName,
   sameDestination,
@@ -155,7 +156,11 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
                 key={`${stop.name}-${stop.countryCode}-${area}`}
                 icon="pin"
                 label={stop.name}
-                detail={area}
+                detail={whereabouts(
+                  // A whole country is its own country.
+                  stop.name === countryName(stop.countryCode) ? undefined : stop.countryCode,
+                  area,
+                )}
                 end={<Icon name="plus" size={20} color={colors.link} />}
                 onPress={() => add(stop)}
               />

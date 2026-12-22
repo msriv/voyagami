@@ -138,6 +138,20 @@ describe("Trip places", () => {
     );
   });
 
+  it("offers to take the change back, and leaves what the crew did meanwhile", async () => {
+    const calls = api();
+    await renderRouter(routes, { initialUrl: "/trips/t1" });
+    await press("Change places. Now Tokyo");
+    await fireEvent.changeText(await screen.findByLabelText("Add a stop"), "Taka");
+    await press("Takayama, Japan");
+    await press("Save places");
+    expect(await screen.findByText("Takayama added")).toBeTruthy();
+    await press("Undo");
+    expect(await screen.findByText("Takayama taken off again")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Change places. Now Tokyo" })).toBeTruthy();
+    expect(sent(calls)).toEqual([{ destinations: [tokyo, takayama] }, { destinations: [tokyo] }]);
+  });
+
   it("is not for viewers", async () => {
     api("viewer");
     await renderRouter(routes, { initialUrl: "/trips/t1/places" });

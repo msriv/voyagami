@@ -19,6 +19,8 @@ import { linkIn, useMapLink } from "@/places/useMapLink";
 import { type PlaceResult, usePlaceSearch } from "@/places/usePlaceSearch";
 import { PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
+import { announceAdded, undoStop } from "@/trips/added";
+import { whereabouts } from "@/trips/countries";
 import { daysInRange } from "@/trips/dates";
 import { kindIcon } from "@/trips/kindIcons";
 import { mapPins } from "@/trips/mapPins";
@@ -59,6 +61,8 @@ type Category = (typeof categories)[number];
 interface Draft {
   name: string;
   address: string;
+  /** The country the pin is in, as an ISO code. Only shown: the API works it out itself. */
+  countryCode?: string | undefined;
   category?: Category | undefined;
   pin?: LatLng | undefined;
   /** Set while it is still a place of ours. Changing it makes it a place of the person's own. */
@@ -102,6 +106,7 @@ export default function AddPlaceScreen() {
     setDraft({
       name: r.name,
       address: r.address ?? "",
+      countryCode: r.countryCode,
       category: r.category,
       pin: { lat: r.lat, lng: r.lng },
       placeId: r.placeId,
@@ -111,10 +116,11 @@ export default function AddPlaceScreen() {
   }
 
   const chooseSaved = useCallback((s: SavedPlace) => {
-    const { name, address, category, lat, lng, placeId } = s.place;
+    const { name, address, category, countryCode, lat, lng, placeId } = s.place;
     setDraft({
       name: name ?? "",
       address: address ?? "",
+      countryCode,
       category,
       // The API keeps 0,0 for "no pin yet".
       pin: lat !== undefined && lng !== undefined && (lat || lng) ? { lat, lng } : undefined,
@@ -266,7 +272,10 @@ function Finder({ query, onQuery, onChoose, onWrite }: FinderProps) {
                   ) : undefined
                 }
                 label={r.name}
-                detail={[r.category ? t(`addPlace.categories.${r.category}`) : "", r.address]
+                detail={[
+                  r.category ? t(`addPlace.categories.${r.category}`) : "",
+                  whereabouts(r.countryCode, r.address),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
                 end={<Icon name="plus" size={18} color={colors.link} />}
@@ -396,7 +405,7 @@ function Details({
   const save = () =>
     send("plan", async () => {
       if (!day) return;
-      await api.unwrap(
+      const stop = await api.unwrap(
         api.POST("/v1/trips/{tripId}/stops", {
           params,
           body: {
@@ -410,6 +419,18 @@ function Details({
       );
       // It is on the plan now. Left in the saved places it can still be taken off by hand.
       await takeOff().catch(() => undefined);
+      const name = draft.name.trim();
+      announceAdded({
+        tripId,
+        message: t("added.place", { name }),
+        undone: t("added.placeUndone", { name }),
+        undo: () =>
+          undoStop(
+            api,
+            stop,
+            draft.savedId ? { place, ...(draft.note ? { note: draft.note } : null) } : undefined,
+          ),
+      });
       track("place_added", {
         tripId,
         source: "custom",
@@ -417,6 +438,7 @@ function Details({
       });
     });
 
+  const where = whereabouts(draft.countryCode, draft.address);
   const stops = plan?.stops ?? [];
   const nearby = mapPins(stops, day ? [day] : []);
   const around = draft.pin ? [draft.pin] : nearby.length > 0 ? nearby : mapPins(stops, days);
@@ -454,7 +476,7 @@ function Details({
               <Text variant="title" heading>
                 {draft.name}
               </Text>
-              {draft.address ? <Text variant="caption">{draft.address}</Text> : null}
+              {where ? <Text variant="caption">{where}</Text> : null}
             </View>
             <IconButton
               accessibilityLabel={t("addPlace.change")}
@@ -533,7 +555,7 @@ function Details({
           city={plan?.trip.destinations[0]?.name}
           onClose={() => setPinning(false)}
           onPick={(pin) => {
-            change({ pin });
+            change({ pin, countryCode: undefined });
             setPinning(false);
           }}
         />

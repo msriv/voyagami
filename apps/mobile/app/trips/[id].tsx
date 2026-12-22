@@ -16,8 +16,11 @@ import { PlacePhoto } from "@/photos/PlacePhoto";
 import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
+import { AddedNote } from "@/trips/AddedNote";
+import { countryStarts, tripCountries } from "@/trips/countries";
 import { countryName } from "@/trips/destinations";
 import { daysBetween, daysInRange, isoToDate } from "@/trips/dates";
+import type { Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
 import { DayTile } from "@/trips/DayTile";
 import { TripBookings } from "@/trips/TripBookings";
@@ -52,6 +55,9 @@ const SECTIONS = [
   ["experiences", "compass"],
   ["recap", "film"],
 ] as const satisfies readonly (readonly [string, IconName])[];
+
+/** How many places or countries the heading names before it counts the rest. */
+const NAMED = 4;
 
 /** The city photo at the top of the trip. */
 const HERO_HEIGHT = 230;
@@ -106,6 +112,7 @@ export default function TripScreen() {
   const locale = getLocales()[0]?.languageTag ?? "en";
   const { region } = useProfile();
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [stops, setStops] = useState<Stop[]>([]);
   const [crew, setCrew] = useState<components["schemas"]["Member"][]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [menu, setMenu] = useState(false);
@@ -130,6 +137,11 @@ export default function TripScreen() {
           setCrew(r.members);
           setNames(Object.fromEntries(r.members.map((m) => [m.uid, m.displayName ?? ""])));
         })
+        .catch(() => undefined);
+      // So is what the days add to the countries in the heading.
+      api
+        .unwrap(api.GET("/v1/trips/{tripId}/stops", { params: { path: { tripId: id } } }))
+        .then((r) => setStops(r.stops))
         .catch(() => undefined);
     } catch (e) {
       setState(
@@ -203,16 +215,31 @@ export default function TripScreen() {
         t("trip.days", { count: daysBetween(start, end) })
       : t("trip.flexibleDays", { count: flexible?.days ?? 0 });
   const days = start && end ? daysBetween(start, end) : (flexible?.days ?? 0);
-  const countries = [...new Set(trip.destinations.map((d) => d.countryCode))].map(countryName);
-  const abroad = trip.destinations.some((d) => region && d.countryCode !== region);
-  const kicker = [...countries, ...(abroad ? [t("trip.international")] : [])]
+  const codes = tripCountries(trip.destinations, stops);
+  const starts = codes.length > 1 ? countryStarts(stops) : {};
+  const abroad = codes.some((c) => region && c !== region);
+  /** The first few names, and how many more there are. One more is named too: it takes no more room. */
+  const named = (all: string[], separator: string) =>
+    all.length <= NAMED + 1
+      ? all.join(separator)
+      : t("trip.more", {
+          list: all.slice(0, NAMED).join(separator),
+          n: all.length - NAMED,
+        });
+  const kicker = [
+    named(codes.map(countryName), " · "),
+    ...(abroad ? [t("trip.international")] : []),
+  ]
+    .filter(Boolean)
     .join(" · ")
     .toUpperCase();
   const buyer = pass ? names[pass.boughtBy] : undefined;
   const archived = trip.status === "past";
   const canEdit = trip.role !== "viewer";
   const photo = cityPhoto(trip.destinations);
-  const places = trip.destinations.map((d) => d.name).join(t("home.listSeparator"));
+  const separator = t("home.listSeparator");
+  const allPlaces = trip.destinations.map((d) => d.name);
+  const places = named(allPlaces, separator);
   const openDates = () => router.push(`/trips/${id}/dates`);
   const openPlaces = () => router.push(`/trips/${id}/places`);
 
@@ -285,7 +312,7 @@ export default function TripScreen() {
                 <EditLine
                   icon="pin"
                   text={places}
-                  label={t("tripPlaces.changeLabel", { places })}
+                  label={t("tripPlaces.changeLabel", { places: allPlaces.join(separator) })}
                   onPress={openPlaces}
                 />
               ) : (
@@ -431,6 +458,7 @@ export default function TripScreen() {
                       date={iso}
                       n={i + 1}
                       locale={locale}
+                      starts={starts[iso]?.map(countryName)}
                       onPress={() => router.push(`/trips/${trip.id}/itinerary?date=${iso}`)}
                     />
                   </RiseIn>
@@ -451,6 +479,7 @@ export default function TripScreen() {
           {archived ? null : <TripTasks tripId={trip.id} canEdit={canEdit} crew={crew} />}
         </View>
       </ScrollView>
+      <AddedNote tripId={trip.id} onUndone={() => void load()} />
 
       <Sheet
         visible={menu}
