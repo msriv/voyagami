@@ -11,6 +11,7 @@ import { useProfile } from "@/profile";
 import { PlacePhoto } from "@/photos/PlacePhoto";
 import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
+import { tripCountries } from "@/trips/countries";
 import { countryName, suggestedDestinations } from "@/trips/destinations";
 import { addFirstJobs } from "@/trips/firstJobs";
 import { StopsField, toDestination, type PickedStop } from "@/trips/StopsField";
@@ -60,8 +61,8 @@ export default function NewTripScreen() {
   // The trip runs on one clock: the first stop's, unless that is a country with several.
   const clock = stops.find((d) => !d.severalTimeZones) ?? first;
   const several = clock?.severalTimeZones ? clock : undefined;
-  const abroad = stops.find((d) => region && d.countryCode !== region);
-  const foreign = abroad ? countryName(abroad.countryCode) : undefined;
+  const abroad = tripCountries(stops, []).filter((c) => region && c !== region);
+  const foreign = abroad.map(countryName).join(t("home.listSeparator"));
 
   async function save() {
     const code = currency.trim().toUpperCase();

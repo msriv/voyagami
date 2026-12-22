@@ -8,11 +8,15 @@ const WALK_KM_PER_HOUR = 4.5;
 const CITY_KM_PER_HOUR = 20;
 /** Past this most people take a ride. */
 const WALK_METERS = 2000;
+/** Past this most people fly, and minutes by car say nothing. */
+const FAR_METERS = 600_000;
 
 export interface Leg {
   meters: number;
   minutes: number;
   walk: boolean;
+  /** Too far to drive in a day: `meters` is then the straight line. */
+  far: boolean;
 }
 
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
@@ -31,10 +35,35 @@ function straight(a: Stop, b: Stop): number {
 /** The way from one stop to the next. Undefined when either has no pin. */
 export function legBetween(a: Stop, b: Stop): Leg | undefined {
   if (!hasPin(a) || !hasPin(b)) return undefined;
-  const meters = straight(a, b) * STREETS;
+  const line = straight(a, b);
+  const far = line >= FAR_METERS;
+  const meters = far ? line : line * STREETS;
   const walk = meters <= WALK_METERS;
   const minutes = (meters / 1000 / (walk ? WALK_KM_PER_HOUR : CITY_KM_PER_HOUR)) * 60;
-  return { meters, minutes: Math.max(1, Math.round(minutes)), walk };
+  return { meters, minutes: Math.max(1, Math.round(minutes)), walk, far };
+}
+
+/**
+ * The two stops of a day that follow each other and are furthest apart, when that is a flight. An
+ * airport or station on the way says the trip between them is planned, and a stop without a pin is
+ * passed over.
+ */
+export function farApart(day: Stop[]): [Stop, Stop] | undefined {
+  let last: Stop | undefined;
+  let worst: { pair: [Stop, Stop]; meters: number } | undefined;
+  for (const s of day) {
+    if (s.place.category === "transport") {
+      last = undefined;
+      continue;
+    }
+    if (!hasPin(s)) continue;
+    const leg = last ? legBetween(last, s) : undefined;
+    if (last && leg?.far && leg.meters > (worst?.meters ?? 0)) {
+      worst = { pair: [last, s], meters: leg.meters };
+    }
+    last = s;
+  }
+  return worst?.pair;
 }
 
 /** How far a day goes in all, and whether most of it is on foot. Undefined when no two stops have pins. */

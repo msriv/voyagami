@@ -2485,6 +2485,56 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/destinations/suggestions:
+    get:
+      operationId: suggestDestinations
+      tags: [places]
+      summary: Places people visit on the same trip as a destination
+      description: |
+        Where to go next from a city, the known places in its region, and the
+        best known ones in its country, from Wikivoyage. For a country, which has
+        no `lat` and `lng`, its cities and other destinations. Places in the
+        same country come first; neighbouring countries fill up only when it has
+        few. The app must credit Wikivoyage (CC BY-SA 4.0). Any signed-in person
+        can ask. The first answer for a destination takes a few seconds, and
+        later ones are kept.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: countryCode
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Z]{2}$"
+        - name: lat
+          in: query
+          schema:
+            type: number
+            format: double
+        - name: lng
+          in: query
+          schema:
+            type: number
+            format: double
+      responses:
+        "200":
+          description: Up to 12 places, best first. Empty when nothing is written about it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestinationSuggestionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/photos/{name}:
     get:
       operationId: getPhoto
@@ -4838,6 +4888,22 @@ components:
           description: |
             True for a country with more than one time zone. `timeZone` is then
             the one at its middle, so tell the person.
+    DestinationSuggestionList:
+      type: object
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DestinationSuggestion"
+    DestinationSuggestion:
+      type: object
+      required: [destination]
+      properties:
+        destination:
+          $ref: "#/components/schemas/Destination"
+        photo:
+          $ref: "#/components/schemas/CatalogPlacePhoto"
     TripDates:
       type: object
       description: Either `start` and `end`, or `flexible`, never both.
@@ -4897,6 +4963,12 @@ components:
             - $ref: "#/components/schemas/CatalogPlacePhoto"
           readOnly: true
           description: Only when stops are listed, for a catalogue place that has one.
+        countryCode:
+          type: string
+          readOnly: true
+          description: |
+            ISO 3166-1 alpha-2, upper case, worked out from the pin. Missing
+            without a pin, or when the pin is far out at sea.
     SavedPlace:
       type: object
       required: [id, place, savedBy, savedAt]
@@ -5711,6 +5783,9 @@ components:
           type: string
         address:
           type: string
+        countryCode:
+          type: string
+          description: ISO 3166-1 alpha-2, upper case. Missing when we can't tell.
         lat:
           type: number
           format: double

@@ -1809,6 +1809,17 @@ type DestinationMatchList struct {
 	Destinations []DestinationMatch `json:"destinations"`
 }
 
+// DestinationSuggestion defines model for DestinationSuggestion.
+type DestinationSuggestion struct {
+	Destination Destination        `json:"destination"`
+	Photo       *CatalogPlacePhoto `json:"photo,omitempty"`
+}
+
+// DestinationSuggestionList defines model for DestinationSuggestionList.
+type DestinationSuggestionList struct {
+	Suggestions []DestinationSuggestion `json:"suggestions"`
+}
+
 // DeviceRegistration defines model for DeviceRegistration.
 type DeviceRegistration struct {
 	Platform DeviceRegistrationPlatform `json:"platform"`
@@ -2435,9 +2446,13 @@ type PlaceRef struct {
 
 	// Category Optional, for a pin the person dropped.
 	Category *PlaceRefCategory `json:"category,omitempty"`
-	Lat      *float64          `json:"lat,omitempty"`
-	Lng      *float64          `json:"lng,omitempty"`
-	Name     *string           `json:"name,omitempty"`
+
+	// CountryCode ISO 3166-1 alpha-2, upper case, worked out from the pin. Missing
+	// without a pin, or when the pin is far out at sea.
+	CountryCode *string  `json:"countryCode,omitempty"`
+	Lat         *float64 `json:"lat,omitempty"`
+	Lng         *float64 `json:"lng,omitempty"`
+	Name        *string  `json:"name,omitempty"`
 
 	// Photo Only when stops are listed, for a catalogue place that has one.
 	Photo   *CatalogPlacePhoto `json:"photo,omitempty"`
@@ -2451,9 +2466,12 @@ type PlaceRefCategory string
 type PlaceSearchResult struct {
 	Address  *string                    `json:"address,omitempty"`
 	Category *PlaceSearchResultCategory `json:"category,omitempty"`
-	Lat      float64                    `json:"lat"`
-	Lng      float64                    `json:"lng"`
-	Name     string                     `json:"name"`
+
+	// CountryCode ISO 3166-1 alpha-2, upper case. Missing when we can't tell.
+	CountryCode *string `json:"countryCode,omitempty"`
+	Lat         float64 `json:"lat"`
+	Lng         float64 `json:"lng"`
+	Name        string  `json:"name"`
 
 	// Photo Only for a place in our catalogue that has one.
 	Photo *CatalogPlacePhoto `json:"photo,omitempty"`
@@ -3333,6 +3351,14 @@ type SearchDestinationsParams struct {
 	Q string `form:"q" json:"q"`
 }
 
+// SuggestDestinationsParams defines parameters for SuggestDestinations.
+type SuggestDestinationsParams struct {
+	Name        string   `form:"name" json:"name"`
+	CountryCode string   `form:"countryCode" json:"countryCode"`
+	Lat         *float64 `form:"lat,omitempty" json:"lat,omitempty"`
+	Lng         *float64 `form:"lng,omitempty" json:"lng,omitempty"`
+}
+
 // GetPhotoParams defines parameters for GetPhoto.
 type GetPhotoParams struct {
 	// Size `small` is 330 px wide, for cards and rows. Without it the photo is 960 px wide.
@@ -3599,6 +3625,9 @@ type ServerInterface interface {
 	// SearchDestinations Search for somewhere a trip can go
 	// (GET /v1/destinations/search)
 	SearchDestinations(w http.ResponseWriter, r *http.Request, params SearchDestinationsParams)
+	// SuggestDestinations Places people visit on the same trip as a destination
+	// (GET /v1/destinations/suggestions)
+	SuggestDestinations(w http.ResponseWriter, r *http.Request, params SuggestDestinationsParams)
 	// SendEvents Send product events in a batch
 	// (POST /v1/events)
 	SendEvents(w http.ResponseWriter, r *http.Request)
@@ -4112,6 +4141,78 @@ func (siw *ServerInterfaceWrapper) SearchDestinations(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SearchDestinations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SuggestDestinations operation middleware
+func (siw *ServerInterfaceWrapper) SuggestDestinations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SuggestDestinationsParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "countryCode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "countryCode", r.URL.Query(), &params.CountryCode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "countryCode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "countryCode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lat" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lat", r.URL.Query(), &params.Lat, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lat"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lat", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lng" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lng", r.URL.Query(), &params.Lng, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lng"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lng", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuggestDestinations(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7752,6 +7853,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/search", wrapper.SearchPlaces)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations", wrapper.ListDestinations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations/search", wrapper.SearchDestinations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations/suggestions", wrapper.SuggestDestinations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/photos/{name}", wrapper.GetPhoto)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/nearby", wrapper.ListNearbyPlaces)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/{placeId}", wrapper.GetCatalogPlace)
@@ -8197,6 +8299,70 @@ func (response SearchDestinations401JSONResponse) VisitSearchDestinationsRespons
 type SearchDestinations503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response SearchDestinations503JSONResponse) VisitSearchDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuggestDestinationsRequestObject struct {
+	Params SuggestDestinationsParams
+}
+
+type SuggestDestinationsResponseObject interface {
+	VisitSuggestDestinationsResponse(w http.ResponseWriter) error
+}
+
+type SuggestDestinations200JSONResponse DestinationSuggestionList
+
+func (response SuggestDestinations200JSONResponse) VisitSuggestDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuggestDestinations400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SuggestDestinations400JSONResponse) VisitSuggestDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuggestDestinations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SuggestDestinations401JSONResponse) VisitSuggestDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuggestDestinations503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response SuggestDestinations503JSONResponse) VisitSuggestDestinationsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16718,6 +16884,9 @@ type StrictServerInterface interface {
 	// SearchDestinations Search for somewhere a trip can go
 	// (GET /v1/destinations/search)
 	SearchDestinations(ctx context.Context, request SearchDestinationsRequestObject) (SearchDestinationsResponseObject, error)
+	// SuggestDestinations Places people visit on the same trip as a destination
+	// (GET /v1/destinations/suggestions)
+	SuggestDestinations(ctx context.Context, request SuggestDestinationsRequestObject) (SuggestDestinationsResponseObject, error)
 	// SendEvents Send product events in a batch
 	// (POST /v1/events)
 	SendEvents(ctx context.Context, request SendEventsRequestObject) (SendEventsResponseObject, error)
@@ -17317,6 +17486,32 @@ func (sh *strictHandler) SearchDestinations(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchDestinationsResponseObject); ok {
 		if err := validResponse.VisitSearchDestinationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SuggestDestinations operation middleware
+func (sh *strictHandler) SuggestDestinations(w http.ResponseWriter, r *http.Request, params SuggestDestinationsParams) {
+	var request SuggestDestinationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SuggestDestinations(ctx, request.(SuggestDestinationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SuggestDestinations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SuggestDestinationsResponseObject); ok {
+		if err := validResponse.VisitSuggestDestinationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

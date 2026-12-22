@@ -20,6 +20,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/fold"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/repo"
+	"github.com/msriv/voyagami/services/api/internal/together"
 )
 
 const (
@@ -320,21 +321,42 @@ func plain(s string) string {
 
 // savePhoto copies a resized photo into our bucket once and returns how to show it.
 func (im *Importer) savePhoto(ctx context.Context, file string, info photoInfo) (model.PlacePhoto, error) {
-	sum := sha256.Sum256([]byte(file))
-	name := hex.EncodeToString(sum[:12]) + ".jpg"
-	if err := im.copyOnce(ctx, PhotoPrefix+name, info.thumb); err != nil {
+	name := photoName(file)
+	if err := im.CopyPhoto(ctx, name, info.thumb); err != nil {
 		return model.PlacePhoto{}, err
-	}
-	// A photo narrower than photoWidth has no width in its address and stays as it is.
-	if small := strings.Replace(info.thumb, "/"+photoWidth+"px-", "/"+smallWidth+"px-", 1); small != info.thumb {
-		if err := im.copyOnce(ctx, SmallPhotoPrefix+name, small); err != nil {
-			return model.PlacePhoto{}, err
-		}
 	}
 	return model.PlacePhoto{
 		URL: strings.TrimSuffix(im.PhotoBase, "/") + "/v1/photos/" + name, Attribution: info.author + ", " + info.licence + ", Wikimedia Commons",
 		Source: info.page, Licence: info.licence,
 	}, nil
+}
+
+func photoName(of string) string {
+	sum := sha256.Sum256([]byte(of))
+	return hex.EncodeToString(sum[:12]) + ".jpg"
+}
+
+// CopyPhoto copies a resized photo from Commons into our bucket, once, in both widths.
+func (im *Importer) CopyPhoto(ctx context.Context, name, thumb string) error {
+	if err := im.copyOnce(ctx, PhotoPrefix+name, thumb); err != nil {
+		return err
+	}
+	// A photo narrower than photoWidth has no width in its address and stays as it is.
+	if small := strings.Replace(thumb, "/"+photoWidth+"px-", "/"+smallWidth+"px-", 1); small != thumb {
+		return im.copyOnce(ctx, SmallPhotoPrefix+name, small)
+	}
+	return nil
+}
+
+// OpenPhotos looks up Commons files: their resized picture there, who made
+// them and the licence. Files that are not openly licensed JPEGs are left out.
+func (im *Importer) OpenPhotos(ctx context.Context, files []string) (map[string]together.Photo, error) {
+	infos, err := im.photoInfos(ctx, files)
+	out := map[string]together.Photo{}
+	for f, i := range infos {
+		out[f] = together.Photo{Thumb: i.thumb, Author: i.author, Licence: i.licence}
+	}
+	return out, err
 }
 
 // copyOnce downloads a picture into our bucket unless it is there already.

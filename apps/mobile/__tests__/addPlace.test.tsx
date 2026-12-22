@@ -84,6 +84,23 @@ describe("Add a place from the search", () => {
     );
   });
 
+  it("says which country a match is in, also for a place that is already in the address", async () => {
+    const lake = { placeId: "osm-n1", name: "Hoan Kiem Lake", lat: 21.03, lng: 105.85 };
+    mockApi(
+      base([
+        { ...lake, category: "sights", address: "Hanoi", countryCode: "VN" },
+        { ...pho, name: "Pho Tokyo", address: "Shinjuku, Tokyo, Japan", countryCode: "JP" },
+      ]),
+    );
+    await renderRouter(routes, { initialUrl: url });
+    await search("pho");
+    await press("Pho Tokyo, Food · Japan · Shinjuku, Tokyo");
+    expect(await screen.findByText("Japan · Shinjuku, Tokyo")).toBeTruthy();
+    await press("Back to the search");
+    await press("Hoan Kiem Lake, Sights · Vietnam · Hanoi");
+    expect(await screen.findByText("Vietnam · Hanoi")).toBeTruthy();
+  });
+
   it("starts on a day of the trip when it is opened without one", async () => {
     const calls = mockApi(base());
     await renderRouter(routes, { initialUrl: "/trips/t1/add-place" });

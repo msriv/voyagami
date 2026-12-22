@@ -22,12 +22,20 @@ want "ask for a code" 204 "$(call POST /v1/auth/otp/request "{\"phone\":\"$PHONE
 TOKEN="$(want "sign in" 200 "$(call POST /v1/auth/otp/verify "{\"phone\":\"$PHONE\",\"code\":\"123456\"}")" | jq -r .accessToken)"
 
 want "destinations" 200 "$(call GET /v1/destinations)" | jq -r '"cities with a photo: \(.destinations | length)", (.destinations[] | "  \(.name): \(.photo.url) (\(.photo.attribution))")'
-want "search" 200 "$(call GET '/v1/places/search?q=pho')" | jq -r '"search pho: " + ([.results[].name] | join(", "))'
+want "search" 200 "$(call GET '/v1/places/search?q=pho')" | jq -r '"search pho: " + ([.results[] | "\(.name) (\(.countryCode // "?"))"] | join(", ")), if any(.results[]; .countryCode == "VN") then empty else error("no result says it is in Vietnam") end'
 want "search" 200 "$(call GET '/v1/places/search?q=gateway%20of%20india')" | jq -r '"search outside our places: " + ([.results[] | "\(.name) (\(.address // ""))"] | join("; "))'
 
 for q in reyk bali santorini goa indonesia "new york"; do
   want "destination search" 200 "$(call GET "/v1/destinations/search?q=${q// /%20}")" |
     jq -r --arg q "$q" '"trip to \($q): " + ([.destinations[:4][] | "\(.destination.name) (\(.area // "")), \(.destination.timeZone), \(.destination.localCurrency // "?")\(if .severalTimeZones then ", several zones" else "" end)"] | join("; "))'
+done
+
+for q in "Tokyo JP" "Hokkaido JP 43.4 142.9" "Japan JP" "Lisbon PT" "Bengaluru IN" "Thailand TH" "Singapore SG 1.35 103.8"; do
+  read -r name country lat lng <<<"$q"
+  answer="$(want "next places" 200 "$(call GET "/v1/destinations/suggestions?name=$name&countryCode=$country${lat:+&lat=$lat&lng=$lng}")")"
+  jq -r --arg q "$name" '"with \($q): " + ([.suggestions[] | "\(.destination.name)\(if .photo then "" else " (no photo here)" end)"] | join(", "))' <<<"$answer"
+  photo="$(jq -r 'first(.suggestions[].photo | values | .smallUrl) // empty' <<<"$answer")"
+  if [ -n "$photo" ]; then curl -sS --max-time 60 -o /dev/null -w '  first photo: HTTP %{http_code}, %{size_download} bytes, %{time_total} s\n' "$photo"; fi
 done
 
 want "rates" 200 "$(call GET '/v1/rates?from=INR&to=VND')" |
@@ -44,7 +52,7 @@ plan="$(want "plan a day" 201 "$(call POST "/v1/trips/$trip/stops" '{"date":"202
 dates() { # what, new dates, the day the stop should be on
   want "change the dates" 200 "$(call PATCH "/v1/trips/$trip" "{\"dates\":$2}")" >/dev/null
   want "the plan" 200 "$(call GET "/v1/trips/$trip/stops")" |
-    jq -r --arg w "$1" --arg d "$3" '[.stops[].date] | if . == [$d] then "trip \($w): the stop is on \($d)" else error("trip \($w): stops are on \(.), not \($d)") end'
+    jq -r --arg w "$1" --arg d "$3" 'if any(.stops[]; .place.countryCode != "VN") then error("a stop in Hanoi is not in Vietnam") else empty end, ([.stops[].date] | if . == [$d] then "trip \($w): the stop is on \($d)" else error("trip \($w): stops are on \(.), not \($d)") end)'
 }
 dates "a week later" '{"start":"2027-02-08","end":"2027-02-12"}' 2027-02-09
 dates "shorter" '{"start":"2027-02-08","end":"2027-02-08"}' 2027-02-09

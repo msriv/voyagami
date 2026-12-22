@@ -320,7 +320,7 @@ func placeTo(p model.PlaceRef) api.PlaceRef {
 		return api.PlaceRef{PlaceId: &id}
 	}
 	name, lat, lng := p.Name, p.Lat, p.Lng
-	out := api.PlaceRef{Name: &name, Lat: &lat, Lng: &lng}
+	out := api.PlaceRef{Name: &name, Lat: &lat, Lng: &lng, CountryCode: countryOf("", lat, lng)}
 	if a := p.Address; a != "" {
 		out.Address = &a
 	}
@@ -333,7 +333,7 @@ func placeTo(p model.PlaceRef) api.PlaceRef {
 // catalogRef is a catalogue place as a stop shows it.
 func catalogRef(p model.CatalogPlace) api.PlaceRef {
 	name, category := p.DisplayName("en"), api.PlaceRefCategory(p.Group.StopCategory())
-	out := api.PlaceRef{PlaceId: &p.ID, Name: &name, Lat: &p.Lat, Lng: &p.Lng, Category: &category, Photo: firstPhoto(p)}
+	out := api.PlaceRef{PlaceId: &p.ID, Name: &name, Lat: &p.Lat, Lng: &p.Lng, Category: &category, Photo: firstPhoto(p), CountryCode: countryOf(p.CountryCode, p.Lat, p.Lng)}
 	if p.Address != "" {
 		out.Address = &p.Address
 	}

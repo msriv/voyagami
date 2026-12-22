@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
 	"github.com/msriv/voyagami/services/api/internal/model"
@@ -18,8 +19,16 @@ type PhotoStore interface {
 	Open(ctx context.Context, object string) (io.ReadCloser, int64, error)
 }
 
+// PhotoCopier copies a photo from Wikimedia Commons into the bucket.
+// placesimport.Importer implements it.
+type PhotoCopier interface {
+	CopyPhoto(ctx context.Context, name, thumb string) error
+}
+
 // WithPhotos turns on the photo route. Without it the route answers 503.
 func WithPhotos(p PhotoStore) Option { return func(h *handlers) { h.photos = p } }
+
+const copyPhotoFor = 15 * time.Second
 
 // photoName is what the places import calls its files. Nothing else in the
 // bucket, such as booking files, can be reached by it.
@@ -34,14 +43,27 @@ func (h *handlers) GetPhoto(ctx context.Context, req api.GetPhotoRequestObject) 
 	if !photoName.MatchString(req.Name) {
 		return missing, nil
 	}
-	var body io.ReadCloser
-	var size int64
-	err := repo.ErrNotFound
-	if req.Params.Size != nil {
-		body, size, err = h.photos.Open(ctx, placesimport.SmallPhotoPrefix+req.Name)
+	open := func() (body io.ReadCloser, size int64, err error) {
+		err = repo.ErrNotFound
+		if req.Params.Size != nil {
+			body, size, err = h.photos.Open(ctx, placesimport.SmallPhotoPrefix+req.Name)
+		}
+		if errors.Is(err, repo.ErrNotFound) { // the full size stands in for a missing small one
+			body, size, err = h.photos.Open(ctx, placesimport.PhotoPrefix+req.Name)
+		}
+		return body, size, err
 	}
-	if errors.Is(err, repo.ErrNotFound) { // the full size stands in for a missing small one
-		body, size, err = h.photos.Open(ctx, placesimport.PhotoPrefix+req.Name)
+	body, size, err := open()
+	if errors.Is(err, repo.ErrNotFound) && h.together != nil {
+		// The first person to see a suggested place fetches its photo for everyone.
+		if ph, ok := h.together.Photo(req.Name); ok {
+			copying, cancel := context.WithTimeout(ctx, copyPhotoFor)
+			defer cancel()
+			if err := h.copier.CopyPhoto(copying, req.Name, ph.Thumb); err != nil {
+				return api.GetPhoto503JSONResponse{UnavailableJSONResponse: api.UnavailableJSONResponse(errBody(ctx, codeUnavailable, "The photo is not here yet. Try again later."))}, nil
+			}
+			body, size, err = open()
+		}
 	}
 	if errors.Is(err, repo.ErrNotFound) {
 		return missing, nil

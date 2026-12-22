@@ -56,7 +56,7 @@ var All = []City{
 	{ID: "bali", Name: "Bali", CountryCode: "ID", TimeZone: "Asia/Makassar", Lat: -8.5069, Lng: 115.2625, PhotoOf: "Pura Ulun Danu Bratan"},
 	{ID: "lisbon", Name: "Lisbon", CountryCode: "PT", TimeZone: "Europe/Lisbon", Lat: 38.7139, Lng: -9.1394, PhotoOf: "Belém Tower"},
 	{ID: "paris", Name: "Paris", CountryCode: "FR", TimeZone: "Europe/Paris", Lat: 48.8566, Lng: 2.3522, PhotoOf: "Eiffel Tower"},
-	{ID: "new-york", Name: "New York", CountryCode: "US", TimeZone: "America/New_York", Lat: 40.7580, Lng: -73.9855, PhotoOf: "Brooklyn Bridge"},
+	{ID: "new-york", Name: "New York", Aliases: []string{"New York City", "NYC"}, CountryCode: "US", TimeZone: "America/New_York", Lat: 40.7580, Lng: -73.9855, PhotoOf: "Brooklyn Bridge"},
 }
 
 // WithPlaces lists the cities whose places we import.

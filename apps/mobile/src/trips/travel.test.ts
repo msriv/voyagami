@@ -1,5 +1,5 @@
 import type { Stop } from "./stops";
-import { dayTravel, legBetween, savedMinutes } from "./travel";
+import { dayTravel, farApart, legBetween, savedMinutes } from "./travel";
 
 const stop = (id: string, lat: number, lng: number, startLocal?: string) =>
   ({ id, place: { name: id, lat, lng }, ...(startLocal ? { startLocal } : null) }) as Stop;
@@ -18,6 +18,21 @@ describe("travel between stops", () => {
   it("says nothing about a stop without a pin", () => {
     expect(legBetween(a, stop("x", 0, 0))).toBeUndefined();
     expect(dayTravel([a, stop("x", 0, 0)])).toBeUndefined();
+  });
+
+  it("finds the two stops of a day that are a flight apart", () => {
+    const tokyo = stop("tokyo", 35.71, 139.8);
+    const kyoto = stop("kyoto", 35.01, 135.77);
+    const noPin = stop("noPin", 0, 0);
+    const airport = {
+      ...stop("airport", 0, 0),
+      place: { name: "x", category: "transport" },
+    } as Stop;
+    expect(farApart([tokyo, noPin, a, b])?.map((s) => s.id)).toEqual(["tokyo", "a"]);
+    expect(farApart([tokyo, kyoto])).toBeUndefined();
+    expect(farApart([tokyo, airport, a])).toBeUndefined();
+    expect(farApart([a])).toBeUndefined();
+    expect(Math.round((legBetween(tokyo, a)?.meters ?? 0) / 100_000)).toBe(38);
   });
 
   it("adds up a day", () => {
