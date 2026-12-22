@@ -30,7 +30,8 @@ type bookingPlaceDoc struct {
 	Name string `firestore:"name"`
 }
 
-type bookingDoc struct {
+// bookingContent is what a booking says, wherever it is kept.
+type bookingContent struct {
 	Kind          string           `firestore:"kind"`
 	Title         string           `firestore:"title"`
 	Provider      string           `firestore:"provider,omitempty"`
@@ -41,9 +42,13 @@ type bookingDoc struct {
 	From          *bookingPlaceDoc `firestore:"from,omitempty"`
 	To            *bookingPlaceDoc `firestore:"to,omitempty"`
 	Price         *moneyDoc        `firestore:"price,omitempty"`
-	Source        string           `firestore:"source"`
-	CreatedBy     string           `firestore:"createdBy"`
-	CreatedAt     time.Time        `firestore:"createdAt,serverTimestamp"`
+}
+
+type bookingDoc struct {
+	bookingContent
+	Source    string    `firestore:"source"`
+	CreatedBy string    `firestore:"createdBy"`
+	CreatedAt time.Time `firestore:"createdAt,serverTimestamp"`
 }
 
 func (s *Bookings) col(tripID string) *firestore.CollectionRef {
@@ -72,10 +77,13 @@ func placeFromDoc(p *bookingPlaceDoc) *model.BookingPlace {
 }
 
 func bookingToDoc(b model.Booking) bookingDoc {
-	d := bookingDoc{
+	return bookingDoc{bookingContent: contentToDoc(b), Source: "manual", CreatedBy: b.CreatedBy}
+}
+
+func contentToDoc(b model.Booking) bookingContent {
+	d := bookingContent{
 		Kind: b.Kind, Title: b.Title, Provider: b.Provider, StartsAt: timePtr(b.StartsAt), EndsAt: timePtr(b.EndsAt),
 		StartTimeZone: b.StartTimeZone, EndTimeZone: b.EndTimeZone, From: placeToDoc(b.From), To: placeToDoc(b.To),
-		Source: "manual", CreatedBy: b.CreatedBy,
 	}
 	if b.Price != nil {
 		d.Price = &moneyDoc{AmountMinor: b.Price.AmountMinor, Currency: b.Price.Currency}
@@ -88,16 +96,16 @@ func bookingFromSnap(snap *firestore.DocumentSnapshot) (model.Booking, error) {
 	if err := snap.DataTo(&d); err != nil {
 		return model.Booking{}, mapErr("decode booking", err)
 	}
-	b := bookingFromDoc(d)
-	b.ID = snap.Ref.ID
+	b := contentFromDoc(d.bookingContent)
+	b.ID, b.CreatedBy, b.CreatedAt = snap.Ref.ID, d.CreatedBy, d.CreatedAt
 	return b, nil
 }
 
-func bookingFromDoc(d bookingDoc) model.Booking {
+func contentFromDoc(d bookingContent) model.Booking {
 	b := model.Booking{
 		Kind: d.Kind, Title: d.Title, Provider: d.Provider,
 		StartTimeZone: d.StartTimeZone, EndTimeZone: d.EndTimeZone,
-		From: placeFromDoc(d.From), To: placeFromDoc(d.To), CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt,
+		From: placeFromDoc(d.From), To: placeFromDoc(d.To),
 	}
 	if d.StartsAt != nil {
 		b.StartsAt = *d.StartsAt

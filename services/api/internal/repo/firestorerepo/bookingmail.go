@@ -38,8 +38,8 @@ type mailAddressDoc struct {
 }
 
 type foundBookingDoc struct {
-	Booking    bookingDoc `firestore:"booking"`
-	Confidence float64    `firestore:"confidence"`
+	Booking    bookingContent `firestore:"booking"`
+	Confidence float64        `firestore:"confidence"`
 }
 
 type bookingMailDoc struct {
@@ -128,9 +128,7 @@ func (s *BookingMail) Take(ctx context.Context, name string, now time.Time) (str
 func (s *BookingMail) Add(ctx context.Context, uid string, m model.BookingMail) error {
 	d := bookingMailDoc{From: m.From, ReceivedAt: m.ReceivedAt, Found: []foundBookingDoc{}}
 	for _, f := range m.Found {
-		b := bookingToDoc(f.Booking)
-		b.CreatedAt = m.ReceivedAt // a server time cannot stand inside a list
-		d.Found = append(d.Found, foundBookingDoc{Booking: b, Confidence: f.Confidence})
+		d.Found = append(d.Found, foundBookingDoc{Booking: contentToDoc(f.Booking), Confidence: f.Confidence})
 	}
 	if _, err := s.mails(uid).Doc(m.ID).Create(ctx, d); err != nil {
 		return mapErr("add booking mail", err)
@@ -161,9 +159,7 @@ func (s *BookingMail) List(ctx context.Context, uid string, now time.Time) ([]mo
 		}
 		out[i] = model.BookingMail{ID: snap.Ref.ID, From: d.From, ReceivedAt: d.ReceivedAt}
 		for _, f := range d.Found {
-			b := bookingFromDoc(f.Booking)
-			b.CreatedAt = time.Time{}
-			out[i].Found = append(out[i].Found, model.FoundBooking{Booking: b, Confidence: f.Confidence})
+			out[i].Found = append(out[i].Found, model.FoundBooking{Booking: contentFromDoc(f.Booking), Confidence: f.Confidence})
 		}
 	}
 	return out, nil
