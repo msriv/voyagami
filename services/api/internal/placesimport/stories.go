@@ -11,8 +11,11 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/msriv/voyagami/services/api/internal/cities"
 	"github.com/msriv/voyagami/services/api/internal/model"
@@ -24,7 +27,8 @@ const (
 	licenceWikipedia = "CC BY-SA 4.0"
 
 	maxStories  = 160  // articles read per city
-	storyBatch  = 8    // articles per model call
+	storyBatch  = 5    // articles per model call
+	storyCalls  = 4    // model calls at once
 	articleRune = 3000 // how much of an article the model reads
 	minArticle  = 300  // runes; a shorter one has no story in it
 	maxHook     = 70
@@ -221,7 +225,8 @@ var storySchema = map[string]any{
 			"hook":    map[string]any{"type": "STRING"},
 			"story":   map[string]any{"type": "STRING"},
 		},
-		"required": []string{"id", "visit"},
+		// All of them, or the model leaves the words out. They are empty when visit is false.
+		"required": []string{"id", "visit", "group", "unusual", "hook", "story"},
 	},
 }
 
@@ -246,50 +251,64 @@ func (im *Importer) tell(ctx context.Context, city string, ids []string, arts ma
 	out := map[string]told{}
 	var usage vertex.Usage
 	no, refused := 0, 0
+	var mu sync.Mutex
+	var calls errgroup.Group
+	calls.SetLimit(storyCalls)
 	for batch := range slices.Chunk(ids, storyBatch) {
-		type place struct {
-			ID   string `json:"id"`
-			Name string `json:"name"`
-			Text string `json:"text"`
-		}
-		in := make([]place, len(batch))
-		for i, id := range batch {
-			in[i] = place{ID: id, Name: names[id], Text: arts[id].text}
-		}
-		body, err := json.Marshal(in)
-		if err != nil {
-			im.Log.Error("stories failed", "city", city, "error", err)
-			return out
-		}
-		var got []verdict
-		u, err := im.Gemini.JSON(ctx, storyPrompt, []any{vertex.Text(string(body))}, storySchema, &got)
-		usage.Input, usage.Output = usage.Input+u.Input, usage.Output+u.Output
-		if err != nil {
-			im.Log.Warn("stories skipped", "city", city, "places", len(batch), "error", err)
-			continue
-		}
-		for _, v := range got {
-			if !slices.Contains(batch, v.ID) || !v.Visit {
-				no++
-				continue
+		calls.Go(func() error {
+			got, u, err := im.ask(ctx, batch, arts, names)
+			mu.Lock()
+			defer mu.Unlock()
+			usage.Input, usage.Output = usage.Input+u.Input, usage.Output+u.Output
+			if err != nil { // the other batches go on; these are asked for at the next import
+				im.Log.Warn("stories skipped", "city", city, "places", len(batch), "error", err)
+				return nil
 			}
-			a := arts[v.ID]
-			v.Hook, v.Story = tidy(v.Hook), tidy(v.Story)
-			if err := holdsUp(v, names[v.ID]+" "+a.title+" "+a.text); err != nil {
-				refused++
-				im.Log.Warn("story refused", "city", city, "place", names[v.ID], "reason", err.Error(), "hook", v.Hook, "story", v.Story)
-				continue
+			for _, v := range got {
+				if !slices.Contains(batch, v.ID) || !v.Visit {
+					no++
+					continue
+				}
+				a := arts[v.ID]
+				v.Hook, v.Story = tidy(v.Hook), tidy(v.Story)
+				if err := holdsUp(v, names[v.ID]+" "+a.title+" "+a.text); err != nil {
+					refused++
+					im.Log.Warn("story refused", "city", city, "place", names[v.ID], "reason", err.Error(), "hook", v.Hook, "story", v.Story)
+					continue
+				}
+				im.Log.Info("story", "city", city, "place", names[v.ID], "unusual", v.Unusual, "hook", v.Hook, "story", v.Story, "from", a.url())
+				out[v.ID] = told{group: model.PlaceGroup(v.Group), PlaceStory: model.PlaceStory{
+					Hook: v.Hook, Text: v.Story, Unusual: v.Unusual,
+					Source: sourceWikipedia, URL: a.url(), Licence: licenceWikipedia, Revision: a.rev,
+				}}
 			}
-			im.Log.Info("story", "city", city, "place", names[v.ID], "unusual", v.Unusual, "hook", v.Hook, "story", v.Story, "from", a.url())
-			out[v.ID] = told{group: model.PlaceGroup(v.Group), PlaceStory: model.PlaceStory{
-				Hook: v.Hook, Text: v.Story, Unusual: v.Unusual,
-				Source: sourceWikipedia, URL: a.url(), Licence: licenceWikipedia, Revision: a.rev,
-			}}
-		}
+			return nil
+		})
 	}
+	_ = calls.Wait() // every error is logged above
 	im.Log.Info("stories told", "city", city, "read", len(ids), "kept", len(out), "notForVisitors", no, "refused", refused,
 		"inputTokens", usage.Input, "outputTokens", usage.Output)
 	return out
+}
+
+// ask makes one model call for a few articles.
+func (im *Importer) ask(ctx context.Context, batch []string, arts map[string]article, names map[string]string) ([]verdict, vertex.Usage, error) {
+	type place struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+		Text string `json:"text"`
+	}
+	in := make([]place, len(batch))
+	for i, id := range batch {
+		in[i] = place{ID: id, Name: names[id], Text: arts[id].text}
+	}
+	body, err := json.Marshal(in)
+	if err != nil {
+		return nil, vertex.Usage{}, err
+	}
+	var got []verdict
+	u, err := im.Gemini.JSON(ctx, storyPrompt, []any{vertex.Text(string(body))}, storySchema, &got)
+	return got, u, err
 }
 
 func tidy(s string) string { return strings.TrimRight(strings.Join(strings.Fields(s), " "), "!") }
@@ -304,7 +323,9 @@ var romans = strings.Fields("- I II III IV V VI VII VIII IX X XI XII XIII XIV XV
 func holdsUp(v verdict, source string) error {
 	both := v.Hook + " " + v.Story
 	switch {
-	case v.Hook == "" || v.Story == "" || utf8.RuneCountInString(v.Hook) > maxHook || utf8.RuneCountInString(v.Story) > maxStory:
+	case v.Hook == "" || v.Story == "":
+		return errors.New("no words")
+	case utf8.RuneCountInString(v.Hook) > maxHook || utf8.RuneCountInString(v.Story) > maxStory:
 		return errors.New("length")
 	case v.Unusual < 1 || v.Unusual > 5 || !slices.Contains([]string{"see", "do", "eat", "shop", "nightlife"}, v.Group):
 		return errors.New("score or group")
