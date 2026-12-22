@@ -1,9 +1,11 @@
 package firestorerepo
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -30,6 +32,10 @@ type cityLoadDoc struct {
 	Status      string    `firestore:"status"`
 	StartedAt   time.Time `firestore:"startedAt"`
 	EndedAt     time.Time `firestore:"endedAt,omitempty"`
+	TimeZone    string    `firestore:"timeZone,omitempty"`
+	Radius      float64   `firestore:"radius,omitempty"`
+	// RefreshAt is when the places are due to be imported again.
+	RefreshAt time.Time `firestore:"refreshAt,omitempty"`
 }
 
 type cityLoadDayDoc struct {
@@ -91,7 +97,7 @@ func (s *CityLoads) Claim(ctx context.Context, c cities.City, uid string, now ti
 			return err
 		}
 		claimed = true
-		return tx.Set(ref, cityLoadDoc{Name: c.Name, CountryCode: c.CountryCode, Lat: c.Lat, Lng: c.Lng, Status: loadRunning, StartedAt: now})
+		return tx.Set(ref, cityLoadDoc{Name: c.Name, CountryCode: c.CountryCode, Lat: c.Lat, Lng: c.Lng, Status: loadRunning, StartedAt: now, TimeZone: c.TimeZone, Radius: c.Radius})
 	})
 	return claimed && err == nil, mapErr("claim city load", err)
 }
@@ -106,6 +112,59 @@ func (s *CityLoads) Finish(ctx context.Context, cityID string, ok bool, now time
 		{Path: "status", Value: status}, {Path: "endedAt", Value: now},
 	})
 	return mapErr("finish city load", err)
+}
+
+// RefreshAt says when a city's places are due to be imported again.
+func (s *CityLoads) RefreshAt(ctx context.Context, cityID string, at time.Time) error {
+	_, err := s.client.Collection(cityLoadsCollection).Doc(cityID).Set(ctx, map[string]any{"refreshAt": at}, firestore.MergeAll)
+	return mapErr("plan city refresh", err)
+}
+
+// defaultRadius is for the first loads, which did not keep theirs.
+const defaultRadius = 8000
+
+// Due lists up to n cities whose places are due to be imported again, the
+// longest overdue first: ours, and those that loaded when a trip went there.
+func (s *CityLoads) Due(ctx context.Context, now time.Time, n int) ([]cities.City, error) {
+	snaps, err := s.client.Collection(cityLoadsCollection).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, mapErr("list city loads", err)
+	}
+	docs := map[string]cityLoadDoc{}
+	at := map[string]time.Time{}
+	var list []cities.City
+	for _, snap := range snaps {
+		if snap.Ref.ID == cityLoadsToday {
+			continue
+		}
+		var d cityLoadDoc
+		if err := snap.DataTo(&d); err != nil {
+			return nil, mapErr("decode city load", err)
+		}
+		docs[snap.Ref.ID] = d
+	}
+	for _, c := range cities.WithPlaces() {
+		at[c.ID] = docs[c.ID].RefreshAt
+		delete(docs, c.ID)
+		list = append(list, c)
+	}
+	for id, d := range docs {
+		if d.Status != loadReady {
+			continue
+		}
+		c, ok := cities.ByID(id)
+		if !ok {
+			c = cities.City{ID: id, Name: d.Name, CountryCode: d.CountryCode, TimeZone: d.TimeZone, Lat: d.Lat, Lng: d.Lng}
+		}
+		c.Radius, c.Lang = cmp.Or(d.Radius, defaultRadius), cities.LocalLang(c.CountryCode)
+		if at[id] = d.RefreshAt; d.RefreshAt.IsZero() {
+			at[id] = d.EndedAt.Add(cityload.RefreshEvery)
+		}
+		list = append(list, c)
+	}
+	list = slices.DeleteFunc(list, func(c cities.City) bool { return at[c.ID].After(now) })
+	slices.SortFunc(list, func(a, b cities.City) int { return cmp.Or(at[a.ID].Compare(at[b.ID]), cmp.Compare(a.ID, b.ID)) })
+	return list[:min(n, len(list))], nil
 }
 
 // Running implements cityload.Store.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fill the dev places catalogue and the Explore photos (VOY-177 to VOY-179).
 # Used by the "Import places (dev)" workflow. Pass city IDs from
-# services/api/internal/cities, or nothing for every city.
+# services/api/internal/cities, nothing for every city, or "--due 4" for up to 4
+# cities that were not imported for a month.
 #
 # Needs: docker, gcloud signed in with access to the dev project. It pushes an
 # image, points the places-import Cloud Run job at it and waits for one run.
