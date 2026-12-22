@@ -1300,6 +1300,13 @@ export const en = {
     noPins: "None of these places has a map pin yet.",
     pinLabel: "Stop {{n}}, {{name}}, {{day}}",
   },
+  saved: {
+    title: "Saved for later",
+    hint: "Places the crew likes that have no day yet. Press one to put it on a day.",
+    open: "Put {{name}} on a day",
+    keep: "Save for later",
+    remove: "Take it off the saved places",
+  },
   addPlace: {
     title: "Add a place",
     back: "Back",

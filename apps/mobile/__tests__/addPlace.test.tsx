@@ -71,7 +71,7 @@ describe("Add a place from the search", () => {
     expect(screen.queryByLabelText("Place name")).toBeNull();
     expect(screen.queryByRole("button", { name: "Add to itinerary" })).toBeNull();
 
-    await press("Pho 10, 10 Ly Quoc Su");
+    await press("Pho 10, Food · 10 Ly Quoc Su");
     expect(await screen.findByRole("button", { name: "Day 2: Nov 19" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Kind: Food" })).toBeTruthy();
     await press("Start: Any time");
@@ -88,7 +88,7 @@ describe("Add a place from the search", () => {
     const calls = mockApi(base());
     await renderRouter(routes, { initialUrl: "/trips/t1/add-place" });
     await search("pho");
-    await press("Pho 10, 10 Ly Quoc Su");
+    await press("Pho 10, Food · 10 Ly Quoc Su");
     await screen.findByRole("button", { name: "Day 1: Nov 18" });
     await press("Add to itinerary");
     await waitFor(() => expect(sent(calls)[0]).toMatchObject({ date: "2099-11-18" }));
@@ -119,9 +119,11 @@ describe("Add a place from the search", () => {
     mockApi(base());
     await renderRouter(routes, { initialUrl: url });
     await search("pho");
-    await press("Pho 10, 10 Ly Quoc Su");
+    await press("Pho 10, Food · 10 Ly Quoc Su");
     await press("Back to the search");
-    expect(await screen.findByRole("button", { name: "Pho 10, 10 Ly Quoc Su" })).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Pho 10, Food · 10 Ly Quoc Su" }),
+    ).toBeTruthy();
   });
 
   it("says when nothing is found, when search is down and when there is no connection", async () => {
@@ -231,5 +233,53 @@ describe("Paste into the search", () => {
     await waitFor(() =>
       expect(sent(calls)[0]).toMatchObject({ place: { lat: 21.0155, lng: 105.8571 } }),
     );
+  });
+});
+
+describe("Places saved for later", () => {
+  const lake = {
+    id: "s9",
+    place: { placeId: "pl1", name: "Hoan Kiem Lake", lat: 21.02, lng: 105.85, category: "sights" },
+    note: "At dawn",
+    savedBy: "u2",
+    savedAt: "2099-01-01T00:00:00Z",
+  };
+
+  it("keeps a found place without a day", async () => {
+    const calls = mockApi({ ...base(), "POST /v1/trips/t1/saved": () => json(201, lake) });
+    await renderRouter(routes, { initialUrl: url });
+    await search("pho");
+    await press("Pho 10, Food · 10 Ly Quoc Su");
+    await press("Save for later");
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "POST /v1/trips/t1/saved")?.body).toEqual({
+        place: {
+          name: "Pho 10",
+          address: "10 Ly Quoc Su",
+          lat: 21.03,
+          lng: 105.85,
+          category: "food",
+        },
+      }),
+    );
+    expect(sent(calls)).toEqual([]);
+  });
+
+  it("puts a saved place on a day from the trip page and takes it off the list", async () => {
+    const calls = mockApi({
+      ...base(),
+      "GET /v1/trips/t1/saved": () => json(200, { places: [lake] }),
+      "DELETE /v1/trips/t1/saved/s9": () => json(204),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1" });
+    await press("Put Hoan Kiem Lake on a day");
+    expect(await screen.findByDisplayValue("At dawn")).toBeTruthy();
+    await press("Add to itinerary");
+    await waitFor(() =>
+      expect(calls.some((c) => c.key === "DELETE /v1/trips/t1/saved/s9")).toBe(true),
+    );
+    expect(sent(calls)).toEqual([
+      { date: "2099-11-18", place: { placeId: "pl1" }, note: "At dawn" },
+    ]);
   });
 });

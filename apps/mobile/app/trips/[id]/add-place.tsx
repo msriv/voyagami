@@ -17,12 +17,14 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { linkIn, useMapLink } from "@/places/useMapLink";
 import { type PlaceResult, usePlaceSearch } from "@/places/usePlaceSearch";
+import { PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
 import { kindIcon } from "@/trips/kindIcons";
 import { mapPins } from "@/trips/mapPins";
 import { type LatLng, PinPicker, PinPreview } from "@/trips/PinMap";
 import { loadPlan } from "@/trips/plan";
+import { type SavedPlace, SavedPlaces, useSavedPlaces } from "@/trips/SavedPlaces";
 import { parsePin, type Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
 import { usePlanFields } from "@/trips/usePlanFields";
@@ -60,10 +62,14 @@ interface Draft {
   pin?: LatLng | undefined;
   /** Set while it is still a place of ours. Changing it makes it a place of the person's own. */
   placeId?: string | undefined;
+  note?: string | undefined;
+  /** Set when it comes from the trip's saved places. It leaves them once it has a day. */
+  savedId?: string | undefined;
 }
 
 /**
- * Add a place in two steps: find it with one search box that also takes a map link, then say when.
+ * Add a place in two steps: find it with one search box that also takes a map link, then say when,
+ * or save it for later without a day. `saved` opens it on one that was saved before.
  * What the search can't find is written in by hand.
  */
 export default function AddPlaceScreen() {
@@ -71,7 +77,12 @@ export default function AddPlaceScreen() {
   const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
-  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
+  const {
+    id,
+    date,
+    saved: opened,
+  } = useLocalSearchParams<{ id: string; date?: string; saved?: string }>();
+  const saved = useSavedPlaces(id);
   const [plan, setPlan] = useState<{ trip: Trip; stops: Stop[] } | undefined>();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | undefined>();
@@ -96,6 +107,30 @@ export default function AddPlaceScreen() {
     // A link can hold a pin with no name.
     setByHand(!r.name.trim());
   }
+
+  const chooseSaved = useCallback((s: SavedPlace) => {
+    const { name, address, category, lat, lng, placeId } = s.place;
+    setDraft({
+      name: name ?? "",
+      address: address ?? "",
+      category,
+      // The API keeps 0,0 for "no pin yet".
+      pin: lat !== undefined && lng !== undefined && (lat || lng) ? { lat, lng } : undefined,
+      placeId,
+      note: s.note,
+      savedId: s.id,
+    });
+    setByHand(false);
+  }, []);
+
+  const [shownFor, setShownFor] = useState<string | undefined>();
+  useEffect(() => {
+    // Once: going back to the search must not open it again.
+    const s = opened && opened !== shownFor ? saved?.find((x) => x.id === opened) : undefined;
+    if (!s) return;
+    setShownFor(opened);
+    chooseSaved(s);
+  }, [opened, shownFor, saved, chooseSaved]);
 
   function write(name: string, pin?: LatLng) {
     setDraft({ name, address: "", pin });
@@ -149,7 +184,10 @@ export default function AddPlaceScreen() {
               onAdded={() => router.back()}
             />
           ) : (
-            <Finder query={query} onQuery={setQuery} onChoose={choose} onWrite={write} />
+            <>
+              <Finder query={query} onQuery={setQuery} onChoose={choose} onWrite={write} />
+              {query.trim() ? null : <SavedPlaces places={saved} onPress={chooseSaved} />}
+            </>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -219,8 +257,15 @@ function Finder({ query, onQuery, onChoose, onWrite }: FinderProps) {
               <ListRow
                 key={`${r.placeId ?? r.name}-${i}`}
                 icon={kindIcon(r.category, "pin")}
+                start={
+                  r.photo ? (
+                    <PhotoStamp photo={r.photo} icon={kindIcon(r.category, "pin")} size={52} />
+                  ) : undefined
+                }
                 label={r.name}
-                detail={r.address}
+                detail={[r.category ? t(`addPlace.categories.${r.category}`) : "", r.address]
+                  .filter(Boolean)
+                  .join(" · ")}
                 end={<Icon name="plus" size={18} color={colors.indigo} />}
                 onPress={() => onChoose(r)}
               />
@@ -291,56 +336,80 @@ function Details({
   const day = picked ?? (days.includes(today) ? today : days[0]);
   const [time, setTime] = useState("");
   const [length, setLength] = useState(0);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(draft.note ?? "");
   const [open, setOpen] = useState<string | undefined>();
   const [pinning, setPinning] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"plan" | "saved" | undefined>();
   const [error, setError] = useState<string | undefined>();
 
   // Any change makes it a place of the person's own.
   const change = (part: Partial<Draft>) => onDraft({ ...draft, ...part, placeId: undefined });
 
-  async function save() {
-    const name = draft.name.trim();
-    if (!name) return setError(t("addPlace.errors.name"));
-    if (!day) return;
-    setBusy(true);
+  /** Runs one of the two ways to add, and leaves the screen when it worked. */
+  async function send(which: "plan" | "saved", run: () => Promise<void>) {
+    if (!draft.name.trim()) return setError(t("addPlace.errors.name"));
+    setBusy(which);
     setError(undefined);
     try {
-      await api.unwrap(
-        api.POST("/v1/trips/{tripId}/stops", {
-          params: { path: { tripId } },
-          body: {
-            date: day,
-            place: draft.placeId
-              ? { placeId: draft.placeId }
-              : {
-                  name,
-                  // The API keeps 0,0 for "no pin yet".
-                  ...(draft.pin ?? { lat: 0, lng: 0 }),
-                  ...(draft.address.trim() ? { address: draft.address.trim() } : null),
-                  ...(draft.category ? { category: draft.category } : null),
-                },
-            ...(time ? { startLocal: time } : null),
-            ...(length ? { durationMin: length } : null),
-            ...(note.trim() ? { note: note.trim() } : null),
-          },
-        }),
-      );
-      track("place_added", {
-        tripId,
-        source: "custom",
-        ...(draft.category ? { placeGroup: draft.category } : null),
-      });
+      await run();
       onAdded();
     } catch (e) {
       setError(
         t(e instanceof NetworkError ? "addPlace.errors.offline" : "addPlace.errors.generic"),
       );
-    } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   }
+
+  const params = { path: { tripId } };
+  const place = draft.placeId
+    ? { placeId: draft.placeId }
+    : {
+        name: draft.name.trim(),
+        // The API keeps 0,0 for "no pin yet".
+        ...(draft.pin ?? { lat: 0, lng: 0 }),
+        ...(draft.address.trim() ? { address: draft.address.trim() } : null),
+        ...(draft.category ? { category: draft.category } : null),
+      };
+  const words = note.trim() ? { note: note.trim() } : null;
+
+  const takeOff = async () => {
+    if (!draft.savedId) return;
+    await api.unwrap(
+      api.DELETE("/v1/trips/{tripId}/saved/{savedId}", {
+        params: { path: { tripId, savedId: draft.savedId } },
+      }),
+    );
+  };
+
+  const keep = () =>
+    send("saved", async () => {
+      await api.unwrap(api.POST("/v1/trips/{tripId}/saved", { params, body: { place, ...words } }));
+    });
+
+  const save = () =>
+    send("plan", async () => {
+      if (!day) return;
+      await api.unwrap(
+        api.POST("/v1/trips/{tripId}/stops", {
+          params,
+          body: {
+            date: day,
+            place,
+            ...(time ? { startLocal: time } : null),
+            ...(length ? { durationMin: length } : null),
+            ...words,
+          },
+        }),
+      );
+      // It is on the plan now. Left in the saved places it can still be taken off by hand.
+      await takeOff().catch(() => undefined);
+      track("place_added", {
+        tripId,
+        source: "custom",
+        ...(draft.category ? { placeGroup: draft.category } : null),
+      });
+    });
 
   const stops = plan?.stops ?? [];
   const nearby = mapPins(stops, day ? [day] : []);
@@ -432,11 +501,20 @@ function Details({
         <Button
           label={t("addPlace.save")}
           fullWidth
-          loading={busy}
-          disabled={!day}
+          loading={busy === "plan"}
+          disabled={!day || busy !== undefined}
           onPress={() => void save()}
         />
       )}
+      <Button
+        label={t(draft.savedId ? "saved.remove" : "saved.keep")}
+        icon={draft.savedId ? "close" : "heart"}
+        variant="ghost"
+        style={{ alignSelf: "center" }}
+        loading={busy === "saved"}
+        disabled={busy !== undefined}
+        onPress={() => void (draft.savedId ? send("saved", takeOff) : keep())}
+      />
 
       {pinning ? (
         <PinPicker

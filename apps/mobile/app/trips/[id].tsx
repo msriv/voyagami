@@ -22,6 +22,7 @@ import type { Trip } from "@/trips/summary";
 import { DayTile } from "@/trips/DayTile";
 import { TripBookings } from "@/trips/TripBookings";
 import { TripTabs } from "@/trips/TripTabs";
+import { SavedPlaces, useSavedPlaces } from "@/trips/SavedPlaces";
 import { TripTasks } from "@/trips/TripTasks";
 import { passFor, useTripPlan } from "@/plans/useTripPlan";
 import { SyncStatus } from "@/local/SyncStatus";
@@ -75,6 +76,7 @@ export default function TripScreen() {
   const [busy, setBusy] = useState(false);
   const { plan, readOnly, pass } = useTripPlan(id);
   const cityPhoto = useCityPhotos();
+  const saved = useSavedPlaces(id);
 
   const load = useCallback(async () => {
     try {
@@ -375,6 +377,13 @@ export default function TripScreen() {
                 ))}
               </ScrollView>
             </View>
+          ) : null}
+
+          {canEdit && !archived ? (
+            <SavedPlaces
+              places={saved}
+              onPress={(s) => router.push(`/trips/${trip.id}/add-place?saved=${s.id}`)}
+            />
           ) : null}
 
           <TripBookings trip={trip} locale={locale} />
