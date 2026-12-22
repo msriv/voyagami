@@ -40,14 +40,6 @@ for group in see eat do; do
   want "picks: $group" 200 "$(call GET "/v1/trips/$trip/recommendations?category=$group")" |
     jq -r --arg g "$group" '"picks, \($g): \(.items | length), \([.items[] | select(.place.photos | length > 0)] | length) with a photo"'
 done
-# Read these with a critical eye: would a traveller be delighted, or is it a list of famous sights?
-seen='[]'
-for prompt in "Surprise me with places most visitors walk straight past" "Food walk" "Two days in Hoi An, history and good coffee" "Rainy day in Hanoi, nothing outdoors" "Surprise me with places most visitors walk straight past"; do
-  answer="$(want "ask: $prompt" 200 "$(call POST "/v1/trips/$trip/ask/drafts" "$(jq -nc --arg p "$prompt" --argjson x "$seen" '{prompt: $p, exclude: $x}')")")"
-  jq -r --arg p "$prompt" '"ask: \($p)", (.days[] | "  day \(.day)", (.items[] | "    \(if .wildCard then "WILD " else "" end)\(.name), \(.city // "?"), \(.group // "?")\(if .photo then ", photo" else "" end)", (.story // empty | "      # \(.hook)", "      \(.text) [\(.url)]"), "      > \(.note // "")")), if (.days | length) == 0 then error("empty draft") else empty end' <<<"$answer"
-  seen="$(jq -c --argjson x "$seen" '$x + [.days[].items[].placeId]' <<<"$answer")"
-done
-
 # A city we did not know is loaded when a trip goes there. Only the first run
 # ever waits for it; later ones find it loaded.
 new="$(want "find a new city" 200 "$(call GET '/v1/destinations/search?q=porto')" | jq -c 'first(.destinations[] | select(.destination.countryCode == "PT")) | .destination')"
@@ -63,7 +55,15 @@ while :; do
 done
 echo "new city: picks after $((SECONDS - began)) s: $(jq -r '[.items[:5][].place.name] | join(", ")' <<<"$picks")"
 want "ask in a new city" 200 "$(call POST "/v1/trips/$far/ask/drafts" '{"prompt":"A first evening with good food"}')" |
-  jq -r '"ask in a new city:", (.days[] | "  day \(.day)", (.items[] | "    \(.name), \(.city // "?"), \(.group // "?")\(if .photo then ", photo" else "" end)\(if .story then ", story" else "" end)")), if (.days | length) == 0 then error("empty draft") else empty end'
+  jq -r '"ask in a new city:", (.days[] | "  day \(.day)", (.items[] | "    \(.name), \(.city // "?"), \(.group // "?")\(if .photo then ", photo" else "" end)\(if .story then ", story: \(.story.hook)" else "" end)")), if (.days | length) == 0 then error("empty draft") else empty end'
+
+# Read these with a critical eye: would a traveller be delighted, or is it a list of famous sights?
+seen='[]'
+for prompt in "Surprise me with places most visitors walk straight past" "Food walk" "Two days in Hoi An, history and good coffee" "Rainy day in Hanoi, nothing outdoors" "Surprise me with places most visitors walk straight past"; do
+  answer="$(want "ask: $prompt" 200 "$(call POST "/v1/trips/$trip/ask/drafts" "$(jq -nc --arg p "$prompt" --argjson x "$seen" '{prompt: $p, exclude: $x}')")")"
+  jq -r --arg p "$prompt" '"ask: \($p)", (.days[] | "  day \(.day)", (.items[] | "    \(if .wildCard then "WILD " else "" end)\(.name), \(.city // "?"), \(.group // "?")\(if .photo then ", photo" else "" end)", (.story // empty | "      # \(.hook)", "      \(.text) [\(.url)]"), "      > \(.note // "")")), if (.days | length) == 0 then error("empty draft") else empty end' <<<"$answer"
+  seen="$(jq -c --argjson x "$seen" '$x + [.days[].items[].placeId]' <<<"$answer")"
+done
 
 # A stop from our own places keeps its name, pin and photo when its day changes.
 place="$(want "a place with a photo" 200 "$(call GET "/v1/trips/$trip/recommendations?category=see")" | jq -r 'first(.items[] | select(.place.photos | length > 0)) | .place.id')"
