@@ -7,8 +7,8 @@ OpenStreetMap through a Protomaps daily build, so the app must credit
 "© OpenStreetMap contributors" wherever it shows a pack.
 
 A pack is a 4-byte big-endian length, that many bytes of JSON
-{"minZoom", "maxZoom", "tiles": [[z, x, y, bytes], ...]}, then the PNGs in the
-same order. One file, so a phone makes one download.
+{"minZoom", "maxZoom", "bounds": [west, south, east, north],
+"tiles": [[z, x, y, bytes], ...]}, then the PNGs in the same order. One file, so a phone makes one download.
 """
 import json
 import math
@@ -57,9 +57,9 @@ def tiles(box, top):
                 yield z, x, y
 
 
-def pack(top, named):
+def pack(top, box, named):
     """named is [((z, x, y), png), ...]."""
-    head = {"minZoom": MIN_ZOOM, "maxZoom": top, "tiles": [[*zxy, len(png)] for zxy, png in named]}
+    head = {"minZoom": MIN_ZOOM, "maxZoom": top, "bounds": box, "tiles": [[*zxy, len(png)] for zxy, png in named]}
     raw = json.dumps(head, separators=(",", ":")).encode()
     return len(raw).to_bytes(4, "big") + raw + b"".join(png for _, png in named)
 
@@ -115,7 +115,7 @@ def draw(build, lat, lng, radius):
             raise
         finally:
             subprocess.run(["docker", "stop", server], check=False, capture_output=True)
-    return pack(top, list(zip(want, pngs)))
+    return pack(top, box, list(zip(want, pngs)))
 
 
 def main():

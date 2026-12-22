@@ -9,7 +9,7 @@ import type { Trip } from "./summary";
 export function loadPlan(
   api: ApiClient,
   tripId: string,
-  onData: (plan: { trip: Trip; stops: Stop[] }) => void,
+  onData: (plan: { trip: Trip; stops: Stop[] }, fromCache: boolean) => void,
 ): Promise<void> {
   const params = { path: { tripId } };
   return localFirst(
