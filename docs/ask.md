@@ -42,7 +42,7 @@ A place without a story shows no story. We say less instead of inventing one.
 ## Limits
 
 - Editor or owner role. Counted per person per month through the entitlements service (feature `askDrafts`): Free 3, Plus fair use. A refused call answers 403 `limit_reached` with the feature before the model is called. Asking for more cards is another draft.
-- Gemini sometimes leaves a call hanging for good, minutes on end. After 9 seconds, or at once after a refusal, the same question goes out again on a new connection, up to three in all, and the first answer counts. After 26 seconds the API gives up. A second try costs a second Ask's tokens.
+- Gemini sometimes gives no answer in time. We can't see whether the call hangs or the answer runs on, so an answer also stops at 2,048 tokens (real ones have 700 at most). After 9 seconds, or at once after a refusal, the same question goes out again on a new connection, up to three in all, and the first answer counts. After 26 seconds the API gives up. A second try costs a second Ask's tokens.
 - A draft is counted only when it returns at least one item. A model failure answers 503 and costs nothing.
 - `remaining` in the answer is drafts left this month, or -1 for no cap.
 

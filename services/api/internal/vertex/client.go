@@ -2,6 +2,7 @@ package vertex
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,8 @@ type Client struct {
 	Location string
 	// Model is DefaultModel when empty.
 	Model string
+	// MaxOutput is how many tokens an answer may have, thinking included; 8192 when zero.
+	MaxOutput int
 	// BaseURL and Tokens are for tests.
 	BaseURL string
 	Tokens  oauth2.TokenSource
@@ -54,7 +57,7 @@ func (c *Client) JSON(ctx context.Context, system string, parts []any, schema, o
 		"contents":          []any{map[string]any{"role": "user", "parts": parts}},
 		"generationConfig": map[string]any{
 			"responseMimeType": "application/json", "responseSchema": schema, "thinkingConfig": LowThinking,
-			"maxOutputTokens": maxOutput,
+			"maxOutputTokens": cmp.Or(c.MaxOutput, maxOutput),
 		},
 	})
 	if err != nil {
