@@ -8,11 +8,10 @@ const mockUpload = jest.fn();
 jest.mock("expo-file-system", () => ({
   UploadType: { BINARY_CONTENT: 0 },
   File: class {
-    static pickFileAsync = (): Promise<unknown> =>
-      Promise.resolve({
-        canceled: false,
-        result: { uri: "file:///t.pdf", name: "ticket.pdf", size: 5000 },
-      });
+    static pickFileAsync(): Promise<unknown> {
+      const result = { uri: "file:///t.pdf", name: "ticket.pdf", size: 5000 };
+      return Promise.resolve({ canceled: false, result });
+    }
     upload = (...a: unknown[]) => {
       mockUpload(...a);
       return Promise.resolve({ status: 200 });
