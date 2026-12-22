@@ -59,6 +59,44 @@ const HERO_HEIGHT = 230;
 type State =
   { kind: "loading" } | { kind: "ready"; trip: Trip } | { kind: "notFound" } | { kind: "error" };
 
+/** A line of the trip's heading that opens the screen to change it. */
+function EditLine({
+  icon,
+  text,
+  label,
+  onPress,
+}: {
+  icon: IconName;
+  text: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const { colors, hitArea } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        minHeight: hitArea.min,
+        alignSelf: "flex-start",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+      }}
+    >
+      <Icon name={icon} size={18} color={colors.white} />
+      <Text
+        variant="caption"
+        color="white"
+        style={{ flexShrink: 1, textDecorationLine: "underline" }}
+      >
+        {text}
+      </Text>
+    </Pressable>
+  );
+}
+
 export default function TripScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -174,7 +212,9 @@ export default function TripScreen() {
   const archived = trip.status === "past";
   const canEdit = trip.role !== "viewer";
   const photo = cityPhoto(trip.destinations);
+  const places = trip.destinations.map((d) => d.name).join(t("home.listSeparator"));
   const openDates = () => router.push(`/trips/${id}/dates`);
+  const openPlaces = () => router.push(`/trips/${id}/places`);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.indigo }}>
@@ -241,31 +281,23 @@ export default function TripScreen() {
               >
                 {trip.title}
               </Text>
-              <Text color="white">
-                {trip.destinations.map((d) => d.name).join(t("home.listSeparator"))}
-              </Text>
               {canEdit ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("tripDates.changeLabel", { dates })}
+                <EditLine
+                  icon="pin"
+                  text={places}
+                  label={t("tripPlaces.changeLabel", { places })}
+                  onPress={openPlaces}
+                />
+              ) : (
+                <Text color="white">{places}</Text>
+              )}
+              {canEdit ? (
+                <EditLine
+                  icon="calendar"
+                  text={start && end ? dates : [dates, t("tripDates.set")].join(" · ")}
+                  label={t("tripDates.changeLabel", { dates })}
                   onPress={openDates}
-                  style={{
-                    minHeight: 44,
-                    alignSelf: "flex-start",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <Icon name="calendar" size={18} color={colors.white} />
-                  <Text
-                    variant="caption"
-                    color="white"
-                    style={{ flexShrink: 1, textDecorationLine: "underline" }}
-                  >
-                    {start && end ? dates : [dates, t("tripDates.set")].join(" · ")}
-                  </Text>
-                </Pressable>
+                />
               ) : (
                 <Text variant="caption" color="white">
                   {dates}
@@ -448,6 +480,15 @@ export default function TripScreen() {
                 onPress={() => {
                   setMenu(false);
                   openDates();
+                }}
+              />
+              <ListRow
+                label={t("tripPlaces.change")}
+                detail={places}
+                icon="pin"
+                onPress={() => {
+                  setMenu(false);
+                  openPlaces();
                 }}
               />
               {trip.role === "owner" ? (

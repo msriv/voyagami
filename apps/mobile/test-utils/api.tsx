@@ -21,6 +21,7 @@ import Share from "../app/share";
 import SharePlace from "../app/share-place";
 import Trip from "../app/trips/[id]";
 import DemoTrip from "../app/demo";
+import TripPlaces from "../app/trips/[id]/places";
 import TripDates from "../app/trips/[id]/dates";
 import StartTrip from "../app/trips/[id]/start";
 import AddPlace from "../app/trips/[id]/add-place";
@@ -75,6 +76,7 @@ export const routes: Record<string, ComponentType> = {
   "trips/[id]/add-place": AddPlace,
   "trips/[id]/start": StartTrip,
   "trips/[id]/dates": TripDates,
+  "trips/[id]/places": TripPlaces,
   "trips/[id]/money": Money,
   "trips/[id]/bookings": Bookings,
   "trips/[id]/journal": Journal,
