@@ -1,3 +1,4 @@
+/* global fetch */
 // Takes every email sent to the booking domain and hands it, as it is, to the
 // API, which knows whose address it was sent to. Cloudflare has already refused
 // mail that fails its sender's SPF, DKIM or DMARC. docs/booking-mail.md has the rest.
