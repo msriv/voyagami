@@ -34,6 +34,9 @@ func New(ctx context.Context, name string) (*Bucket, error) {
 	return &Bucket{client: c, name: name}, nil
 }
 
+// MapPackObject is where a city's offline map is kept (infra/scripts/render-offline-maps.py makes it).
+func MapPackObject(cityID string) string { return "maps/" + cityID + ".pack" }
+
 // Close releases the client.
 func (b *Bucket) Close() error { return b.client.Close() }
 
