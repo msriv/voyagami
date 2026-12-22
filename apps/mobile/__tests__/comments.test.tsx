@@ -119,7 +119,7 @@ describe("Comments", () => {
       "POST /v1/trips/t1/tasks": () => json(201, { id: "k1", title: "x", done: false }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/comments" });
-    await fireEvent.press((await screen.findAllByRole("button", { name: /^Ben: / }))[0]!);
+    await fireEvent.press(await screen.findByRole("button", { name: /^Ben: / }));
     await fireEvent.press(await screen.findByRole("button", { name: "Put it on the checklist" }));
     expect(await screen.findByText("On the checklist")).toBeTruthy();
     expect(calls.filter((c) => c.key === "POST /v1/trips/t1/tasks")).toHaveLength(1);
