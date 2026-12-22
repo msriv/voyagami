@@ -56,6 +56,12 @@ func (f *fakeTasks) Update(_ context.Context, tripID, id string, p model.TaskPat
 	if p.Done != nil {
 		t.Done = *p.Done
 	}
+	if p.Assignee != nil {
+		t.Assignee = *p.Assignee
+	}
+	if p.DueOn != nil {
+		t.DueOn = *p.DueOn
+	}
 	f.tasks[tripID][id] = t
 	return t, nil
 }
@@ -123,5 +129,48 @@ func TestTasksUnavailableWithoutStore(t *testing.T) {
 	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u"}, WithTrips(newFakeTrips()))
 	if got := call(h, "GET", "/v1/trips/x/tasks", "owner", "").Code; got != 503 {
 		t.Fatalf("got %d, want 503", got)
+	}
+}
+
+func TestTaskAssigneeAndDueDay(t *testing.T) {
+	trips, log := newFakeTrips(), &fakeActivity{}
+	v := tokenVerifier{"owner": "u-owner", "viewer": "u-viewer"}
+	h := NewHandler(slog.New(slog.DiscardHandler), v, WithTrips(trips), WithTasks(newFakeTasks()), WithActivity(log))
+	var trip api.Trip
+	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", newTripBody).Body.Bytes(), &trip)
+	trips.members[trip.Id]["u-viewer"] = model.Member{UID: "u-viewer", Role: model.RoleViewer, Status: model.MemberActive}
+	base := "/v1/trips/" + trip.Id + "/tasks"
+
+	for _, body := range []string{`{"title":"Visa","assigneeUid":"u-stranger"}`, `{"title":"Visa","dueOn":"soon"}`} {
+		if rec := call(h, "POST", base, "owner", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", body, rec.Code)
+		}
+	}
+	rec := call(h, "POST", base, "owner", `{"title":"Visa","assigneeUid":"u-viewer","dueOn":"2026-11-01"}`)
+	var task api.Task
+	_ = json.Unmarshal(rec.Body.Bytes(), &task)
+	if rec.Code != http.StatusCreated || strOr(task.AssigneeUid) != "u-viewer" || strOr(task.DueOn) != "2026-11-01" {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	one := base + "/" + task.Id
+
+	// A viewer ticks their own, and changes nothing else about it.
+	if rec := call(h, "PATCH", one, "viewer", `{"done":true}`); rec.Code != http.StatusOK {
+		t.Errorf("viewer ticks their own: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(h, "PATCH", one, "viewer", `{"done":true,"title":"Mine"}`); rec.Code != http.StatusForbidden {
+		t.Errorf("viewer renames: %d", rec.Code)
+	}
+	rec = call(h, "PATCH", one, "owner", `{"assigneeUid":"","dueOn":""}`)
+	task = api.Task{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &task)
+	if task.AssigneeUid != nil || task.DueOn != nil {
+		t.Errorf("cleared: %s", rec.Body)
+	}
+	if rec := call(h, "PATCH", one, "viewer", `{"done":false}`); rec.Code != http.StatusForbidden {
+		t.Errorf("viewer ticks someone else's: %d", rec.Code)
+	}
+	if len(log.all) != 2 || log.all[0].Kind != model.ActivityTaskAdded || log.all[1].Kind != model.ActivityTaskDone || log.all[1].ActorUID != "u-viewer" {
+		t.Errorf("activity = %+v", log.all)
 	}
 }

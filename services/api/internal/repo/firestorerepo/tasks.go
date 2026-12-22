@@ -32,6 +32,8 @@ type taskDoc struct {
 	DoneBy    string     `firestore:"doneBy,omitempty"`
 	DoneAt    *time.Time `firestore:"doneAt,omitempty"`
 	CreatedAt time.Time  `firestore:"createdAt,serverTimestamp"`
+	Assignee  string     `firestore:"assigneeUid,omitempty"`
+	DueOn     string     `firestore:"dueOn,omitempty"`
 }
 
 func (s *Tasks) ref(tripID, taskID string) *firestore.DocumentRef {
@@ -43,7 +45,7 @@ func taskFromSnap(snap *firestore.DocumentSnapshot) (model.Task, error) {
 	if err := snap.DataTo(&d); err != nil {
 		return model.Task{}, mapErr("decode task", err)
 	}
-	t := model.Task{ID: snap.Ref.ID, Title: d.Title, Done: d.Done, DoneBy: d.DoneBy, CreatedAt: d.CreatedAt}
+	t := model.Task{ID: snap.Ref.ID, Title: d.Title, Done: d.Done, DoneBy: d.DoneBy, CreatedAt: d.CreatedAt, Assignee: d.Assignee, DueOn: d.DueOn}
 	if d.DoneAt != nil {
 		t.DoneAt = *d.DoneAt
 	}
@@ -55,7 +57,7 @@ func (s *Tasks) Create(ctx context.Context, tripID string, t model.Task) (model.
 	if err := t.Validate(); err != nil {
 		return model.Task{}, err
 	}
-	if _, err := s.ref(tripID, t.ID).Create(ctx, taskDoc{Title: t.Title, Kind: "custom"}); err != nil {
+	if _, err := s.ref(tripID, t.ID).Create(ctx, taskDoc{Title: t.Title, Kind: "custom", Assignee: t.Assignee, DueOn: t.DueOn}); err != nil {
 		return model.Task{}, mapErr("create task", err)
 	}
 	snap, err := s.ref(tripID, t.ID).Get(ctx)
@@ -105,6 +107,16 @@ func (s *Tasks) Update(ctx context.Context, tripID, taskID string, p model.TaskP
 	var ups []firestore.Update
 	if p.Title != nil {
 		ups = append(ups, firestore.Update{Path: "title", Value: *p.Title})
+	}
+	for path, v := range map[string]*string{"assigneeUid": p.Assignee, "dueOn": p.DueOn} {
+		if v == nil {
+			continue
+		}
+		if *v == "" {
+			ups = append(ups, firestore.Update{Path: path, Value: firestore.Delete})
+		} else {
+			ups = append(ups, firestore.Update{Path: path, Value: *v})
+		}
 	}
 	if p.Done != nil {
 		ups = append(ups, firestore.Update{Path: "done", Value: *p.Done})

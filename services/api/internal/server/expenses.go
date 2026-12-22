@@ -254,6 +254,7 @@ func (h *handlers) CreateExpense(ctx context.Context, req api.CreateExpenseReque
 	}
 	h.award(ctx, id.UserID, model.StampLogExpense)
 	h.emit(ctx, notify.KindExpenseAdded, req.TripId, id.UserID)
+	h.record(ctx, req.TripId, model.Activity{Kind: model.ActivityExpenseAdded, ActorUID: id.UserID, Subject: saved.Description, TargetID: saved.ID})
 	return api.CreateExpense201JSONResponse(expenseFrom(saved)), nil
 }
 

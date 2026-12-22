@@ -105,16 +105,19 @@ func (h *handlers) CreateComment(ctx context.Context, req api.CreateCommentReque
 	if b.Mentions != nil {
 		c.Mentions = *b.Mentions
 	}
+	about := ""
 	switch c.TargetType {
 	case model.TargetStop:
 		if h.stops == nil {
 			return bad("Comments on stops are not available right now.")
 		}
-		if _, err := h.liveStop(ctx, req.TripId, c.TargetID); errors.Is(err, repo.ErrNotFound) {
+		stop, err := h.liveStop(ctx, req.TripId, c.TargetID)
+		if errors.Is(err, repo.ErrNotFound) {
 			return bad("targetId is not a stop on this trip.")
 		} else if err != nil {
 			return nil, err
 		}
+		about = stop.Place.Name
 	case model.TargetTrip:
 		if c.TargetID != req.TripId {
 			return bad("targetId must be the trip's ID for a trip comment.")
@@ -136,6 +139,7 @@ func (h *handlers) CreateComment(ctx context.Context, req api.CreateCommentReque
 		}
 		return nil, err
 	}
+	h.record(ctx, req.TripId, model.Activity{Kind: model.ActivityCommentAdded, ActorUID: uid, Subject: about, TargetID: c.TargetID})
 	return api.CreateComment201JSONResponse(commentFrom(created)), nil
 }
 

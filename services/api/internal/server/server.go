@@ -86,6 +86,7 @@ type handlers struct {
 	polls         repo.Polls
 	meetPoints    repo.MeetPoints
 	comments      repo.Comments
+	activity      repo.Activity
 	importer      importer.Parser
 	devLogs       devlog.Store
 	usage         repo.TripUsage

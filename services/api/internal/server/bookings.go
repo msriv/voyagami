@@ -139,6 +139,7 @@ func (h *handlers) CreateBooking(ctx context.Context, req api.CreateBookingReque
 		}
 		return nil, err
 	}
+	h.record(ctx, req.TripId, model.Activity{Kind: model.ActivityBookingAdded, ActorUID: uid, Subject: saved.Title, TargetID: saved.ID})
 	return api.CreateBooking201JSONResponse(bookingFrom(saved)), nil
 }
 

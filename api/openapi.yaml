@@ -1028,6 +1028,31 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/activity:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listActivity
+      tags: [crew]
+      summary: What the crew changed lately
+      description: The newest 50 changes, newest first. Any active member can read. Journals are never in it.
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/trips/{tripId}/tasks:
     parameters:
       - name: tripId
@@ -1096,8 +1121,10 @@ paths:
     patch:
       operationId: updateTask
       tags: [tasks]
-      summary: Tick, untick or rename a to-do
-      description: Owners and editors only. Changes only the fields that are sent.
+      summary: Tick, untick, rename or hand over a to-do
+      description: |
+        Owners and editors. A viewer can only tick or untick a to-do that is
+        theirs. Changes only the fields that are sent.
       requestBody:
         required: true
         content:
@@ -5188,7 +5215,7 @@ components:
           description: Votes stop at this time. Absent means open until closed by hand.
     PollOption:
       type: object
-      required: [id, label, votes]
+      required: [id, label, votes, voterUids]
       properties:
         id:
           type: string
@@ -5198,6 +5225,11 @@ components:
           $ref: "#/components/schemas/PlaceRef"
         votes:
           type: integer
+        voterUids:
+          type: array
+          items:
+            type: string
+          description: Who picked it, for the faces next to it.
     PollResult:
       type: object
       required: [decidedBy]
@@ -5600,6 +5632,49 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JournalEntry"
+    ActivityList:
+      type: object
+      required: [activity]
+      properties:
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/Activity"
+    Activity:
+      type: object
+      required: [id, kind, actorUid, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            [
+              memberJoined,
+              stopAdded,
+              stopMoved,
+              commentAdded,
+              pollCreated,
+              expenseAdded,
+              bookingAdded,
+              meetPoint,
+              taskAdded,
+              taskDone,
+            ]
+        actorUid:
+          type: string
+        at:
+          type: string
+          format: date-time
+        subject:
+          type: string
+          description: The name of the thing, such as a place or a poll's question. For a comment, the stop it is on; absent when it is on the trip.
+        targetId:
+          type: string
+          description: The ID of the thing. For a comment, the stop or trip it is on.
+        date:
+          type: string
+          description: For a moved stop, the day it moved to, YYYY-MM-DD.
     Task:
       type: object
       required: [id, title, done]
@@ -5610,6 +5685,12 @@ components:
           type: string
         done:
           type: boolean
+        assigneeUid:
+          type: string
+          description: Who does it. Absent when nobody has it yet.
+        dueOn:
+          type: string
+          description: The day to have it done by, YYYY-MM-DD.
     TaskList:
       type: object
       required: [tasks]
@@ -5625,6 +5706,12 @@ components:
         title:
           type: string
           maxLength: 120
+        assigneeUid:
+          type: string
+          description: An active member of the trip.
+        dueOn:
+          type: string
+          description: YYYY-MM-DD.
     TaskUpdate:
       type: object
       properties:
@@ -5633,6 +5720,12 @@ components:
           maxLength: 120
         done:
           type: boolean
+        assigneeUid:
+          type: string
+          description: An active member of the trip. Empty hands it back to nobody.
+        dueOn:
+          type: string
+          description: YYYY-MM-DD. Empty takes the day off.
     TripList:
       type: object
       required: [trips]
