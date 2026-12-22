@@ -67,11 +67,13 @@ def pack(top, named):
 def newest_build():
     for back in range(7):
         url = f"https://build.protomaps.com/{date.today() - timedelta(days=back):%Y%m%d}.pmtiles"
+        ask = urllib.request.Request(url, headers={"User-Agent": "voyagami-offline-maps", "Range": "bytes=0-6"})
         try:
-            urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=30).close()
-            return url
-        except urllib.error.URLError:
-            continue
+            with urllib.request.urlopen(ask, timeout=30) as r:
+                if r.read(7) == b"PMTiles":
+                    return url
+        except urllib.error.URLError as e:
+            print(url, e, file=sys.stderr)
     sys.exit("no Protomaps build in the last week")
 
 
