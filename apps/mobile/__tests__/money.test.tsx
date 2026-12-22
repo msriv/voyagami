@@ -1,5 +1,5 @@
 import { Share } from "react-native";
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
 import { turn } from "../test-utils/wheel";
@@ -583,8 +583,21 @@ describe("Scan a receipt", () => {
     expect(await screen.findByText(/couldn't read a receipt/)).toBeTruthy();
   });
 
-  it("opens the paywall before the photo when the plan is known to be too small", async () => {
+  it("opens the paywall when only the server knows the plan is too small", async () => {
+    mockLibrary.mockResolvedValue(photo);
     mockApi({
+      ...crew,
+      "POST /v1/trips/t1/expenses/receipt": () =>
+        json(403, { code: "limit_reached", message: "x", feature: "receiptScans" }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: /^Choose a photo/ }));
+    expect(await screen.findByText("Try Plus free for 7 days")).toBeTruthy();
+    expect(screen.queryByText("Something went wrong. Try again.")).toBeNull();
+  });
+
+  it("opens the paywall before the photo when the plan is known to be too small", async () => {
+    const calls = mockApi({
       ...crew,
       "GET /v1/trips/t1/entitlements": () =>
         json(200, {
@@ -594,27 +607,11 @@ describe("Scan a receipt", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
     const scan = await screen.findByRole("button", { name: /^Scan a receipt/ });
-    await waitFor(async () => {
-      await fireEvent.press(scan);
-      expect(screen.getByText("Try Plus free for 7 days")).toBeTruthy();
-    });
+    await waitFor(() => expect(calls.some((c) => c.key.endsWith("/entitlements"))).toBe(true));
+    // The answer is on its way. Pressing inside waitFor would break act for later tests.
+    await act(() => new Promise<void>((done) => setTimeout(done, 100)));
+    await fireEvent.press(scan);
+    expect(await screen.findByText("Try Plus free for 7 days")).toBeTruthy();
     expect(screen.queryByText("Take a photo")).toBeNull();
-  });
-
-  it("opens the paywall when only the server knows the plan is too small", async () => {
-    mockLibrary.mockResolvedValue(photo);
-    const calls = mockApi({
-      ...crew,
-      "POST /v1/trips/t1/expenses/receipt": () =>
-        json(403, { code: "limit_reached", message: "x", feature: "receiptScans" }),
-    });
-    await open();
-    await fireEvent.press(screen.getByRole("button", { name: /^Choose a photo/ }));
-    // A busy CI runner can take over a second for each of these.
-    await waitFor(() => expect(calls.some((c) => c.key.endsWith("/receipt"))).toBe(true), {
-      timeout: 5000,
-    });
-    expect(await screen.findByText("Try Plus free for 7 days", {}, { timeout: 5000 })).toBeTruthy();
-    expect(screen.queryByText("Something went wrong. Try again.")).toBeNull();
   });
 });
