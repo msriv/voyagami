@@ -36,6 +36,7 @@ export type IconName =
   | "camera"
   | "chat"
   | "bell"
+  | "sliders"
   | "lock"
   | "help"
   | "food"
@@ -92,6 +93,9 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
         <Path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
       ) : null}
       {name === "bell" ? <Path d="M6 17V11a6 6 0 0 1 12 0v6l2 1.500H4zM10 21h4" /> : null}
+      {name === "sliders" ? (
+        <Path d="M4 8h8M17 8h3M4 16h3M12 16h8M14.5 8m-2.5 0a2.5 2.500 0 1 0 5 0a2.5 2.5 0 1 0-5 0M9.500 16m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0" />
+      ) : null}
       {name === "lock" ? (
         <>
           <Rect x={5} y={10.5} width={14} height={10} rx={3} />

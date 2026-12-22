@@ -22,6 +22,7 @@ import {
   Button,
   Card,
   Float,
+  IconButton,
   ListGroup,
   ListRow,
   RiseIn,
@@ -36,7 +37,7 @@ import { Icon } from "@/ui/icons";
 
 export default function HomeScreen() {
   const { t } = useTranslation();
-  const { colors, hitArea } = useTheme();
+  const { colors, hitArea, radius } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const { locale, displayName: name, avatarSeed } = useProfile();
@@ -95,7 +96,13 @@ export default function HomeScreen() {
         }
       >
         <View
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+          }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text variant="accent" style={{ fontSize: 30 }}>
@@ -105,18 +112,28 @@ export default function HomeScreen() {
               <Seal size={24} />
             </Float>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("home.profileButton")}
-            onPress={() => router.push("/profile")}
-            style={{
-              width: hitArea.min,
-              height: hitArea.min,
-              borderRadius: hitArea.min / 2,
-            }}
-          >
-            <Avatar seed={avatarSeed} size={hitArea.min} />
-          </Pressable>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <IconButton
+              accessibilityLabel={t("home.inboxButton")}
+              variant="secondary"
+              onPress={() => router.push("/inbox")}
+              style={{ borderRadius: radius.pill }}
+            >
+              <Icon name="bell" color={colors.ink} />
+            </IconButton>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("home.profileButton")}
+              onPress={() => router.push("/profile")}
+              style={{
+                width: hitArea.min,
+                height: hitArea.min,
+                borderRadius: hitArea.min / 2,
+              }}
+            >
+              <Avatar seed={avatarSeed} size={hitArea.min} />
+            </Pressable>
+          </View>
         </View>
 
         <RiseIn style={{ gap: 4 }}>

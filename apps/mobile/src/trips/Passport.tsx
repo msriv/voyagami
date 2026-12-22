@@ -34,7 +34,7 @@ export function Passport({
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-        <Text variant="title" heading style={{ flexGrow: 1 }}>
+        <Text variant="title" heading style={{ flexGrow: 1, flexShrink: 1 }}>
           {t("home.passport")}
         </Text>
         <Text variant="caption" color="ink">
