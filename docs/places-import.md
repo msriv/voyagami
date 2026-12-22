@@ -33,7 +33,7 @@ What makes Ask more than a list. For up to 160 Wikipedia articles about places w
 - The model may use only what the article says. A story with a number, a year or a century that is not in the article is refused, and so is one with a link in it. The import's log shows every story told and refused.
 - One story has one source: the English article, or the local one when it says more than twice as much. The app must show the source and link to it.
 - A place keeps its story until its article changes, so running the import again asks the model only about new and changed articles, and about the ones it turned down.
-- A place that was added for its story and turns out to be demolished or closed is hidden from Ask, Nearby and search. Trips that have it keep it. We only know what the article says, so a place that closed last month can still show.
+- A place that was added for its story and turns out to be demolished or closed is hidden from Ask, Nearby and search. Trips that have it keep it. We only know what the article says. When a place is gone and its article is behind, add its title to `goneArticles` in `stories.go`. The log marks stories whose article has a word such as "demolished" in it with `mayBeGone`: check those by hand.
 - The log's `stories told` line has the tokens.
 
 ## Search by name
