@@ -64,8 +64,13 @@ func overpassQuery(c cities.City) string {
 	return b.String()
 }
 
+// maxAge is how far an Overpass server may lag behind the map. One of ours was
+// months behind and brought back restaurants that had closed.
+const maxAge = 7 * 24 * time.Hour
+
 // fetchOSM asks each Overpass server in turn until one answers. whole is false
-// when the server says it could not finish, so places may be missing.
+// when the answer is old or the server says it could not finish, so places may
+// be missing. Only a new city takes an old answer: it beats showing nothing.
 func (im *Importer) fetchOSM(ctx context.Context, c cities.City) (list []osmElement, whole bool, err error) {
 	var lastErr error
 	for try := range 2 {
@@ -75,12 +80,21 @@ func (im *Importer) fetchOSM(ctx context.Context, c cities.City) (list []osmElem
 				var out struct {
 					Elements []osmElement
 					Remark   string
+					OSM3S    struct {
+						Base time.Time `json:"timestamp_osm_base"`
+					} `json:"osm3s"`
 				}
-				if err = json.Unmarshal(body, &out); err == nil && len(out.Elements) > 0 {
-					return out.Elements, out.Remark == "", nil
-				}
-				if err == nil {
+				err = json.Unmarshal(body, &out)
+				base := out.OSM3S.Base
+				old := !base.IsZero() && time.Since(base) > maxAge
+				switch {
+				case err != nil:
+				case len(out.Elements) == 0:
 					err = fmt.Errorf("no elements (%s)", out.Remark)
+				case old && !im.SaveEarly:
+					err = fmt.Errorf("its map is from %s", base.Format(time.DateOnly))
+				default:
+					return out.Elements, out.Remark == "" && !old, nil
 				}
 			}
 			lastErr = fmt.Errorf("overpass: %w", err)
