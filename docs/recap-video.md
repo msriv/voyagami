@@ -15,7 +15,7 @@ Only owners and editors can start a render. Any member can read the job. A secon
 
 States: `queued`, `rendering`, `ready`, `failed`. `progress` is 0 to 100.
 
-A scheduler calls `POST /v1/jobs/recap-videos` (bearer `JOBS_SECRET`, like the other jobs) every minute or two. Each run claims up to 3 jobs and renders them (`internal/recapvideo`):
+Making a request sets `POST /v1/jobs/recap-videos` going (bearer `JOBS_SECRET`, like the other jobs): the API calls itself and does not wait. Pressing the button again also restarts a job that got stuck. Each run claims up to 3 jobs and renders them (`internal/recapvideo`):
 
 - Hard time limit of 10 minutes per attempt.
 - 3 attempts. A failed attempt goes back to the queue; the third failure ends the job as `failed` with a plain-English message.
@@ -25,14 +25,18 @@ A scheduler calls `POST /v1/jobs/recap-videos` (bearer `JOBS_SECRET`, like the o
 
 `url` on a ready job is a short-lived link made by the renderer's `URL` method.
 
+## The video
+
+`Film` (`film.go`) makes a 720 by 1280 MP4 with ffmpeg, which the API image carries. `scenes.go` decides what is in it, three seconds each:
+
+1. A cover with the trip's name and dates.
+2. Each day in order: the crew's journal photos and words, or, for a day without any, its places with their open photos and the credit their licence asks for.
+3. The trip in numbers, and a goodbye.
+
+When it does not all fit in 30 seconds on Free, the days are thinned out evenly. Full length stops at 60 scenes, three minutes. Private journal pages stay out, even the requester's own, because the video is made to be shared. The file is kept under `trips/{tripId}/recap/`, so deleting the trip deletes it.
+
 ## What is not built
 
-There is **no renderer**. The lifecycle, queue, plan rules, retries and push are built and tested with a fake renderer, but nothing makes frames, picks music or encodes video. Until a `recapvideo.Renderer` is wired in `cmd/api/signin.go` (with `server.WithRecapVideo` and `server.WithRecapJob`), the routes answer 503, so the app should hide the button on a 503.
-
-Still needed, and some of it needs Mihir:
-
-- A renderer: ffmpeg in a Cloud Run job (or a similar worker), reading the recap facts and journal photos, writing to a storage bucket. Photos need the upload pipeline (VOY-161).
-- A royalty-cleared music library (licensing decision).
-- A Cloud Scheduler job for the route above.
-- Pub/Sub instead of polling. The queue is a Firestore collection (`recapVideos`) and the scheduler polls it; move to Pub/Sub if latency matters.
-- The share link page is out of scope for this ticket.
+- Music. It needs a royalty-cleared library, which is a licensing decision for Mihir. The video is silent.
+- Hindi and other scripts the two fonts do not have; they show as boxes.
+- A page to share the video by link.

@@ -830,6 +830,7 @@ export const en = {
     failed: "We couldn't make the video. Try again.",
     startError: "We couldn't start the video. Try again in a moment.",
     share: "Share video",
+    shareError: "We couldn't get the video. Try again.",
   },
   members: {
     former: "Former member",

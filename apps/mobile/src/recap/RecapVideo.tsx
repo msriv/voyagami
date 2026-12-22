@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Share, View } from "react-native";
+import { View } from "react-native";
 
 import { ApiError, type components } from "@voyagami/api-client";
 
@@ -11,7 +11,19 @@ type Job = components["schemas"]["RecapVideo"];
 type State = { kind: "loading" } | { kind: "off" } | { kind: "none" } | { kind: "job"; job: Job };
 
 const POLL_MS = 3000;
-const shareLink = (url: string) => Share.share({ message: url, url });
+
+/** Shares the video itself; the link is for one download and stops working after an hour. */
+async function shareVideo(url: string) {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  // Loaded only now, like the photo picker, so tests and older builds can do without them.
+  const { File, Paths } = require("expo-file-system") as typeof import("expo-file-system");
+  const Sharing = require("expo-sharing") as typeof import("expo-sharing");
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  const file = await File.downloadFileAsync(url, new File(Paths.cache, "voyagami-trip.mp4"), {
+    idempotent: true,
+  });
+  await Sharing.shareAsync(file.uri, { mimeType: "video/mp4", UTI: "public.mpeg-4" });
+}
 
 /** Make the recap as a vertical video and share it. Hidden while the server has no renderer (503). */
 export function RecapVideo({ tripId, canEdit }: { tripId: string; canEdit: boolean }) {
@@ -62,6 +74,19 @@ export function RecapVideo({ tripId, canEdit }: { tripId: string; canEdit: boole
     }
   }
 
+  async function share(url: string) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await shareVideo(url);
+    } catch {
+      setError(t("recapVideo.shareError"));
+      void refresh(); // a fresh link, in case this one ran out
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (state.kind === "loading" || state.kind === "off") return null;
   if (state.kind === "none" && !canEdit) return null;
 
@@ -91,7 +116,8 @@ export function RecapVideo({ tripId, canEdit }: { tripId: string; canEdit: boole
           label={t("recapVideo.share")}
           icon="share"
           fullWidth
-          onPress={() => void shareLink(job.url ?? "")}
+          loading={busy}
+          onPress={() => void share(job.url ?? "")}
         />
       ) : null}
       {canEdit && !running ? (

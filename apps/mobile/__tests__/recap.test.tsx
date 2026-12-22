@@ -1,6 +1,18 @@
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
+
+const mockShare = jest.fn();
+jest.mock("expo-sharing", () => ({ shareAsync: mockShare }));
+jest.mock("expo-file-system", () => ({
+  Paths: { cache: "file:///cache" },
+  Directory: class {
+    exists = false;
+  },
+  File: Object.assign(jest.fn(), {
+    downloadFileAsync: (url: string) => Promise.resolve({ uri: `file:///cache/${url}` }),
+  }),
+}));
 
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -124,6 +136,22 @@ describe("Recap video", () => {
     watermark: true,
     createdAt: "2026-11-01T00:00:00Z",
     ...o,
+  });
+
+  it("shares the video itself, not a link that runs out", async () => {
+    mockApi({
+      ...api(recap),
+      "GET /v1/trips/t1/recap/video": () =>
+        json(200, job({ state: "ready", progress: 100, url: "https://x.test/j1.mp4" })),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/recap" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Share video" }));
+    await waitFor(() =>
+      expect(mockShare).toHaveBeenCalledWith(
+        "file:///cache/https://x.test/j1.mp4",
+        expect.objectContaining({ mimeType: "video/mp4" }),
+      ),
+    );
   });
 
   it("starts a video, shows progress, and says what the plan gives", async () => {
