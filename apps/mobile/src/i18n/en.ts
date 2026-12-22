@@ -1626,6 +1626,8 @@ export const en = {
     searchPlaceholder: "Cities, places, guides…",
     sectionTitle: "Start from a place",
     sectionBody: "Pick somewhere and we will start a trip there.",
+    scopes: { all: "Everywhere", home: "In {{country}}", abroad: "Abroad" },
+    more: "Somewhere else",
     empty: "Nothing matches that yet.",
     plan: "Plan a trip to {{place}}",
   },
