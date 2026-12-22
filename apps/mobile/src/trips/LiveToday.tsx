@@ -108,7 +108,9 @@ export function LiveToday({
             }}
           >
             {on ? (
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.night }} />
+              <View
+                style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.night }}
+              />
             ) : null}
             <Text variant="caption" color={on ? "night" : "ink"} style={{ fontWeight: "800" }}>
               {pill}

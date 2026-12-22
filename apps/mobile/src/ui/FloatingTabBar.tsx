@@ -73,7 +73,10 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: P
                 backgroundColor: selected ? colors.white : "transparent",
               }}
             >
-              <Icon name={icons[route.name] ?? "home"} color={selected ? colors.night : "#C4C8D2"} />
+              <Icon
+                name={icons[route.name] ?? "home"}
+                color={selected ? colors.night : "#C4C8D2"}
+              />
             </Pressable>
           );
         })}
