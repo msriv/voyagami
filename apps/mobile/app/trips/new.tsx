@@ -13,6 +13,7 @@ import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { countryName, suggestedDestinations } from "@/trips/destinations";
 import { DateRangePicker } from "@/trips/DateRangePicker";
+import { addFirstJobs } from "@/trips/firstJobs";
 import { StopsField, toDestination, type PickedStop } from "@/trips/StopsField";
 import type { DateRange } from "@/trips/dates";
 import { Button, IconButton, Input, Text } from "@/ui";
@@ -86,7 +87,16 @@ export default function NewTripScreen() {
         }),
       );
       track("trip_created", { tripId: created.id, destinations: stops.length, source: "home" });
-      router.replace("/");
+      if (foreign) {
+        void addFirstJobs(
+          api,
+          created.id,
+          (["visa", "money", "sim", "adapter"] as const).map((k) =>
+            t(`newTrip.jobs.${k}`, { country: foreign }),
+          ),
+        );
+      }
+      router.replace(`/trips/${created.id}/start`);
     } catch (e) {
       reportError("create-trip", e);
       const key = signInErrorKey(e);
@@ -122,7 +132,7 @@ export default function NewTripScreen() {
               <Icon name="close" color={colors.ink} />
             </IconButton>
             <Text variant="caption" color="muted" style={{ flex: 1, textAlign: "center" }}>
-              {t("newTrip.heading")}
+              {t("newTrip.step", { n: 1 })}
             </Text>
             <View style={{ width: 44 }} />
           </View>

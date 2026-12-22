@@ -1,9 +1,8 @@
-import * as Linking from "expo-linking";
 import { getLocales } from "expo-localization";
 import { track } from "@/analytics/track";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, Share, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, NetworkError, type components } from "@voyagami/api-client";
@@ -12,6 +11,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTripPlan } from "@/plans/useTripPlan";
 import { useTheme } from "@/theme";
+import { InviteCard } from "@/trips/InviteCard";
 import type { Trip } from "@/trips/summary";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { type Activity, WhatChanged } from "@/trips/WhatChanged";
@@ -22,12 +22,10 @@ import {
   IconButton,
   ListGroup,
   ListRow,
-  QrCode,
   ScreenHeader,
   Sheet,
   Text,
   useLargeText,
-  WavePattern,
 } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 
@@ -51,7 +49,7 @@ type State =
 /** Who is on the trip, and (for the owner) the invite links that bring more people in. */
 export default function CrewScreen() {
   const { t } = useTranslation();
-  const { colors, radius } = useTheme();
+  const { colors } = useTheme();
   const large = useLargeText();
   const { api } = useAuth();
   const router = useRouter();
@@ -59,11 +57,9 @@ export default function CrewScreen() {
   const { plan } = useTripPlan(id);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [open, setOpen] = useState<Member | undefined>();
-  const [role, setRole] = useState<"editor" | "viewer">("editor");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [going, setGoing] = useState<Going>({});
-  const [qr, setQr] = useState<{ link: string; code: string } | undefined>();
   const locale = getLocales()[0]?.languageTag ?? "en";
 
   /** The cards and the list of changes. The crew shows without them. */
@@ -148,33 +144,6 @@ export default function CrewScreen() {
   const isOwner = trip.role === "owner";
   const active = members.filter((m) => m.status === "active");
   const liveInvites = invites.filter((i) => !i.revoked);
-
-  /** Makes a link. The token is shown only now, so it goes straight to the share sheet or a QR code. */
-  async function invite(as: "share_sheet" | "qr") {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const { token } = await api.unwrap(
-        api.POST("/v1/trips/{tripId}/invites", {
-          params: { path: { tripId: id } },
-          body: { role },
-        }),
-      );
-      const link = Linking.createURL("join", { queryParams: { token } });
-      track("invite_sent", { tripId: id, channel: as, role });
-      if (as === "qr") setQr({ link, code: token });
-      else {
-        await Share.share({
-          message: t("crew.shareMessage", { trip: trip.title, link, code: token }),
-        });
-      }
-      await load();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function revoke(inv: Invite) {
     setError(undefined);
@@ -320,65 +289,7 @@ export default function CrewScreen() {
         </View>
 
         {isOwner ? (
-          <View
-            style={{
-              gap: 14,
-              padding: 18,
-              borderRadius: radius.card + 4,
-              backgroundColor: colors.indigo,
-              overflow: "hidden",
-            }}
-          >
-            <WavePattern opacity={0.09} />
-            <Text variant="title" color="white" heading>
-              {t("crew.inviteHeading")}
-            </Text>
-            <View
-              accessibilityRole="radiogroup"
-              style={{ flexDirection: large ? "column" : "row", gap: 8 }}
-            >
-              {(["editor", "viewer"] as const).map((r) => (
-                <Pressable
-                  key={r}
-                  accessibilityRole="radio"
-                  accessibilityLabel={t(`crew.inviteAs.${r}`)}
-                  accessibilityHint={t(`crew.roleHint.${r}`)}
-                  accessibilityState={{ checked: r === role }}
-                  onPress={() => setRole(r)}
-                  style={{
-                    ...(large ? null : { flex: 1 }),
-                    gap: 2,
-                    padding: 12,
-                    borderRadius: 16,
-                    borderWidth: 2,
-                    borderColor: r === role ? colors.gold : "rgba(255,255,255,0.3)",
-                  }}
-                >
-                  <Text variant="bodyStrong" color="white">
-                    {t(`crew.inviteAs.${r}`)}
-                  </Text>
-                  <Text variant="caption" color="white">
-                    {t(`crew.roleHint.${r}`)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              <Button
-                label={t("crew.invite")}
-                icon="share"
-                variant="secondary"
-                loading={busy}
-                onPress={() => void invite("share_sheet")}
-                style={{ flexGrow: 1, maxWidth: "100%" }}
-              />
-              <Button
-                label={t("crew.qr.button")}
-                variant="secondary"
-                disabled={busy}
-                onPress={() => void invite("qr")}
-              />
-            </View>
+          <InviteCard tripId={id} tripTitle={trip.title} onInvited={load}>
             {liveInvites.map((inv) => (
               <View key={inv.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text variant="caption" color="white" style={{ flex: 1 }}>
@@ -395,7 +306,7 @@ export default function CrewScreen() {
                 </IconButton>
               </View>
             ))}
-          </View>
+          </InviteCard>
         ) : null}
 
         {going.activity?.length ? (
@@ -467,24 +378,6 @@ export default function CrewScreen() {
             </Text>
           ) : null}
         </View>
-      </Sheet>
-
-      <Sheet
-        visible={qr !== undefined}
-        onClose={() => setQr(undefined)}
-        title={t("crew.qr.title", { trip: trip.title })}
-        closeLabel={t("crew.close")}
-        closeIcon={<Icon name="close" color={colors.ink} />}
-      >
-        {qr ? (
-          <View style={{ gap: 14, paddingBottom: 12 }}>
-            <QrCode value={qr.link} label={t("crew.qr.label", { trip: trip.title })} />
-            <Text style={{ textAlign: "center" }}>{t("crew.qr.hint")}</Text>
-            <Text variant="caption" selectable style={{ textAlign: "center" }}>
-              {t("crew.qr.code", { code: qr.code })}
-            </Text>
-          </View>
-        ) : null}
       </Sheet>
     </SafeAreaView>
   );
