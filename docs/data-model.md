@@ -494,10 +494,13 @@ One entry per person per day. The ID is `{date}_{uid}`.
 | `visibility` | `"crew"` / `"private"`     | Private entries are readable by the author only. Not even owners.                                             |
 | `text`       | string                     | Plain-text mirror for search and export. The collaborative form (Yjs) is added in D3, see [sync.md](sync.md). |
 | `mood`       | string?                    | One-tap enum from the journal screen.                                                                         |
-| `mediaIds`   | string[]                   | Bounded.                                                                                                      |
+| `title`      | string?                    | A name for the day, up to 80 characters.                                                                      |
+| `photoIds`   | string[]                   | Up to 6. Bytes at `trips/{tripId}/journal/{uid}/{date}/{photoId}.jpg` in the media bucket.                    |
 | `voice`      | `{ mediaId, transcript }?` | Voice notes are Plus.                                                                                         |
 
-API (VOY-159): `GET /v1/trips/{id}/journal` lists crew entries plus the caller's own private ones (never anyone else's private entry, owner included). `PUT /v1/trips/{id}/journal/{date}` creates or replaces the caller's entry for the day, so saving a draft twice is safe; `DELETE` removes it. Owners and editors write; viewers read. Extra fields: `stopIds` (up to 20 stops the note is about). `mood` is one of `happy`, `excited`, `calm`, `grateful`, `tired`, `meh` until the journal screen settles the list. Photos (`mediaIds`) and voice notes are not built yet: they need the private bucket.
+API (VOY-159): `GET /v1/trips/{id}/journal` lists crew entries plus the caller's own private ones (never anyone else's private entry, owner included). `PUT /v1/trips/{id}/journal/{date}` creates or replaces the caller's entry for the day, so saving a draft twice is safe; `DELETE` removes it. Owners and editors write; viewers read. Extra fields: `stopIds` (up to 20 stops the note is about). `mood` is one of `happy`, `excited`, `calm`, `grateful`, `tired`, `meh` until the journal screen settles the list. Voice notes are not built yet.
+
+Photos (VOY-264): `POST /v1/trips/{id}/journal/{date}/photos` answers a signed upload link per photo. The phone uploads a shrunk JPEG and puts its ID in `photoIds` when it saves the entry; saving copies the photo without its camera data (where and when it was taken) and only that copy is ever shown, by a signed link that lasts two hours. Leaving an ID out deletes the photo. `usage.photos` on the trip counts them for the 30-photo limit of free trips, and goes down again when photos go. Photos are deleted with the entry, with the trip, and when the person deletes their account. They are not checked like feed photos, because only the crew sees them. The data export lists photo IDs, not the pictures.
 
 Write: the author only.
 

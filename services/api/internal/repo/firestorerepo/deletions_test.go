@@ -135,6 +135,9 @@ func TestPurge(t *testing.T) {
 	if !slices.Contains(removedMedia, "trips/"+solo.ID+"/") || slices.Contains(removedMedia, "trips/"+shared.ID+"/") {
 		t.Errorf("media removed for %v; want only the solo trip", removedMedia)
 	}
+	if !slices.Contains(removedMedia, "trips/"+shared.ID+"/journal/"+leaver+"/") {
+		t.Errorf("the leaver's journal photos on the shared trip were not removed: %v", removedMedia)
+	}
 
 	got, err := trips.Get(ctx, shared.ID)
 	if err != nil || got.OwnerUID != friend || len(got.MemberUIDs) != 1 || got.MemberUIDs[0] != friend {

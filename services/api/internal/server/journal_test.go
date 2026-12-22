@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/model"
 )
 
@@ -132,5 +133,77 @@ func TestJournalOff(t *testing.T) {
 	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner"})
 	if c := call(h, "GET", "/v1/trips/t/journal", "owner", "").Code; c != 503 {
 		t.Errorf("got %d", c)
+	}
+}
+
+func TestJournalPhotos(t *testing.T) {
+	trips := newFakeTrips()
+	bucket := &postBucket{bytes: map[string][]byte{}}
+	plans := &livePlans{usage: map[model.UsageCounter]int{}}
+	v := tokenVerifier{"owner": "u-owner", "viewer": "u-viewer"}
+	h := NewHandler(slog.New(slog.DiscardHandler), v, WithTrips(trips), WithUsage(plans), WithEntitlements(entitlements.New(entitlements.Free()), plans),
+		WithJournal(&fakeJournal{byID: map[string]model.JournalEntry{}}), WithJournalPhotos(bucket))
+	var trip api.Trip
+	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", newTripBody).Body.Bytes(), &trip)
+	trips.members[trip.Id]["u-viewer"] = model.Member{UID: "u-viewer", Role: model.RoleViewer, Status: model.MemberActive}
+	day := "/v1/trips/" + trip.Id + "/journal/2027-02-02"
+	prefix := "trips/" + trip.Id + "/journal/u-owner/2027-02-02/"
+
+	if c := call(h, "POST", day+"/photos", "viewer", `{"count":1}`).Code; c != 403 {
+		t.Fatalf("viewer asks for a link: %d", c)
+	}
+	if c := call(h, "POST", day+"/photos", "owner", `{"count":7}`).Code; c != 400 {
+		t.Fatalf("too many: %d", c)
+	}
+	var up api.JournalUploads
+	rec := call(h, "POST", day+"/photos", "owner", `{"count":2}`)
+	_ = json.Unmarshal(rec.Body.Bytes(), &up)
+	if rec.Code != 201 || len(up.Uploads) != 2 {
+		t.Fatalf("links: %d %s", rec.Code, rec.Body)
+	}
+	a, b := up.Uploads[0].PhotoId, up.Uploads[1].PhotoId
+	put := func(body string) (int, api.JournalEntry) {
+		rec := call(h, "PUT", day, "owner", body)
+		var e api.JournalEntry
+		_ = json.Unmarshal(rec.Body.Bytes(), &e)
+		return rec.Code, e
+	}
+	both := `{"title":" Lost in the limestone ","text":"","photoIds":["` + a + `","` + b + `"]}`
+	if c, _ := put(both); c != 400 {
+		t.Fatalf("saved before the upload: %d", c)
+	}
+	bucket.bytes[prefix+"uploads/"+a] = withExif()
+	bucket.bytes[prefix+"uploads/"+b] = withExif()
+	c, e := put(both)
+	if c != 200 || len(e.Photos) != 2 || e.Photos[0].Id != a || e.Photos[0].Url == "" || e.Title == nil || *e.Title != "Lost in the limestone" || plans.usage[model.UsagePhotos] != 2 {
+		t.Fatalf("saved: %d %+v used %d", c, e, plans.usage[model.UsagePhotos])
+	}
+	if d := bucket.bytes[prefix+a+".jpg"]; len(d) == 0 || strings.Contains(string(d), "Exif") {
+		t.Fatal("the camera's data is still in the photo")
+	}
+
+	// The last of several has to fit under the limit too.
+	plans.usage[model.UsagePhotos] = 29
+	if c := call(h, "POST", day+"/photos", "owner", `{"count":1}`).Code; c != 201 {
+		t.Fatalf("the 30th photo: %d", c)
+	}
+	if rec := call(h, "POST", day+"/photos", "owner", `{"count":2}`); rec.Code != 403 || !strings.Contains(rec.Body.String(), codeLimitReached) {
+		t.Fatalf("photos 30 and 31: %d %s", rec.Code, rec.Body)
+	}
+	plans.usage[model.UsagePhotos] = 2
+
+	// An app that does not know about photos and titles keeps them.
+	if _, e = put(`{"text":"Fog."}`); len(e.Photos) != 2 || e.Title == nil {
+		t.Fatalf("lost what it had: %+v", e)
+	}
+	// Taking one off deletes it and gives its place back.
+	if _, e = put(`{"text":"Fog.","photoIds":["` + b + `"]}`); len(e.Photos) != 1 || plans.usage[model.UsagePhotos] != 1 || bucket.bytes[prefix+a+".jpg"] != nil {
+		t.Fatalf("still there: %+v used %d", e, plans.usage[model.UsagePhotos])
+	}
+	if c, _ := put(`{"text":"","photoIds":["../../u-other/x"]}`); c != 400 {
+		t.Fatalf("made-up photo ID: %d", c)
+	}
+	if c := call(h, "DELETE", day, "owner", "").Code; c != 204 || plans.usage[model.UsagePhotos] != 0 || len(bucket.bytes) != 0 {
+		t.Fatalf("delete: %d, used %d, %d files left", c, plans.usage[model.UsagePhotos], len(bucket.bytes))
 	}
 }

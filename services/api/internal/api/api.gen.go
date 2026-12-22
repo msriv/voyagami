@@ -1982,8 +1982,10 @@ type JournalEntry struct {
 	AuthorUid  string                 `json:"authorUid"`
 	Date       string                 `json:"date"`
 	Mood       *string                `json:"mood,omitempty"`
+	Photos     []JournalPhoto         `json:"photos"`
 	StopIds    []string               `json:"stopIds"`
 	Text       string                 `json:"text"`
+	Title      *string                `json:"title,omitempty"`
 	Visibility JournalEntryVisibility `json:"visibility"`
 }
 
@@ -1995,13 +1997,49 @@ type JournalList struct {
 	Entries []JournalEntry `json:"entries"`
 }
 
+// JournalPhoto defines model for JournalPhoto.
+type JournalPhoto struct {
+	Id string `json:"id"`
+
+	// Url Signed link to the picture. Works for at least an hour.
+	Url string `json:"url"`
+}
+
+// JournalPhotosCreate defines model for JournalPhotosCreate.
+type JournalPhotosCreate struct {
+	Count int `json:"count"`
+}
+
+// JournalUpload defines model for JournalUpload.
+type JournalUpload struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Headers Send every one of these headers with the upload, exactly.
+	Headers map[string]string `json:"headers"`
+	PhotoId string            `json:"photoId"`
+
+	// Url Signed URL to PUT the photo to. Works until expiresAt.
+	Url string `json:"url"`
+}
+
+// JournalUploads defines model for JournalUploads.
+type JournalUploads struct {
+	Uploads []JournalUpload `json:"uploads"`
+}
+
 // JournalWrite defines model for JournalWrite.
 type JournalWrite struct {
 	Mood *JournalWriteMood `json:"mood,omitempty"`
 
+	// PhotoIds The entry's photos in order, from `POST .../photos`. Absent keeps the photos it has.
+	PhotoIds *[]string `json:"photoIds,omitempty"`
+
 	// StopIds Stops this day's note is about.
 	StopIds *[]string `json:"stopIds,omitempty"`
 	Text    string    `json:"text"`
+
+	// Title A name for the day. Absent keeps the one it has, empty takes it off.
+	Title *string `json:"title,omitempty"`
 
 	// Visibility Defaults to crew. Private means only the author can read it.
 	Visibility *JournalWriteVisibility `json:"visibility,omitempty"`
@@ -3248,6 +3286,9 @@ type CreateInviteJSONRequestBody = InviteCreate
 // PutJournalEntryJSONRequestBody defines body for PutJournalEntry for application/json ContentType.
 type PutJournalEntryJSONRequestBody = JournalWrite
 
+// CreateJournalPhotosJSONRequestBody defines body for CreateJournalPhotos for application/json ContentType.
+type CreateJournalPhotosJSONRequestBody = JournalPhotosCreate
+
 // ShareMyLocationJSONRequestBody defines body for ShareMyLocation for application/json ContentType.
 type ShareMyLocationJSONRequestBody = ShareLocation
 
@@ -3529,6 +3570,9 @@ type ServerInterface interface {
 	// PutJournalEntry Write your entry for a day
 	// (PUT /v1/trips/{tripId}/journal/{date})
 	PutJournalEntry(w http.ResponseWriter, r *http.Request, tripId string, date string)
+	// CreateJournalPhotos Get links to upload journal photos to
+	// (POST /v1/trips/{tripId}/journal/{date}/photos)
+	CreateJournalPhotos(w http.ResponseWriter, r *http.Request, tripId string, date string)
 	// ListSharedLocations Who is sharing their location
 	// (GET /v1/trips/{tripId}/locations)
 	ListSharedLocations(w http.ResponseWriter, r *http.Request, tripId string)
@@ -5849,6 +5893,41 @@ func (siw *ServerInterfaceWrapper) PutJournalEntry(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// CreateJournalPhotos operation middleware
+func (siw *ServerInterfaceWrapper) CreateJournalPhotos(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "date" -------------
+	var date string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateJournalPhotos(w, r, tripId, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSharedLocations operation middleware
 func (siw *ServerInterfaceWrapper) ListSharedLocations(w http.ResponseWriter, r *http.Request) {
 
@@ -7118,6 +7197,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/journal", wrapper.ListJournal)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/journal/{date}", wrapper.DeleteJournalEntry)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/trips/{tripId}/journal/{date}", wrapper.PutJournalEntry)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/journal/{date}/photos", wrapper.CreateJournalPhotos)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rates", wrapper.GetRate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/search", wrapper.SearchPlaces)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations", wrapper.ListDestinations)
@@ -12700,6 +12780,100 @@ func (response PutJournalEntry503JSONResponse) VisitPutJournalEntryResponse(w ht
 	return err
 }
 
+type CreateJournalPhotosRequestObject struct {
+	TripId string `json:"tripId"`
+	Date   string `json:"date"`
+	Body   *CreateJournalPhotosJSONRequestBody
+}
+
+type CreateJournalPhotosResponseObject interface {
+	VisitCreateJournalPhotosResponse(w http.ResponseWriter) error
+}
+
+type CreateJournalPhotos201JSONResponse JournalUploads
+
+func (response CreateJournalPhotos201JSONResponse) VisitCreateJournalPhotosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJournalPhotos400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateJournalPhotos400JSONResponse) VisitCreateJournalPhotosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJournalPhotos401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateJournalPhotos401JSONResponse) VisitCreateJournalPhotosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJournalPhotos403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateJournalPhotos403JSONResponse) VisitCreateJournalPhotosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJournalPhotos404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateJournalPhotos404JSONResponse) VisitCreateJournalPhotosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJournalPhotos503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response CreateJournalPhotos503JSONResponse) VisitCreateJournalPhotosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSharedLocationsRequestObject struct {
 	TripId string `json:"tripId"`
 }
@@ -15522,6 +15696,9 @@ type StrictServerInterface interface {
 	// PutJournalEntry Write your entry for a day
 	// (PUT /v1/trips/{tripId}/journal/{date})
 	PutJournalEntry(ctx context.Context, request PutJournalEntryRequestObject) (PutJournalEntryResponseObject, error)
+	// CreateJournalPhotos Get links to upload journal photos to
+	// (POST /v1/trips/{tripId}/journal/{date}/photos)
+	CreateJournalPhotos(ctx context.Context, request CreateJournalPhotosRequestObject) (CreateJournalPhotosResponseObject, error)
 	// ListSharedLocations Who is sharing their location
 	// (GET /v1/trips/{tripId}/locations)
 	ListSharedLocations(ctx context.Context, request ListSharedLocationsRequestObject) (ListSharedLocationsResponseObject, error)
@@ -17898,6 +18075,40 @@ func (sh *strictHandler) PutJournalEntry(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutJournalEntryResponseObject); ok {
 		if err := validResponse.VisitPutJournalEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateJournalPhotos operation middleware
+func (sh *strictHandler) CreateJournalPhotos(w http.ResponseWriter, r *http.Request, tripId string, date string) {
+	var request CreateJournalPhotosRequestObject
+
+	request.TripId = tripId
+	request.Date = date
+
+	var body CreateJournalPhotosJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateJournalPhotos(ctx, request.(CreateJournalPhotosRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateJournalPhotos")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateJournalPhotosResponseObject); ok {
+		if err := validResponse.VisitCreateJournalPhotosResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

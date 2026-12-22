@@ -27,6 +27,7 @@ func (l *livePlans) Trip(context.Context, string) (entitlements.Trip, error) {
 	return entitlements.Trip{Used: map[entitlements.Feature]int{
 		entitlements.BestOrder:         l.usage[model.UsageBestOrderRuns],
 		entitlements.ForwardedBookings: l.usage[model.UsageForwardedBookings],
+		entitlements.JournalPhotos:     l.usage[model.UsagePhotos],
 	}}, nil
 }
 
