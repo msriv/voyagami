@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/sync/errgroup"
@@ -210,9 +211,9 @@ Answer for every place, by its id, in plain English.
 visit: true only when a traveller can go there now and see or do something because of what the text says. False for places that are gone or closed to the public, and for offices, companies, embassies, schools, hospitals, housing, roads, districts, events and people, unless the text describes something there that a traveller would go to see. False when the text says too little for a story.
 group: see, do, eat, shop or nightlife.
 unusual: 1 to 5, how surprised a well-read traveller would be. 5: they would tell friends about it for years, such as a bomber still lying in a neighbourhood pond. 3: an ordinary kind of place with one very good detail. 1: a top sight of every guidebook, or a museum, temple, church, park or market with nothing odd about it. Be strict: most places are 1 or 2.
-hook: at most 8 words, the most surprising true detail. It must make sense without the name of the place, and not repeat that name. No question, no hype, no exclamation mark.
+hook: at most 8 words, the most surprising true detail. It must make sense without the name of the place, and not repeat that name. No question, no hype, no exclamation mark. Start it with a capital letter.
 story: two or three short sentences, at most 280 characters. Say what is there to see and what makes it odd. Do not repeat the hook word for word.
-Use only facts that are in the text, and write numbers and years as digits exactly as the text has them. Never add a fact you know from elsewhere. Leave out opening hours, prices, travel directions and advice. Do not call anything the oldest, biggest, best or only one unless the text does.`
+Use only facts that are in the text, and write numbers and years as digits exactly as the text has them. Give the year, not the exact day. Never add a fact you know from elsewhere. Leave out opening hours, prices, travel directions and advice. Do not call anything the oldest, biggest, best or only one unless the text does.`
 
 var storySchema = map[string]any{
 	"type": "ARRAY",
@@ -271,7 +272,7 @@ func (im *Importer) tell(ctx context.Context, city string, ids []string, arts ma
 					continue
 				}
 				a := arts[v.ID]
-				v.Hook, v.Story = tidy(v.Hook), tidy(v.Story)
+				v.Hook, v.Story = strings.TrimRight(tidy(v.Hook), "."), tidy(v.Story)
 				if err := holdsUp(v, names[v.ID]+" "+a.title+" "+a.text); err != nil {
 					refused++
 					im.Log.Warn("story refused", "city", city, "place", names[v.ID], "reason", err.Error(), "hook", v.Hook, "story", v.Story)
@@ -312,7 +313,14 @@ func (im *Importer) ask(ctx context.Context, batch []string, arts map[string]art
 	return got, u, err
 }
 
-func tidy(s string) string { return strings.TrimRight(strings.Join(strings.Fields(s), " "), "!") }
+// tidy leaves single spaces and a capital at the start.
+func tidy(s string) string {
+	r := []rune(strings.TrimRight(strings.Join(strings.Fields(s), " "), "!"))
+	if len(r) > 0 {
+		r[0] = unicode.ToUpper(r[0])
+	}
+	return string(r)
+}
 
 // holdsUp refuses a story that is too long, carries a link, or holds a number
 // its article does not, which is how made-up history gives itself away.
@@ -414,6 +422,7 @@ func (im *Importer) keptStories(ctx context.Context, ids []string, at map[string
 	for _, p := range places {
 		id := byPlace[p.ID]
 		if p.Story != nil && p.Story.Revision == arts[id].rev && p.Story.URL == arts[id].url() {
+			p.Story.Hook = tidy(p.Story.Hook)
 			out[id] = told{PlaceStory: *p.Story, group: p.Group}
 		}
 	}
