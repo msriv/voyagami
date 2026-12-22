@@ -49,9 +49,9 @@ describe("Settle up", () => {
       "POST /v1/trips/t1/settlements": () => json(201, { id: "s1" }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/settle" });
-    expect(await screen.findByText(/Ben pays You/)).toBeTruthy();
+    expect(await screen.findByText("Ben to You")).toBeTruthy();
     expect(screen.getByText(/Owes/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Mark as paid" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Mark as paid: Ben pays You/ }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === "POST /v1/trips/t1/settlements")?.body).toEqual({
         fromUid: "u2",
@@ -89,7 +89,7 @@ describe("Settle up", () => {
         }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/settle" });
-    expect(await screen.findByText(/Ben pays You ₫\s?282,000/)).toBeTruthy();
+    expect(await screen.findByText(/^₫\s?282,000$/)).toBeTruthy();
     expect(await screen.findByText("About ₹998.28")).toBeTruthy();
     expect(screen.getByText("What everyone owes stays the same when rates move.")).toBeTruthy();
   });

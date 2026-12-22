@@ -98,9 +98,14 @@ describe("Money", () => {
   });
 
   it("deletes an expense", async () => {
+    let left = [expense("e1", "Pho", "2099-11-20", 50000)];
     const calls = mockApi({
-      ...base("owner", [expense("e1", "Pho", "2099-11-20", 50000)]),
-      "DELETE /v1/trips/t1/expenses/e1": () => json(204),
+      ...base("owner"),
+      "GET /v1/trips/t1/expenses": () => json(200, { expenses: left }),
+      "DELETE /v1/trips/t1/expenses/e1": () => {
+        left = [];
+        return json(204);
+      },
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/money" });
     await fireEvent.press(await screen.findByRole("button", { name: /^Pho/ }));
@@ -213,7 +218,7 @@ describe("Live rates", () => {
       "GET /v1/rates": () => json(200, quote("VND", "INR")),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/money" });
-    expect(await screen.findByText(/^₹1\.00 = ₫\s?282$/)).toBeTruthy();
+    expect(await screen.findByText(/^₹1 = ₫\s?282$/)).toBeTruthy();
     expect(screen.getByText(/^Central bank rate for .*21.*, checked at/)).toBeTruthy();
     expect(screen.getByText("About ₹998.28")).toBeTruthy();
     expect(screen.getByText("Expenses keep the rate they were saved with.")).toBeTruthy();
@@ -251,7 +256,7 @@ describe("Live rates", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/money" });
     await fireEvent.press(await screen.findByRole("button", { name: /^Tour/ }));
-    expect(screen.getByText(/^₹2,000\.00, saved at ₹1\.00 = ₫\s?250$/)).toBeTruthy();
+    expect(screen.getByText(/^₹2,000, saved at ₹1 = ₫\s?250$/)).toBeTruthy();
   });
 
   it("asks for a typed rate the readable way round and sends it the right way", async () => {
@@ -267,11 +272,11 @@ describe("Live rates", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Currency: INR" }));
     await turn("Currency");
     await fireEvent.changeText(screen.getByLabelText(/^Amount in VND/), "282000");
-    expect(await screen.findByText(/^About ₹1\.00 = ₫\s?282$/)).toBeTruthy();
+    expect(await screen.findByText(/^About ₹1 = ₫\s?282$/)).toBeTruthy();
     expect(screen.getByText(/checked at/)).toBeTruthy();
     expect(screen.getByText("About ₹998.28 in the trip's currency")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(/^Your rate: VND for one INR/), "300");
-    expect(screen.getByText("About ₹940.00 in the trip's currency")).toBeTruthy();
+    expect(screen.getByText("About ₹940 in the trip's currency")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Save expense" }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === "POST /v1/trips/t1/expenses")?.body).toMatchObject({
@@ -348,6 +353,65 @@ describe("Add expense", () => {
       expect(body.paidByUid).toBe("u2");
       expect(body.split).toEqual({ method: "equal", parts: [{ uid: "u1" }] });
     });
+  });
+
+  it("splits by amounts that must add up, or by shares", async () => {
+    const calls = mockApi({
+      ...base(),
+      "GET /v1/trips/t1/members": () =>
+        json(200, {
+          members: [
+            { uid: "u1", role: "owner", status: "active", displayName: "Asha" },
+            { uid: "u2", role: "editor", status: "active", displayName: "Ben" },
+          ],
+        }),
+      "POST /v1/trips/t1/expenses": () => json(500, { code: "internal", message: "x" }),
+    });
+    const sent = () =>
+      calls
+        .filter((c) => c.key === "POST /v1/trips/t1/expenses")
+        .map((c) => (c.body as { split: unknown }).split);
+    const save = () => fireEvent.press(screen.getByRole("button", { name: "Save expense" }));
+    await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
+    await fireEvent.changeText(await screen.findByLabelText("What was it for?"), "Pho");
+    await fireEvent.changeText(screen.getByLabelText(/^Amount in VND/), "50000");
+
+    await fireEvent.press(await screen.findByRole("radio", { name: "Amounts" }));
+    await fireEvent.changeText(screen.getByLabelText("Amount for You, in VND"), "20000");
+    expect(screen.getByText(/30,000 left to share out/)).toBeTruthy();
+    await save();
+    expect(
+      await screen.findByText("The amounts need to add up to the whole expense."),
+    ).toBeTruthy();
+    expect(sent()).toEqual([]);
+    await fireEvent.changeText(screen.getByLabelText("Amount for Ben, in VND"), "30000");
+    expect(screen.getByText("It adds up.")).toBeTruthy();
+    await save();
+    await waitFor(() =>
+      expect(sent()).toEqual([
+        {
+          method: "exact",
+          parts: [
+            { uid: "u1", value: 20000 },
+            { uid: "u2", value: 30000 },
+          ],
+        },
+      ]),
+    );
+
+    await fireEvent.press(await screen.findByRole("radio", { name: "Shares" }));
+    await fireEvent.press(screen.getByRole("button", { name: "More shares for Ben" }));
+    expect(screen.getByText(/33,333/)).toBeTruthy();
+    await save();
+    await waitFor(() =>
+      expect(sent()[1]).toEqual({
+        method: "shares",
+        parts: [
+          { uid: "u1", value: 1 },
+          { uid: "u2", value: 2 },
+        ],
+      }),
+    );
   });
 
   it("asks for a valid amount and a description", async () => {
