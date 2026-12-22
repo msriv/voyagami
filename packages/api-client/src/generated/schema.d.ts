@@ -2338,6 +2338,12 @@ export interface components {
              */
             regionSource?: "device" | "confirmed";
         };
+        /**
+         * @description Something a plan can limit. `GET /v1/me/entitlements` answers one decision for each. On an
+         *     error it is only there for `limit_reached`, and names the feature that is at its limit.
+         * @enum {string}
+         */
+        PlanFeature: "askDrafts" | "bestOrder" | "darkMode" | "dataExport" | "files" | "forwardedBookings" | "gmailImport" | "joinTrip" | "journalPhotos" | "liveCrewMap" | "meetPoints" | "multiCurrency" | "offlineMaps" | "offlinePlan" | "recapSeconds" | "receiptScans" | "settleUp" | "topPicks" | "upcomingTrips";
         EntitlementDecision: {
             /** @description Whether one more may be added, or the feature used. */
             allowed: boolean;
@@ -3676,8 +3682,7 @@ export interface components {
             message: string;
             /** @description Same value as the `X-Request-Id` response header. Quote it in bug reports. Callers may send their own `X-Request-Id` (1 to 64 characters from letters, digits, `-`, `_`, `.`); otherwise the server makes one. */
             requestId?: string;
-            /** @description Only on `limit_reached`. The plan feature that is at its limit, for example `bestOrder`. */
-            feature?: string;
+            feature?: components["schemas"]["PlanFeature"];
             fieldErrors?: components["schemas"]["FieldError"][];
         };
         FieldError: {

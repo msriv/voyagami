@@ -64,6 +64,7 @@ entitlements/{uid}
 invites/{inviteId}
 places/{placeId}
 cityLoads/{cityId}
+noStories/{cityId}
 posts/{postId}
 postReports/{postId_uid}
 blocks/{byUid_uid}
@@ -249,7 +250,11 @@ Photos are resized copies in the media bucket, 960 px wide under `place-photos/`
 
 ### `cityLoads/{cityId}`
 
-Which cities were loaded because a trip went there: `{ name, countryCode, lat, lng, status, startedAt, endedAt? }`, with `status` one of `loading`, `ready` and `failed`. The document `today` holds the day's counts for the caps: `{ day, total, people }`, where `people` is keyed by a hash of the day and the user ID, and is overwritten the next day. Server only. See `docs/places-import.md`.
+Which cities were loaded because a trip went there: `{ name, countryCode, lat, lng, timeZone, radius, status, startedAt, endedAt?, refreshAt? }`, with `status` one of `loading`, `ready` and `failed`. `refreshAt` is when the places are next imported; our own cities have a document with only that. The document `today` holds the day's counts for the caps: `{ day, total, people }`, where `people` is keyed by a hash of the day and the user ID, and is overwritten the next day. Server only. See `docs/places-import.md`.
+
+### `noStories/{cityId}`
+
+`{ revisions }`: the Wikipedia articles, by Wikidata item, that the places import read and turned down, each with the revision it read, so they are not paid for again until they change. Server only.
 
 ### `posts/{postId}`, `postReports/{postId}_{uid}` and `blocks/{byUid}_{uid}`
 

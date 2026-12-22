@@ -122,3 +122,12 @@ func TestEntitlementsOffAnswers503(t *testing.T) {
 		t.Fatalf("got %d, want 503", got)
 	}
 }
+
+// The rules table and the API's list of features must not drift apart.
+func TestEveryFeatureIsInTheAPI(t *testing.T) {
+	for _, f := range entitlements.All() {
+		if !api.PlanFeature(f).Valid() {
+			t.Errorf("%s has a rule but is not in PlanFeature in api/openapi.yaml", f)
+		}
+	}
+}

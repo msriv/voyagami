@@ -380,7 +380,7 @@ var goneArticles = []string{
 
 // addStories puts a story on the candidates that have an article worth
 // telling, and adds the places OpenStreetMap does not list when they have a photo.
-func (im *Importer) addStories(ctx context.Context, c cities.City, all []candidate, found map[string]item, arts map[string]article) []candidate {
+func (im *Importer) addStories(ctx context.Context, c cities.City, all []candidate, found map[string]item, arts map[string]article, before map[string]model.CatalogPlace) []candidate {
 	var hide []string
 	for id, a := range arts {
 		if !slices.Contains(goneArticles, a.title) {
@@ -424,11 +424,27 @@ func (im *Importer) addStories(ctx context.Context, c cities.City, all []candida
 	}
 
 	stories := im.keptStories(ctx, ids, at, all, arts)
-	unread := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { _, ok := stories[id]; return ok })
+	turnedDown, err := im.Store.NoStories(ctx, c.ID)
+	if err != nil { // then they are read again
+		im.Log.Warn("articles turned down before not read", "city", c.ID, "error", err)
+	}
+	unread := slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+		_, ok := stories[id]
+		return ok || turnedDown[id] == arts[id].rev
+	})
 	fresh, no := im.tell(ctx, c.ID, unread, arts, names)
 	maps.Copy(stories, fresh)
+	down := map[string]int64{}
+	for _, id := range ids {
+		if turnedDown[id] == arts[id].rev || slices.Contains(no, id) {
+			down[id] = arts[id].rev
+		}
+	}
+	if err := im.Store.PutNoStories(ctx, c.ID, down); err != nil {
+		im.Log.Warn("articles turned down not saved", "city", c.ID, "error", err)
+	}
 	// Places an earlier import added for their story, and that turn out to be gone.
-	for _, id := range no {
+	for id := range down {
 		hide = append(hide, "wd-"+id)
 	}
 	if err := im.Store.HidePlaces(ctx, hide); err != nil {
@@ -456,6 +472,14 @@ func (im *Importer) addStories(ctx context.Context, c cities.City, all []candida
 		}
 		all[i].Story = &s.PlaceStory
 		all[i].Provenance["story"] = src
+	}
+	// A story stays when its article could not be read again this time.
+	for i, k := range all {
+		old := before[k.ID]
+		if a, ok := arts[k.wikidata]; ok && k.Story == nil && old.Story != nil && old.Story.URL == a.url() && down[k.wikidata] == 0 {
+			all[i].Story = old.Story
+			all[i].Provenance["story"] = old.Provenance["story"]
+		}
 	}
 	return all
 }

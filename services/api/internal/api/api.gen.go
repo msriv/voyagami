@@ -717,6 +717,75 @@ func (e PlaceSearchResultCategory) Valid() bool {
 	}
 }
 
+// Defines values for PlanFeature.
+const (
+	PlanFeatureAskDrafts         PlanFeature = "askDrafts"
+	PlanFeatureBestOrder         PlanFeature = "bestOrder"
+	PlanFeatureDarkMode          PlanFeature = "darkMode"
+	PlanFeatureDataExport        PlanFeature = "dataExport"
+	PlanFeatureFiles             PlanFeature = "files"
+	PlanFeatureForwardedBookings PlanFeature = "forwardedBookings"
+	PlanFeatureGmailImport       PlanFeature = "gmailImport"
+	PlanFeatureJoinTrip          PlanFeature = "joinTrip"
+	PlanFeatureJournalPhotos     PlanFeature = "journalPhotos"
+	PlanFeatureLiveCrewMap       PlanFeature = "liveCrewMap"
+	PlanFeatureMeetPoints        PlanFeature = "meetPoints"
+	PlanFeatureMultiCurrency     PlanFeature = "multiCurrency"
+	PlanFeatureOfflineMaps       PlanFeature = "offlineMaps"
+	PlanFeatureOfflinePlan       PlanFeature = "offlinePlan"
+	PlanFeatureRecapSeconds      PlanFeature = "recapSeconds"
+	PlanFeatureReceiptScans      PlanFeature = "receiptScans"
+	PlanFeatureSettleUp          PlanFeature = "settleUp"
+	PlanFeatureTopPicks          PlanFeature = "topPicks"
+	PlanFeatureUpcomingTrips     PlanFeature = "upcomingTrips"
+)
+
+// Valid indicates whether the value is a known member of the PlanFeature enum.
+func (e PlanFeature) Valid() bool {
+	switch e {
+	case PlanFeatureAskDrafts:
+		return true
+	case PlanFeatureBestOrder:
+		return true
+	case PlanFeatureDarkMode:
+		return true
+	case PlanFeatureDataExport:
+		return true
+	case PlanFeatureFiles:
+		return true
+	case PlanFeatureForwardedBookings:
+		return true
+	case PlanFeatureGmailImport:
+		return true
+	case PlanFeatureJoinTrip:
+		return true
+	case PlanFeatureJournalPhotos:
+		return true
+	case PlanFeatureLiveCrewMap:
+		return true
+	case PlanFeatureMeetPoints:
+		return true
+	case PlanFeatureMultiCurrency:
+		return true
+	case PlanFeatureOfflineMaps:
+		return true
+	case PlanFeatureOfflinePlan:
+		return true
+	case PlanFeatureRecapSeconds:
+		return true
+	case PlanFeatureReceiptScans:
+		return true
+	case PlanFeatureSettleUp:
+		return true
+	case PlanFeatureTopPicks:
+		return true
+	case PlanFeatureUpcomingTrips:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PollStatus.
 const (
 	Closed PollStatus = "closed"
@@ -1791,8 +1860,9 @@ type Error struct {
 	// Code Stable machine-readable error code. The app switches on this.
 	Code string `json:"code"`
 
-	// Feature Only on `limit_reached`. The plan feature that is at its limit, for example `bestOrder`.
-	Feature     *string       `json:"feature,omitempty"`
+	// Feature Something a plan can limit. `GET /v1/me/entitlements` answers one decision for each. On an
+	// error it is only there for `limit_reached`, and names the feature that is at its limit.
+	Feature     *PlanFeature  `json:"feature,omitempty"`
 	FieldErrors *[]FieldError `json:"fieldErrors,omitempty"`
 
 	// Message Plain-English explanation for logs and developers. Not shown to people.
@@ -2369,6 +2439,10 @@ type PlaceStory struct {
 // PlacesLoading True when the list is empty because we are fetching the places around
 // this trip right now. Asking again after a minute or two helps.
 type PlacesLoading = bool
+
+// PlanFeature Something a plan can limit. `GET /v1/me/entitlements` answers one decision for each. On an
+// error it is only there for `limit_reached`, and names the feature that is at its limit.
+type PlanFeature string
 
 // Poll defines model for Poll.
 type Poll struct {

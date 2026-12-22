@@ -150,6 +150,18 @@ func TestStories(t *testing.T) {
 	if _, ok := st.places["wd-Q2"]; ok || len(st.places) != 1 {
 		t.Errorf("a place that is gone must go: %+v", st.places)
 	}
+	asked = 0
+	run()
+	if asked != 1 { // for the lake, whose story is refused
+		t.Errorf("asked %d times; an article that was turned down is not read again", asked)
+	}
+	kept := st.places["osm-n1"]
+	kept.Story = &model.PlaceStory{Hook: "Old", URL: "https://en.wikipedia.org/wiki/Lake", Revision: 6}
+	st.places["osm-n1"] = kept
+	run()
+	if s := st.places["osm-n1"].Story; s == nil || s.Hook != "Old" {
+		t.Errorf("the lake's article changed and no new story held up, so the old one stays: %+v", s)
+	}
 	goneArticles = append(goneArticles, "Lake")
 	defer func() { goneArticles = goneArticles[:len(goneArticles)-1] }()
 	run()
@@ -158,7 +170,7 @@ func TestStories(t *testing.T) {
 	}
 
 	// A new city shows its stories even while Wikimedia keeps the photos back.
-	gone, st.places, im.SaveEarly, im.Commons = false, map[string]model.CatalogPlace{}, true, srv.URL+"/nowhere"
+	gone, st.places, st.noStories, im.SaveEarly, im.Commons = false, map[string]model.CatalogPlace{}, nil, true, srv.URL+"/nowhere"
 	if _, err := im.places(context.Background(), hanoi); err == nil {
 		t.Error("the photos cannot have worked")
 	}
