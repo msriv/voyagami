@@ -1,6 +1,7 @@
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
+import { turn } from "../test-utils/wheel";
 
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -105,29 +106,29 @@ describe("Add booking", () => {
       screen.getByLabelText("Airline, hotel or company"),
       "Vietnam Airlines",
     );
-    await fireEvent.press(await screen.findByRole("button", { name: "Day 2" }));
-    await fireEvent.changeText(screen.getByLabelText(/^Start time/), "09:30");
+    await fireEvent.press(await screen.findByRole("button", { name: "Day: Pick a day" }));
+    await turn("Day");
+    await fireEvent.press(screen.getByRole("button", { name: "Start: Any time" }));
+    await turn("Minute");
     await fireEvent.press(screen.getByRole("button", { name: "Save booking" }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === "POST /v1/trips/t1/bookings")?.body).toEqual({
         kind: "flight",
         title: "VN 123",
         provider: "Vietnam Airlines",
-        startsAt: "2099-11-20T02:30:00.000Z",
+        startsAt: "2099-11-20T02:05:00.000Z",
         startTimeZone: "Asia/Ho_Chi_Minh",
       }),
     );
   });
 
-  it("asks for a name, and a day when there is a time", async () => {
+  it("asks for a name, and puts a time on the first day when no day is picked", async () => {
     mockApi(base());
     await renderRouter(routes, { initialUrl: "/trips/t1/add-booking" });
     await fireEvent.press(await screen.findByRole("button", { name: "Save booking" }));
     expect(await screen.findByText("Give the booking a name.")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Name"), "VN 123");
-    await fireEvent.changeText(screen.getByLabelText(/^Start time/), "09:30");
-    await fireEvent.press(screen.getByRole("button", { name: "Save booking" }));
-    expect(await screen.findByText("Pick the day it starts.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Start: Any time" }));
+    expect(screen.getByRole("button", { name: /^Day 1: / })).toBeTruthy();
   });
 
   it("checks a flight's status, and says so when no provider is set up", async () => {

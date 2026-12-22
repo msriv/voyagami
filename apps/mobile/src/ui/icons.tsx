@@ -1,6 +1,7 @@
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 export type IconName =
+  | "hourglass"
   | "download"
   | "todo"
   | "back"
@@ -69,6 +70,9 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
       importantForAccessibility="no-hide-descendants"
     >
       {name === "download" ? <Path d="M12 4v11M7 11l5 5 5-5M5 20h14" /> : null}
+      {name === "hourglass" ? (
+        <Path d="M6 3h12M6 21h12M7.5 3v3.5c0 2.500 4.500 4 4.500 5.500s-4.500 3-4.500 5.500V21M16.500 3v3.500c0 2.500-4.500 4-4.500 5.500s4.500 3 4.500 5.500V21" />
+      ) : null}
       {name === "todo" ? (
         <>
           <Rect x={4} y={4} width={16} height={16} rx={3} />

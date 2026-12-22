@@ -24,6 +24,7 @@ export function DraggableStop({ enabled, label, onDrop, children }: Props) {
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false, // or the list scrolls away with the drag
       onPanResponderMove: Animated.event([null, { dy }], { useNativeDriver: false }),
       onPanResponderRelease: (_e, g) => {
         dy.setValue(0);

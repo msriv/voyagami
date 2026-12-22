@@ -14,6 +14,10 @@ import (
 	"golang.org/x/oauth2/google"
 )
 
+// maxOutput stops an answer that never ends. The longest real one, a few
+// stories or a booking, is a quarter of it.
+const maxOutput = 8192
+
 // ErrBlocked means Gemini's own safety filter refused the input or its answer.
 var ErrBlocked = errors.New("vertex: blocked by the model's safety filter")
 
@@ -50,6 +54,7 @@ func (c *Client) JSON(ctx context.Context, system string, parts []any, schema, o
 		"contents":          []any{map[string]any{"role": "user", "parts": parts}},
 		"generationConfig": map[string]any{
 			"responseMimeType": "application/json", "responseSchema": schema, "thinkingConfig": LowThinking,
+			"maxOutputTokens": maxOutput,
 		},
 	})
 	if err != nil {

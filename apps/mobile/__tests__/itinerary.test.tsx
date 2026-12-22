@@ -1,6 +1,7 @@
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
+import { turn } from "../test-utils/wheel";
 
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -117,7 +118,8 @@ describe("Itinerary", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/itinerary" });
     await fireEvent.press(await screen.findByRole("button", { name: "Edit Old Quarter walk" }));
-    await fireEvent.changeText(screen.getByLabelText(/^Start time/), "08:00");
+    await fireEvent.press(screen.getByRole("button", { name: "Start: Any time" }));
+    await turn("Hour", "decrement");
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === "PATCH /v1/trips/t1/stops/s1")?.body).toEqual({
@@ -128,6 +130,9 @@ describe("Itinerary", () => {
     );
 
     await fireEvent.press(await screen.findByRole("button", { name: "Edit Old Quarter walk" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Remove this stop" }));
+    expect(screen.getByText("Take Old Quarter walk off the plan?")).toBeTruthy();
+    expect(calls.some((c) => c.key.startsWith("DELETE"))).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Remove this stop" }));
     await waitFor(() => expect(screen.queryByText("Old Quarter walk")).toBeNull());
   });
@@ -169,39 +174,55 @@ describe("Itinerary", () => {
     expect(await screen.findByText("Set dates for this trip to plan it day by day.")).toBeTruthy();
   });
 
-  it("moves a stop down, up and to another day, and puts it back if the server says no", async () => {
-    let fail = false;
+  it("sets the day, the place in it and the length in one save, and follows the stop", async () => {
     const calls = mockApi({
+      ...base("owner", [
+        stop("s1", "First", "2099-11-19", "a", { startLocal: "14:37", durationMin: 47 }),
+        stop("s2", "Second", "2099-11-19", "b"),
+        stop("s3", "Third", "2099-11-20", "a"),
+      ]),
+      "PATCH /v1/trips/t1/stops/s1": () => json(200, stop("s1", "First", "2099-11-20", "0")),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/itinerary" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Edit First" }));
+
+    expect(screen.getByRole("button", { name: "Order: First" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: /^Day 1: / }));
+    await turn("Day", "increment");
+    await fireEvent.press(screen.getByRole("button", { name: "Order: After Third" }));
+    await turn("Order", "decrement");
+    await fireEvent.press(screen.getByRole("button", { name: "Stay for: 47 min" }));
+    await turn("Hours there", "increment");
+    expect(screen.getByRole("button", { name: "Stay for: 1 h 47 min" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Third")).toBeTruthy();
+    expect(screen.queryByText("Second")).toBeNull();
+    expect(calls.find((c) => c.key === "PATCH /v1/trips/t1/stops/s1")?.body).toEqual({
+      startLocal: "14:37",
+      durationMin: 107,
+      note: "",
+      date: "2099-11-20",
+      beforeStopId: "s3",
+    });
+  });
+
+  it("puts a dragged stop back if the server says no", async () => {
+    mockApi({
       ...base("owner", [
         stop("s1", "First", "2099-11-19", "a"),
         stop("s2", "Second", "2099-11-19", "b"),
       ]),
-      "PATCH /v1/trips/t1/stops/s1": () =>
-        fail
-          ? json(500, { code: "internal", message: "x" })
-          : json(200, stop("s1", "First", "2099-11-19", "c")),
+      "PATCH /v1/trips/t1/stops/s1": () => json(500, { code: "internal", message: "x" }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/itinerary" });
     const names = () =>
       screen
-        .getAllByRole("button", { name: /^Edit (First|Second)$/, includeHiddenElements: true })
+        .getAllByRole("button", { name: /^Edit (First|Second)$/ })
         .map((b) => b.props.accessibilityLabel);
-
-    await fireEvent.press(await screen.findByRole("button", { name: "Edit First" }));
-    expect(screen.getByRole("button", { name: "Move up" }).props.accessibilityState.disabled).toBe(
-      true,
-    );
-    await fireEvent.press(screen.getByRole("button", { name: "Move down" }));
-    await waitFor(() => expect(names()).toEqual(["Edit Second", "Edit First"]));
-    await waitFor(() =>
-      expect(calls.find((c) => c.key === "PATCH /v1/trips/t1/stops/s1")?.body).toEqual({
-        date: "2099-11-19",
-      }),
-    );
-
-    fail = true;
-    await fireEvent.press(screen.getByRole("button", { name: "Move up" }));
+    const handle = await screen.findByLabelText("Reorder First. Drag up or down.");
+    await fireEvent(handle, "accessibilityAction", { nativeEvent: { actionName: "increment" } });
     expect(await screen.findByText("Something went wrong. Try again.")).toBeTruthy();
-    await waitFor(() => expect(names()).toEqual(["Edit Second", "Edit First"]));
+    expect(names()).toEqual(["Edit First", "Edit Second"]);
   });
 });

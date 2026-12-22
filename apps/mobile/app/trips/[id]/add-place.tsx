@@ -1,21 +1,49 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NetworkError } from "@voyagami/api-client";
 
+import { track } from "@/analytics/track";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { linkIn, useMapLink } from "@/places/useMapLink";
 import { type PlaceResult, usePlaceSearch } from "@/places/usePlaceSearch";
 import { useTheme } from "@/theme";
-import { parsePin } from "@/trips/stops";
-import { Button, Chip, Input, ScreenHeader, Text } from "@/ui";
-import { track } from "@/analytics/track";
+import { daysInRange } from "@/trips/dates";
+import { kindIcon } from "@/trips/kindIcons";
+import { mapPins } from "@/trips/mapPins";
+import { type LatLng, PinPicker, PinPreview } from "@/trips/PinMap";
+import { loadPlan } from "@/trips/plan";
+import { parsePin, type Stop } from "@/trips/stops";
+import type { Trip } from "@/trips/summary";
+import { usePlanFields } from "@/trips/usePlanFields";
+import {
+  Button,
+  Card,
+  IconButton,
+  Input,
+  ListGroup,
+  ListRow,
+  PickerFields,
+  ScreenHeader,
+  SearchField,
+  Text,
+  choiceField,
+} from "@/ui";
+import { Icon } from "@/ui/icons";
 
 const categories = [
-  "food",
   "sights",
+  "food",
   "activity",
   "shopping",
   "stay",
@@ -24,86 +52,287 @@ const categories = [
 ] as const;
 type Category = (typeof categories)[number];
 
-/** Add a place by hand. Search and pasted links join this screen as more tabs later. */
+/** The place that is about to go on the plan. */
+interface Draft {
+  name: string;
+  address: string;
+  category?: Category | undefined;
+  pin?: LatLng | undefined;
+  /** Set while it is still a place of ours. Changing it makes it a place of the person's own. */
+  placeId?: string | undefined;
+}
+
+/**
+ * Add a place in two steps: find it with one search box that also takes a map link, then say when.
+ * What the search can't find is written in by hand.
+ */
 export default function AddPlaceScreen() {
   const { t } = useTranslation();
-  const { colors, hitArea } = useTheme();
+  const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
-  const { id, date } = useLocalSearchParams<{ id: string; date: string }>();
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const [category, setCategory] = useState<Category | undefined>();
-  const [lat, setLat] = useState("");
-  const [lng, setLng] = useState("");
-  const [note, setNote] = useState("");
-  // The place of ours that was picked. Changing its name or pin makes it a place of the person's own.
-  const [picked, setPicked] = useState<PlaceResult | undefined>();
+  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
+  const [plan, setPlan] = useState<{ trip: Trip; stops: Stop[] } | undefined>();
   const [query, setQuery] = useState("");
-  const { found, status } = usePlaceSearch(query);
-  const [link, setLink] = useState("");
-  const [linkNote, setLinkNote] = useState<string | undefined>();
-  const [error, setError] = useState<string | undefined>();
+  const [draft, setDraft] = useState<Draft | undefined>();
+  const [byHand, setByHand] = useState(false);
+
+  useEffect(() => {
+    // Without the trip the day that was asked for still works, so there is nothing to say.
+    loadPlan(api, id, setPlan).catch(() => undefined);
+  }, [api, id]);
+
+  const { start, end } = plan?.trip.dates ?? {};
+  const days = start && end ? daysInRange(start, end) : date ? [date] : [];
+
+  function choose(r: PlaceResult) {
+    setDraft({
+      name: r.name,
+      address: r.address ?? "",
+      category: r.category,
+      pin: { lat: r.lat, lng: r.lng },
+      placeId: r.placeId,
+    });
+    // A link can hold a pin with no name.
+    setByHand(!r.name.trim());
+  }
+
+  function write(name: string, pin?: LatLng) {
+    setDraft({ name, address: "", pin });
+    setByHand(true);
+  }
+
+  const back = useCallback(() => {
+    if (!draft) return false;
+    setDraft(undefined);
+    return true;
+  }, [draft]);
+
+  // Android's own back goes from the place to the search too.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", back);
+      return () => sub.remove();
+    }, [back]),
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={{ padding: 20, gap: 16 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <ScreenHeader
+            title={t("addPlace.title")}
+            subtitle={plan?.trip.title}
+            backLabel={t(draft ? "addPlace.backToSearch" : "addPlace.back")}
+            onBack={() => {
+              if (!back()) router.back();
+            }}
+            {...(draft || query ? null : { scene: "map" as const })}
+          />
+          {draft ? (
+            <Details
+              tripId={id}
+              plan={plan}
+              days={days}
+              firstDay={date && days.includes(date) ? date : undefined}
+              draft={draft}
+              onDraft={setDraft}
+              byHand={byHand}
+              onByHand={() => setByHand(true)}
+              onAdded={() => router.back()}
+            />
+          ) : (
+            <Finder query={query} onQuery={setQuery} onChoose={choose} onWrite={write} />
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+interface FinderProps {
+  query: string;
+  onQuery: (query: string) => void;
+  onChoose: (place: PlaceResult) => void;
+  onWrite: (name: string, pin?: LatLng) => void;
+}
+
+/** The first step: one search box, and what it finds as a list to pick from. */
+function Finder({ query, onQuery, onChoose, onWrite }: FinderProps) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const link = linkIn(query);
+  const pin = parsePin(query);
+  const linkStatus = useMapLink(link, onChoose);
+  const { found, status, offline } = usePlaceSearch(link || pin ? "" : query);
+  const words = query.trim();
+  const typed = words.length >= 2 && !link && !pin;
+
+  const loading = linkStatus === "loading" || (status === "loading" && found.length === 0);
+  const trouble =
+    linkStatus === "none"
+      ? t("addPlace.link.none")
+      : linkStatus === "offline" || offline
+        ? t("addPlace.search.offline")
+        : status === "failed"
+          ? t("addPlace.search.failed")
+          : status === "done" && found.length === 0
+            ? t("addPlace.search.none", { query: words })
+            : undefined;
+
+  return (
+    <>
+      <SearchField
+        label={t("addPlace.search.label")}
+        placeholder={t("addPlace.search.placeholder")}
+        value={query}
+        onChangeText={onQuery}
+        maxLength={2000}
+        autoFocus
+      />
+      {words ? null : <Text color="muted">{t("addPlace.search.intro")}</Text>}
+      {loading ? (
+        <View
+          accessible
+          accessibilityLiveRegion="polite"
+          style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 }}
+        >
+          <ActivityIndicator color={colors.indigo} />
+          <Text color="muted">{t(link ? "addPlace.link.reading" : "addPlace.search.loading")}</Text>
+        </View>
+      ) : trouble ? (
+        <Text color="muted" accessibilityLiveRegion="polite">
+          {trouble}
+        </Text>
+      ) : null}
+      {found.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <ListGroup title={t("addPlace.search.results")}>
+            {found.map((r, i) => (
+              <ListRow
+                key={`${r.placeId ?? r.name}-${i}`}
+                icon={kindIcon(r.category, "pin")}
+                label={r.name}
+                detail={r.address}
+                end={<Icon name="plus" size={18} color={colors.indigo} />}
+                onPress={() => onChoose(r)}
+              />
+            ))}
+          </ListGroup>
+          <Text variant="caption" style={{ paddingHorizontal: 4 }}>
+            {t("addPlace.search.credit")}
+          </Text>
+        </View>
+      ) : null}
+      {pin ? (
+        <ListGroup>
+          <ListRow
+            icon="pin"
+            label={t("addPlace.usePin")}
+            detail={words}
+            onPress={() => onWrite("", pin)}
+          />
+        </ListGroup>
+      ) : null}
+      {typed || linkStatus === "none" ? (
+        <ListGroup>
+          <ListRow
+            icon="pencil"
+            tint={colors.gold}
+            label={typed ? t("addPlace.byHand", { name: words }) : t("addPlace.byHandBlank")}
+            detail={t("addPlace.byHandHint")}
+            onPress={() => onWrite(typed ? words : "")}
+          />
+        </ListGroup>
+      ) : null}
+    </>
+  );
+}
+
+interface DetailsProps {
+  tripId: string;
+  plan: { trip: Trip; stops: Stop[] } | undefined;
+  days: string[];
+  /** The day the person came from. */
+  firstDay: string | undefined;
+  draft: Draft;
+  onDraft: (draft: Draft) => void;
+  /** True when the name, address and pin are open to change. */
+  byHand: boolean;
+  onByHand: () => void;
+  onAdded: () => void;
+}
+
+/** The second step: the place, when to go, and a note. */
+function Details({
+  tripId,
+  plan,
+  days,
+  firstDay,
+  draft,
+  onDraft,
+  byHand,
+  onByHand,
+  onAdded,
+}: DetailsProps) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const { api } = useAuth();
+  const { dayField, timeField, lengthField } = usePlanFields();
+  const today = new Date().toISOString().slice(0, 10);
+  const [picked, setPicked] = useState(firstDay);
+  const day = picked ?? (days.includes(today) ? today : days[0]);
+  const [time, setTime] = useState("");
+  const [length, setLength] = useState(0);
+  const [note, setNote] = useState("");
+  const [open, setOpen] = useState<string | undefined>();
+  const [pinning, setPinning] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
 
-  function pick(r: PlaceResult) {
-    setName(r.name);
-    setAddress(r.address ?? "");
-    setCategory(r.category);
-    setLat(String(r.lat));
-    setLng(String(r.lng));
-    setPicked(r.placeId ? r : undefined);
-    setQuery("");
-  }
-
-  async function readLink() {
-    setLinkNote(undefined);
-    try {
-      const r = await api.unwrap(api.POST("/v1/places/resolve", { body: { url: link.trim() } }));
-      pick(r);
-      setLink("");
-    } catch (e) {
-      setLinkNote(t(e instanceof NetworkError ? "addPlace.errors.offline" : "addPlace.link.none"));
-    }
-  }
+  // Any change makes it a place of the person's own.
+  const change = (part: Partial<Draft>) => onDraft({ ...draft, ...part, placeId: undefined });
 
   async function save() {
-    if (!name.trim()) return setError(t("addPlace.errors.name"));
-    const pin = parsePin(lat, lng);
-    if (!pin) return setError(t("addPlace.errors.pin"));
-    const same =
-      picked?.name === name.trim() &&
-      picked.lat === pin.lat &&
-      picked.lng === pin.lng &&
-      (picked.address ?? "") === address.trim() &&
-      picked.category === category;
-    const placeId = same ? picked.placeId : undefined;
+    const name = draft.name.trim();
+    if (!name) return setError(t("addPlace.errors.name"));
+    if (!day) return;
     setBusy(true);
     setError(undefined);
     try {
       await api.unwrap(
         api.POST("/v1/trips/{tripId}/stops", {
-          params: { path: { tripId: id } },
+          params: { path: { tripId } },
           body: {
-            date,
-            place: placeId
-              ? { placeId }
+            date: day,
+            place: draft.placeId
+              ? { placeId: draft.placeId }
               : {
-                  name: name.trim(),
-                  ...pin,
-                  ...(address.trim() ? { address: address.trim() } : null),
-                  ...(category ? { category } : null),
+                  name,
+                  // The API keeps 0,0 for "no pin yet".
+                  ...(draft.pin ?? { lat: 0, lng: 0 }),
+                  ...(draft.address.trim() ? { address: draft.address.trim() } : null),
+                  ...(draft.category ? { category: draft.category } : null),
                 },
+            ...(time ? { startLocal: time } : null),
+            ...(length ? { durationMin: length } : null),
             ...(note.trim() ? { note: note.trim() } : null),
           },
         }),
       );
       track("place_added", {
-        tripId: id,
+        tripId,
         source: "custom",
-        ...(category ? { placeGroup: category } : null),
+        ...(draft.category ? { placeGroup: draft.category } : null),
       });
-      router.back();
+      onAdded();
     } catch (e) {
       setError(
         t(e instanceof NetworkError ? "addPlace.errors.offline" : "addPlace.errors.generic"),
@@ -113,132 +342,113 @@ export default function AddPlaceScreen() {
     }
   }
 
+  const stops = plan?.stops ?? [];
+  const nearby = mapPins(stops, day ? [day] : []);
+  const around = draft.pin ? [draft.pin] : nearby.length > 0 ? nearby : mapPins(stops, days);
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
-      <ScrollView
-        contentContainerStyle={{ padding: 20, gap: 16 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <ScreenHeader
-          title={t("addPlace.title")}
-          backLabel={t("addPlace.back")}
-          onBack={() => router.back()}
-          scene="map"
-        />
-        <Input
-          label={t("addPlace.search.label")}
-          value={query}
-          onChangeText={setQuery}
-          maxLength={100}
-          autoCorrect={false}
-        />
-        {status === "failed" ? (
-          <Text color="muted">{t("addPlace.search.failed")}</Text>
-        ) : status === "done" && found.length === 0 ? (
-          <Text color="muted">{t("addPlace.search.none")}</Text>
-        ) : null}
-        {found.map((r, i) => (
-          <Pressable
-            key={`${r.name}-${i}`}
-            accessibilityRole="button"
-            accessibilityLabel={r.address ? `${r.name}, ${r.address}` : r.name}
-            onPress={() => pick(r)}
-            style={{ minHeight: hitArea.min, justifyContent: "center", gap: 2 }}
-          >
-            <Text variant="bodyStrong">{r.name}</Text>
-            {r.address ? (
-              <Text variant="caption" color="muted" numberOfLines={2}>
-                {r.address}
-              </Text>
-            ) : null}
-          </Pressable>
-        ))}
-        {found.length > 0 ? (
-          <Text variant="caption" color="muted">
-            {t("addPlace.search.credit")}
-          </Text>
-        ) : null}
-        <Input
-          label={t("addPlace.link.label")}
-          value={link}
-          onChangeText={setLink}
-          maxLength={2000}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-        />
-        {link.trim() ? (
-          <Button
-            label={t("addPlace.link.find")}
-            variant="secondary"
-            onPress={() => void readLink()}
-          />
-        ) : null}
-        {linkNote ? (
-          <Text color="vermilion" accessibilityLiveRegion="polite">
-            {linkNote}
-          </Text>
-        ) : null}
-        <Text color="muted">{t("addPlace.intro")}</Text>
-
-        <Input
-          label={t("addPlace.nameLabel")}
-          value={name}
-          onChangeText={setName}
-          maxLength={200}
-        />
-        <Input
-          label={t("addPlace.addressLabel")}
-          value={address}
-          onChangeText={setAddress}
-          maxLength={300}
-        />
-
-        <View style={{ gap: 6 }}>
-          <Text variant="bodyStrong">{t("addPlace.categoryLabel")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {categories.map((c) => (
-              <Chip
-                key={c}
-                label={t(`addPlace.categories.${c}`)}
-                selected={c === category}
-                onPress={() => setCategory(c === category ? undefined : c)}
+    <>
+      <Card style={{ padding: 0, overflow: "hidden" }}>
+        {draft.pin ? <PinPreview pin={draft.pin} /> : null}
+        {byHand ? (
+          <View style={{ padding: 16, gap: 12 }}>
+            <Input
+              label={t("addPlace.nameLabel")}
+              value={draft.name}
+              onChangeText={(name) => change({ name })}
+              maxLength={200}
+            />
+            <Input
+              label={t("addPlace.addressLabel")}
+              value={draft.address}
+              onChangeText={(address) => change({ address })}
+              maxLength={300}
+            />
+            <View style={{ marginHorizontal: -14 }}>
+              <ListRow
+                icon="map"
+                label={t(draft.pin ? "addPlace.movePin" : "addPlace.addPin")}
+                detail={draft.pin ? undefined : t("addPlace.pinHint")}
+                onPress={() => setPinning(true)}
               />
-            ))}
+            </View>
           </View>
-        </View>
+        ) : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16 }}>
+            <View style={{ flex: 1 }}>
+              <Text variant="title" heading>
+                {draft.name}
+              </Text>
+              {draft.address ? <Text variant="caption">{draft.address}</Text> : null}
+            </View>
+            <IconButton
+              accessibilityLabel={t("addPlace.change")}
+              variant="secondary"
+              onPress={onByHand}
+            >
+              <Icon name="pencil" size={20} color={colors.ink} />
+            </IconButton>
+          </View>
+        )}
+      </Card>
 
-        <View style={{ gap: 8 }}>
-          <Text variant="bodyStrong">{t("addPlace.pinHeading")}</Text>
-          <Text variant="caption">{t("addPlace.pinHint")}</Text>
-          <Input
-            label={t("addPlace.latLabel")}
-            value={lat}
-            onChangeText={setLat}
-            keyboardType="numbers-and-punctuation"
-          />
-          <Input
-            label={t("addPlace.lngLabel")}
-            value={lng}
-            onChangeText={setLng}
-            keyboardType="numbers-and-punctuation"
-          />
-        </View>
+      <PickerFields
+        open={open}
+        onOpen={setOpen}
+        fields={[
+          ...(days.length > 0 ? [dayField({ days, value: day, onChange: setPicked })] : []),
+          choiceField({
+            key: "kind",
+            label: t("addPlace.categoryLabel"),
+            icon: kindIcon(draft.category, "star"),
+            options: categories.map((c) => ({ key: c, label: t(`addPlace.categories.${c}`) })),
+            value: draft.category,
+            onChange: (category) => change({ category }),
+            empty: t("addPlace.noCategory"),
+            onClear: () => change({ category: undefined }),
+          }),
+          timeField({ value: time, onChange: setTime }),
+          lengthField({ value: length, onChange: setLength }),
+        ]}
+      />
 
-        <Input
-          label={t("addPlace.noteLabel")}
-          value={note}
-          onChangeText={setNote}
-          maxLength={2000}
-          multiline
+      <Input
+        label={t("addPlace.noteLabel")}
+        placeholder={t("itinerary.noteHint")}
+        value={note}
+        onChangeText={setNote}
+        onFocus={() => setOpen(undefined)}
+        maxLength={2000}
+        multiline
+      />
+      {error ? (
+        <Text color="vermilion" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
+      {plan && days.length === 0 ? (
+        <Text accessibilityLiveRegion="polite">{t("itinerary.noDates")}</Text>
+      ) : (
+        <Button
+          label={t("addPlace.save")}
+          fullWidth
+          loading={busy}
+          disabled={!day}
+          onPress={() => void save()}
         />
-        {error ? (
-          <Text color="vermilion" accessibilityLiveRegion="polite">
-            {error}
-          </Text>
-        ) : null}
-        <Button label={t("addPlace.save")} fullWidth loading={busy} onPress={() => void save()} />
-      </ScrollView>
-    </SafeAreaView>
+      )}
+
+      {pinning ? (
+        <PinPicker
+          around={around}
+          city={plan?.trip.destinations[0]?.name}
+          onClose={() => setPinning(false)}
+          onPick={(pin) => {
+            change({ pin });
+            setPinning(false);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

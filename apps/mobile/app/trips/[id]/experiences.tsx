@@ -11,8 +11,8 @@ import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { PlacePhoto } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
-import { isValidTime } from "@/trips/stops";
-import { Button, Card, IconButton, Input, ListRow, ScreenHeader, Text } from "@/ui";
+import { usePlanFields } from "@/trips/usePlanFields";
+import { Button, Card, IconButton, ListRow, PickerFields, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
 import { Icon } from "@/ui/icons";
 
@@ -38,6 +38,8 @@ export default function ExperiencesScreen() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [adding, setAdding] = useState<string | undefined>();
   const [time, setTime] = useState("");
+  const [field, setField] = useState<string | undefined>();
+  const { timeField } = usePlanFields();
   const [note, setNote] = useState<string | undefined>();
 
   const load = useCallback(async () => {
@@ -69,7 +71,6 @@ export default function ExperiencesScreen() {
   };
 
   async function add(item: Experience) {
-    if (!isValidTime(time.trim())) return setNote(t("experiences.timeError"));
     setNote(undefined);
     try {
       const trip = await api.unwrap(
@@ -83,7 +84,7 @@ export default function ExperiencesScreen() {
           body: {
             date,
             place: { placeId: item.placeId },
-            ...(time.trim() ? { startLocal: time.trim() } : null),
+            ...(time ? { startLocal: time } : null),
           },
         }),
       );
@@ -171,11 +172,10 @@ export default function ExperiencesScreen() {
                   </View>
                   {adding === item.placeId ? (
                     <>
-                      <Input
-                        label={t("experiences.timeLabel")}
-                        value={time}
-                        onChangeText={setTime}
-                        keyboardType="numbers-and-punctuation"
+                      <PickerFields
+                        open={field}
+                        onOpen={setField}
+                        fields={[timeField({ value: time, onChange: setTime })]}
                       />
                       <Button
                         label={t("experiences.confirm")}

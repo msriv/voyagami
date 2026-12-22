@@ -2,6 +2,7 @@ import { Share } from "react-native";
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
+import { turn } from "../test-utils/wheel";
 
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -263,7 +264,8 @@ describe("Live rates", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
     await fireEvent.changeText(await screen.findByLabelText("What was it for?"), "Pho");
-    await fireEvent.press(screen.getByRole("button", { name: "VND" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Currency: INR" }));
+    await turn("Currency");
     await fireEvent.changeText(screen.getByLabelText(/^Amount in VND/), "282000");
     expect(await screen.findByText(/^About ₹1\.00 = ₫\s?282$/)).toBeTruthy();
     expect(screen.getByText(/checked at/)).toBeTruthy();
@@ -334,8 +336,9 @@ describe("Add expense", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
     await fireEvent.changeText(await screen.findByLabelText("What was it for?"), "Pho");
     await fireEvent.changeText(screen.getByLabelText(/^Amount in VND/), "50000");
-    const ben = await screen.findAllByRole("button", { name: /Ben/ });
-    for (const chip of ben) await fireEvent.press(chip);
+    await fireEvent.press(await screen.findByRole("button", { name: "Who paid: You" }));
+    await turn("Who paid");
+    await fireEvent.press(screen.getByRole("button", { name: "Ben" }));
     await fireEvent.press(screen.getByRole("button", { name: "Save expense" }));
     await waitFor(() => {
       const body = calls.find((c) => c.key === "POST /v1/trips/t1/expenses")?.body as {
@@ -373,7 +376,8 @@ describe("Add expense", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
     await fireEvent.changeText(await screen.findByLabelText("What was it for?"), "Tour");
-    await fireEvent.press(screen.getByRole("button", { name: "Other currency" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Currency: VND" }));
+    await turn("Currency");
     await fireEvent.changeText(screen.getByLabelText(/^Currency code/), "usd");
     await fireEvent.changeText(screen.getByLabelText(/^Amount in USD/), "19.99");
     expect(await screen.findByText(/About .*in the trip's currency/)).toBeTruthy();
@@ -394,7 +398,8 @@ describe("Add expense", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
     await fireEvent.changeText(await screen.findByLabelText("What was it for?"), "Tour");
-    await fireEvent.press(screen.getByRole("button", { name: "Other currency" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Currency: VND" }));
+    await turn("Currency");
     await fireEvent.changeText(screen.getByLabelText(/^Currency code/), "XTS");
     expect(await screen.findByText(/No rate for XTS to VND/)).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(/^Amount in XTS/), "10");

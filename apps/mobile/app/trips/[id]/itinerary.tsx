@@ -7,20 +7,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, NetworkError } from "@voyagami/api-client";
 
-import { localFirst } from "@/local/localFirst";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
-import { PhotoCredits, PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
+import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { daysInRange, isoToDate } from "@/trips/dates";
 import { BestOrder } from "@/trips/BestOrder";
 import { DayMap, PLAN_OVERLAP } from "@/trips/DayMap";
+import { EditStop } from "@/trips/EditStop";
 import { DraggableStop } from "@/trips/DraggableStop";
 import { kindIcon } from "@/trips/kindIcons";
+import { loadPlan } from "@/trips/plan";
 import { StopNumber } from "@/trips/PlanMap";
-import { displayTime, isValidTime, planMove, stopsOn, type Move, type Stop } from "@/trips/stops";
+import { applyOrder, displayTime, moveBody, placeInDay, stopsOn, type Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
+import { usePlanFields } from "@/trips/usePlanFields";
 import {
   Button,
   Card,
@@ -28,9 +30,6 @@ import {
   Fab,
   FAB_SPACE,
   IconButton,
-  Input,
-  ListGroup,
-  ListRow,
   RouteLine,
   Sheet,
   Text,
@@ -49,6 +48,7 @@ export default function ItineraryScreen() {
   const { t } = useTranslation();
   const { colors, radius, hitArea } = useTheme();
   const large = useLargeText();
+  const { lengthText } = usePlanFields();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -56,25 +56,11 @@ export default function ItineraryScreen() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [day, setDay] = useState<string | undefined>();
   const [editing, setEditing] = useState<Stop | undefined>();
-  const [time, setTime] = useState("");
-  const [duration, setDuration] = useState("");
-  const [note, setNote] = useState("");
   const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      await localFirst(
-        `stops:${id}`,
-        async () => {
-          const [trip, { stops }] = await Promise.all([
-            api.unwrap(api.GET("/v1/trips/{tripId}", { params: { path: { tripId: id } } })),
-            api.unwrap(api.GET("/v1/trips/{tripId}/stops", { params: { path: { tripId: id } } })),
-          ]);
-          return { trip, stops };
-        },
-        (d) => setState({ kind: "ready", ...d }),
-      );
+      await loadPlan(api, id, (d) => setState({ kind: "ready", ...d }));
     } catch (e) {
       setState(
         e instanceof ApiError && e.code === "not_found" ? { kind: "notFound" } : { kind: "error" },
@@ -130,59 +116,26 @@ export default function ItineraryScreen() {
   const { trip, stops } = state;
   const canEdit = trip.role !== "viewer";
   const todays = current ? stopsOn(stops, current) : [];
-  // The stop being edited, as it is now: a move changes its day and place in the list.
-  const live = editing ? (stops.find((s) => s.id === editing.id) ?? editing) : undefined;
-
-  function open(next: Stop) {
-    setError(undefined);
-    setEditing(next);
-    setTime(next?.startLocal ?? "");
-    setDuration(next?.durationMin ? String(next.durationMin) : "");
-    setNote(next?.note ?? "");
-  }
-
   function fail(e: unknown) {
     setError(
       t(e instanceof NetworkError ? "itinerary.errors.offline" : "itinerary.errors.generic"),
     );
   }
 
-  async function save() {
-    const minutes = duration.trim() === "" ? 0 : Number(duration);
-    if (!editing) return;
-    if (!isValidTime(time.trim())) return setError(t("itinerary.errors.time"));
-    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) {
-      return setError(t("itinerary.errors.duration"));
-    }
-    setBusy(true);
-    setError(undefined);
-    try {
-      const saved = await api.unwrap(
-        api.PATCH("/v1/trips/{tripId}/stops/{stopId}", {
-          params: { path: { tripId: id, stopId: editing.id } },
-          body: { startLocal: time.trim(), durationMin: minutes, note: note.trim() },
-        }),
-      );
-      setState({ kind: "ready", trip, stops: [...stops.filter((s) => s.id !== saved.id), saved] });
-      setEditing(undefined);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   /** Moves a stop and shows it at once; puts the list back if the server says no. */
-  async function move(stop: Stop, how: Move) {
-    const plan = planMove(stops, stop, how);
-    if (!plan) return;
+  async function move(stop: Stop, index: number) {
+    const body = moveBody(stops, stop, stop.date, index);
+    if (!body) return;
+    const ids = stopsOn(stops, stop.date).map((s) => s.id);
+    ids.splice(placeInDay(stops, stop), 1);
+    ids.splice(Math.max(0, index), 0, stop.id);
     setError(undefined);
-    setState({ kind: "ready", trip, stops: plan.local });
+    setState({ kind: "ready", trip, stops: applyOrder(stops, stop.date, ids) });
     try {
       const saved = await api.unwrap(
         api.PATCH("/v1/trips/{tripId}/stops/{stopId}", {
           params: { path: { tripId: id, stopId: stop.id } },
-          body: plan.body,
+          body,
         }),
       );
       track("itinerary_reordered", { tripId: id });
@@ -194,25 +147,6 @@ export default function ItineraryScreen() {
     } catch (e) {
       setState({ kind: "ready", trip, stops });
       fail(e);
-    }
-  }
-
-  async function remove(stop: Stop) {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api.unwrap(
-        api.DELETE("/v1/trips/{tripId}/stops/{stopId}", {
-          params: { path: { tripId: id, stopId: stop.id } },
-        }),
-      );
-      track("place_removed", { tripId: id });
-      setState({ kind: "ready", trip, stops: stops.filter((s) => s.id !== stop.id) });
-      setEditing(undefined);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -285,12 +219,7 @@ export default function ItineraryScreen() {
                       <DraggableStop
                         enabled={canEdit}
                         label={t("itinerary.dragHandle", { name: placeName })}
-                        onDrop={(rows) =>
-                          void move(s, {
-                            kind: "to",
-                            index: todays.findIndex((x) => x.id === s.id) + rows,
-                          })
-                        }
+                        onDrop={(rows) => void move(s, placeInDay(stops, s) + rows)}
                       >
                         <Card
                           style={{
@@ -310,7 +239,7 @@ export default function ItineraryScreen() {
                                   : t("itinerary.stopLabelNoTime", { name: placeName })
                             }
                             disabled={!canEdit}
-                            onPress={() => open(s)}
+                            onPress={() => setEditing(s)}
                             style={{
                               ...(large ? { alignSelf: "stretch" } : { flex: 1 }),
                               flexDirection: "row",
@@ -335,9 +264,7 @@ export default function ItineraryScreen() {
                               <Text variant="bodyStrong">{placeName}</Text>
                               {when ? <Text variant="caption">{when}</Text> : null}
                               {s.durationMin ? (
-                                <Text variant="caption">
-                                  {t("itinerary.minutes", { count: s.durationMin })}
-                                </Text>
+                                <Text variant="caption">{lengthText(s.durationMin)}</Text>
                               ) : null}
                               {s.note ? <Text color="muted">{s.note}</Text> : null}
                             </View>
@@ -359,6 +286,11 @@ export default function ItineraryScreen() {
                   );
                 })}
               </View>
+              {error ? (
+                <Text color="vermilion" accessibilityLiveRegion="polite">
+                  {error}
+                </Text>
+              ) : null}
               {canEdit && current ? (
                 <BestOrder
                   tripId={id}
@@ -384,102 +316,33 @@ export default function ItineraryScreen() {
       <Sheet
         visible={editing !== undefined}
         onClose={() => setEditing(undefined)}
-        title={t("itinerary.editTitle")}
+        title={editing?.place.name ?? ""}
         closeLabel={t("itinerary.close")}
         closeIcon={<Icon name="close" color={colors.ink} />}
       >
-        <View style={{ gap: 12, paddingBottom: 12 }}>
-          {live?.place.photo ? (
-            <PlacePhoto
-              photo={live.place.photo}
-              height={150}
-              style={{ borderRadius: radius.card }}
-            />
-          ) : null}
-          <Input
-            label={t("itinerary.timeLabel")}
-            value={time}
-            onChangeText={setTime}
-            maxLength={5}
-            keyboardType="numbers-and-punctuation"
+        {editing ? (
+          <EditStop
+            key={editing.id}
+            tripId={id}
+            stop={editing}
+            stops={stops}
+            days={days}
+            onSaved={(saved) => {
+              setState({
+                kind: "ready",
+                trip,
+                stops: stops.map((s) => (s.id === saved.id ? saved : s)),
+              });
+              // Follow it, so a stop that moved to another day does not seem to vanish.
+              setDay(saved.date);
+              setEditing(undefined);
+            }}
+            onRemoved={() => {
+              setState({ kind: "ready", trip, stops: stops.filter((s) => s.id !== editing.id) });
+              setEditing(undefined);
+            }}
           />
-          <Input
-            label={t("itinerary.durationLabel")}
-            value={duration}
-            onChangeText={setDuration}
-            maxLength={4}
-            keyboardType="number-pad"
-          />
-          <Input
-            label={t("itinerary.noteLabel")}
-            value={note}
-            onChangeText={setNote}
-            maxLength={2000}
-            multiline
-          />
-          <Button
-            label={t("itinerary.save")}
-            fullWidth
-            loading={busy}
-            onPress={() => void save()}
-          />
-          {live ? (
-            <View style={{ gap: 8 }}>
-              <Text variant="bodyStrong">{t("itinerary.moveHeading")}</Text>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                {(["up", "down"] as const).map((dir) => {
-                  const off = !planMove(stops, live, { kind: dir });
-                  return (
-                    <IconButton
-                      key={dir}
-                      accessibilityLabel={t(
-                        dir === "up" ? "itinerary.moveUp" : "itinerary.moveDown",
-                      )}
-                      variant="secondary"
-                      disabled={off}
-                      onPress={() => void move(live, { kind: dir })}
-                    >
-                      <Icon name={dir} color={off ? colors.muted : colors.ink} />
-                    </IconButton>
-                  );
-                })}
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                accessibilityLabel={t("itinerary.moveToDay")}
-                contentContainerStyle={{ gap: 8 }}
-              >
-                {days.map((d, i) =>
-                  d === live.date ? null : (
-                    <Chip
-                      key={d}
-                      label={t("itinerary.moveToDayN", { n: i + 1 })}
-                      selected={false}
-                      onPress={() => void move(live, { kind: "day", date: d })}
-                    />
-                  ),
-                )}
-              </ScrollView>
-            </View>
-          ) : null}
-          {live ? (
-            <ListGroup>
-              <ListRow
-                label={t("itinerary.remove")}
-                icon="trash"
-                tint={colors.gold}
-                loading={busy}
-                onPress={() => void remove(live)}
-              />
-            </ListGroup>
-          ) : null}
-          {error ? (
-            <Text color="vermilion" accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
       </Sheet>
     </SafeAreaView>
   );

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { useTheme } from "@/theme";
 
@@ -21,6 +21,7 @@ export interface SheetProps {
 /**
  * A bottom sheet with a 30 radius top. It slides in, or just appears when reduce motion is on.
  * Content scrolls so it stays reachable at 200% text. Android back and the backdrop both close it.
+ * It moves up for the keyboard.
  */
 export function Sheet({ visible, onClose, title, closeLabel, closeIcon, children }: SheetProps) {
   const theme = useTheme();
@@ -34,12 +35,12 @@ export function Sheet({ visible, onClose, title, closeLabel, closeIcon, children
       onRequestClose={onClose}
       accessibilityViewIsModal
     >
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={closeLabel}
           onPress={onClose}
-          style={{ flex: 1, backgroundColor: "rgba(20,22,27,0.45)" }}
+          style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(20,22,27,0.45)" }]}
         />
         <View
           style={{
@@ -67,9 +68,14 @@ export function Sheet({ visible, onClose, title, closeLabel, closeIcon, children
               {closeIcon}
             </IconButton>
           </View>
-          <ScrollView contentContainerStyle={{ paddingTop: 12, gap: 12 }}>{children}</ScrollView>
+          <ScrollView
+            contentContainerStyle={{ paddingTop: 12, gap: 12 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
