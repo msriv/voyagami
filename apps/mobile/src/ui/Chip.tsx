@@ -32,6 +32,7 @@ export function Chip({ label, selected, disabled, onPress, ...rest }: ChipProps)
       style={({ pressed }) => ({
         minHeight: theme.hitArea.min,
         minWidth: theme.hitArea.min,
+        maxWidth: "100%",
         paddingHorizontal: 16,
         paddingVertical: 8,
         borderRadius: theme.radius.pill,

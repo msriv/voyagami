@@ -60,6 +60,10 @@ func TestImportBookings(t *testing.T) {
 	if rec := call(h, "POST", path, "owner", `{"pdfBase64":"`+pdf+`"}`); rec.Code != 200 || string(parser.got.PDF) != "%PDF-1.4 test" {
 		t.Errorf("pdf: %d %s", rec.Code, rec.Body)
 	}
+	jpeg := base64.StdEncoding.EncodeToString([]byte("\xff\xd8\xff ticket"))
+	if rec := call(h, "POST", path, "owner", `{"jpegBase64":"`+jpeg+`"}`); rec.Code != 200 || string(parser.got.JPEG) != "\xff\xd8\xff ticket" {
+		t.Errorf("jpeg: %d %s", rec.Code, rec.Body)
+	}
 
 	tests := []struct {
 		name, token, body string
@@ -70,6 +74,8 @@ func TestImportBookings(t *testing.T) {
 		{"signed out", "", `{"text":"x"}`, 401},
 		{"nothing sent", "owner", `{}`, 400},
 		{"both sent", "owner", `{"text":"x","pdfBase64":"` + pdf + `"}`, 400},
+		{"two files sent", "owner", `{"jpegBase64":"` + jpeg + `","pdfBase64":"` + pdf + `"}`, 400},
+		{"not a jpeg", "owner", `{"jpegBase64":"` + pdf + `"}`, 400},
 		{"text too long", "owner", `{"text":"` + strings.Repeat("a", importer.MaxTextRunes+1) + `"}`, 400},
 		{"not base64", "owner", `{"pdfBase64":"!!!"}`, 400},
 		{"not a pdf", "owner", `{"pdfBase64":"` + base64.StdEncoding.EncodeToString([]byte("hello")) + `"}`, 400},

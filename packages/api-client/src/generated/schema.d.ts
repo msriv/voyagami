@@ -3133,11 +3133,13 @@ export interface components {
             kind?: components["schemas"]["BookingKind"];
             title?: string;
         };
-        /** @description Exactly one of text or pdfBase64. */
+        /** @description Exactly one of text, pdfBase64 or jpegBase64. */
         BookingImportRequest: {
             text?: string;
             /** @description A PDF, base64 encoded. */
             pdfBase64?: string;
+            /** @description A photo or screenshot of a ticket as a JPEG, base64 encoded. */
+            jpegBase64?: string;
         };
         BookingImportResult: {
             candidates: components["schemas"]["BookingCandidate"][];

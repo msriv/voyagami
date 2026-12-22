@@ -1419,8 +1419,11 @@ type BookingFileUpload struct {
 // BookingFileUploadMethod defines model for BookingFileUpload.Method.
 type BookingFileUploadMethod string
 
-// BookingImportRequest Exactly one of text or pdfBase64.
+// BookingImportRequest Exactly one of text, pdfBase64 or jpegBase64.
 type BookingImportRequest struct {
+	// JpegBase64 A photo or screenshot of a ticket as a JPEG, base64 encoded.
+	JpegBase64 *string `json:"jpegBase64,omitempty"`
+
 	// PdfBase64 A PDF, base64 encoded.
 	PdfBase64 *string `json:"pdfBase64,omitempty"`
 	Text      *string `json:"text,omitempty"`
