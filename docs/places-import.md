@@ -22,7 +22,7 @@ No source needs a key or an account, and none charges, except Gemini, which writ
 
 ## What it keeps
 
-Up to 520 places per city, the best described first: 200 to eat, 120 to see, 60 to stay, 60 to shop, 40 to do, 40 for nightlife. The same name twice within 150 m counts once. Opening hours it cannot read in full are left out rather than guessed.
+Up to 520 places per city, the best described first: 200 to eat, 120 to see, 60 to stay, 60 to shop, 40 to do, 40 for nightlife. The same name twice within 150 m counts once. Restaurants and cafes of a known chain are left out. Opening hours it cannot read in full are left out rather than guessed.
 
 Places with a story are kept on top of that.
 
