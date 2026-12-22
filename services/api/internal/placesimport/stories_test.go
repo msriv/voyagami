@@ -111,7 +111,7 @@ func TestStories(t *testing.T) {
 	im := New(st, memFiles{}, "https://api.example", slog.New(slog.DiscardHandler))
 	im.Overpass = []string{srv.URL + "/osm"}
 	im.Wikidata, im.Wikipedia, im.Commons = srv.URL+"/wikidata", srv.URL+"/wikipedia", srv.URL+"/commons"
-	im.Gemini = &vertex.Client{BaseURL: srv.URL, Tokens: oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "t"})}
+	im.Gemini = &vertex.Client{Project: "p", Location: "l", BaseURL: srv.URL, Tokens: oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "t"})}
 	hanoi, _ := cities.ByID("hanoi")
 	run := func() {
 		t.Helper()
