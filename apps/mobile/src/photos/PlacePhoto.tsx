@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Image, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -62,12 +62,11 @@ export function PlacePhoto({
   );
 }
 
-/** A small "i" in the corner of a photo. Pressing it shows who took the photo, over the photo. */
+/** A small "i" in the corner of a photo. Pressing it opens who took the photo, and leaves the photo whole. */
 export function PhotoCredit({ photo, bottom = 0 }: { photo: Photo; bottom?: number }) {
   const { t } = useTranslation();
   const { colors, hitArea } = useTheme();
   const [open, setOpen] = useState(false);
-  const words = t("photos.credit", { credit: photo.attribution });
   return (
     <View
       pointerEvents="box-none"
@@ -75,9 +74,8 @@ export function PhotoCredit({ photo, bottom = 0 }: { photo: Photo; bottom?: numb
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={words}
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
+        accessibilityLabel={t("photos.credit", { credit: photo.attribution })}
+        onPress={() => setOpen(true)}
         style={{
           minWidth: hitArea.min,
           minHeight: hitArea.min,
@@ -85,24 +83,39 @@ export function PhotoCredit({ photo, bottom = 0 }: { photo: Photo; bottom?: numb
           justifyContent: "flex-end",
         }}
       >
-        {open ? (
-          <Text
-            variant="caption"
-            color="ink"
-            style={{ backgroundColor: colors.washi, paddingHorizontal: 12, paddingVertical: 8 }}
-          >
-            {words}
-          </Text>
-        ) : (
-          <View style={{ margin: 8, borderRadius: 11, backgroundColor: "rgba(255,255,255,0.85)" }}>
-            <Svg width={22} height={22} viewBox="0 0 22 22">
-              <Path d="M11 10 V15" stroke={colors.ink} strokeWidth={2.2} strokeLinecap="round" />
-              <Circle cx={11} cy={6.8} r={1.4} fill={colors.ink} />
-            </Svg>
-          </View>
-        )}
+        {/* White in both looks, as a photo is the same in both, so the "i" is dark in both. */}
+        <View style={{ margin: 8, borderRadius: 11, backgroundColor: "rgba(255,255,255,0.85)" }}>
+          <Svg width={22} height={22} viewBox="0 0 22 22">
+            <Path d="M11 10 V15" stroke={colors.night} strokeWidth={2.2} strokeLinecap="round" />
+            <Circle cx={11} cy={6.8} r={1.4} fill={colors.night} />
+          </Svg>
+        </View>
       </Pressable>
+      <CreditSheet open={open} onClose={() => setOpen(false)} title={t("photos.one")}>
+        <ListRow icon="camera" label={photo.attribution} />
+      </CreditSheet>
     </View>
+  );
+}
+
+function CreditSheet(p: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  return (
+    <Sheet
+      visible={p.open}
+      onClose={p.onClose}
+      title={p.title}
+      closeLabel={t("photos.close")}
+      closeIcon={<Icon name="close" color={colors.ink} />}
+    >
+      <ListGroup>{p.children}</ListGroup>
+    </Sheet>
   );
 }
 
@@ -187,7 +200,7 @@ export function PhotoCredits({
   photos: { name: string; photo: Photo | null | undefined }[];
 }) {
   const { t } = useTranslation();
-  const { colors, hitArea } = useTheme();
+  const { hitArea } = useTheme();
   const [open, setOpen] = useState(false);
   const shown = photos.filter(
     (p, i): p is { name: string; photo: Photo } =>
@@ -206,19 +219,11 @@ export function PhotoCredits({
           {t("photos.credits")}
         </Text>
       </Pressable>
-      <Sheet
-        visible={open}
-        onClose={() => setOpen(false)}
-        title={t("photos.credits")}
-        closeLabel={t("photos.close")}
-        closeIcon={<Icon name="close" color={colors.ink} />}
-      >
-        <ListGroup>
-          {shown.map((p) => (
-            <ListRow key={p.photo.url} icon="camera" label={p.name} detail={p.photo.attribution} />
-          ))}
-        </ListGroup>
-      </Sheet>
+      <CreditSheet open={open} onClose={() => setOpen(false)} title={t("photos.credits")}>
+        {shown.map((p) => (
+          <ListRow key={p.photo.url} icon="camera" label={p.name} detail={p.photo.attribution} />
+        ))}
+      </CreditSheet>
     </>
   );
 }

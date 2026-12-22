@@ -8,6 +8,7 @@ export const en = {
   },
   photos: {
     credit: "Photo: {{credit}}",
+    one: "Photo credit",
     credits: "Photo credits",
     close: "Close photo credits",
   },
