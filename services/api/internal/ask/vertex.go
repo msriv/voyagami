@@ -80,8 +80,8 @@ const (
 	// maxAnswer ends an answer that runs on, which looks like a hang from here.
 	// Real ones have 700 tokens at most.
 	maxAnswer = 2048
-	tries  = 3
-	giveUp = 26 * time.Second // inside the API's 30 seconds, so the app gets a proper answer
+	tries     = 3
+	giveUp    = 26 * time.Second // inside the API's 30 seconds, so the app gets a proper answer
 )
 
 var askAgain = 9 * time.Second // changed in tests
