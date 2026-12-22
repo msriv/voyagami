@@ -48,6 +48,12 @@ jobs:
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}
+          # Shows "View as" in Profile, for testing as a crew viewer, on Plus and so on.
+          # Never set this for a build or update that goes to the stores.
+          EXPO_PUBLIC_TEST_PEOPLE: "1"
           # Empty until the repo variable exists; purchases are then off (VOY-188).
           EXPO_PUBLIC_REVENUECAT_API_KEY: ${{ vars.EXPO_PUBLIC_REVENUECAT_API_KEY }}
         run: eas update --branch main --message "${GITHUB_SHA::7}" --non-interactive
+      - name: Say whether View as is in the update
+        working-directory: apps/mobile
+        run: if grep -rqa 15555550105 dist; then echo "Test people included"; else echo "::warning::The update has no test people, so Profile > View as is missing"; fi
