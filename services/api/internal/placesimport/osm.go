@@ -20,7 +20,8 @@ const (
 	licenceOSM = "ODbL-1.0"
 )
 
-// groupCap is how many places we keep per city and group, the best described first.
+// groupCap is how many places we keep per city and group, the best described
+// first. Places with a story are always kept.
 var groupCap = map[model.PlaceGroup]int{
 	model.GroupEat: 200, model.GroupSee: 120, model.GroupStay: 60,
 	model.GroupShop: 60, model.GroupDo: 40, model.GroupNightlife: 40,
@@ -247,7 +248,7 @@ func choose(in []candidate) []candidate {
 	var out []candidate
 next:
 	for _, c := range in {
-		if count[c.Group] == groupCap[c.Group] || (c.wikidata != "" && seenItem[c.wikidata]) {
+		if (c.Story == nil && count[c.Group] >= groupCap[c.Group]) || (c.wikidata != "" && seenItem[c.wikidata]) {
 			continue
 		}
 		for _, name := range c.Name {

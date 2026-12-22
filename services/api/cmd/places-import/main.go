@@ -3,7 +3,8 @@
 //	places-import                 every city
 //	places-import hanoi hoi-an    only these
 //
-// It needs GCP_PROJECT, MEDIA_BUCKET and PHOTO_BASE_URL (the API's public address).
+// It needs GCP_PROJECT, MEDIA_BUCKET, PHOTO_BASE_URL (the API's public address)
+// and VERTEX_LOCATION, where Gemini writes the places' stories. VERTEX_MODEL is optional.
 package main
 
 import (
@@ -11,7 +12,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
+	"time"
 
 	"cloud.google.com/go/firestore"
 
@@ -19,6 +22,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/media"
 	"github.com/msriv/voyagami/services/api/internal/placesimport"
 	"github.com/msriv/voyagami/services/api/internal/repo/firestorerepo"
+	"github.com/msriv/voyagami/services/api/internal/vertex"
 )
 
 func main() {
@@ -40,9 +44,9 @@ func run(ctx context.Context, ids []string) error {
 			list = append(list, c)
 		}
 	}
-	project, bucketName, base := os.Getenv("GCP_PROJECT"), os.Getenv("MEDIA_BUCKET"), os.Getenv("PHOTO_BASE_URL")
-	if project == "" || bucketName == "" || base == "" {
-		return errors.New("set GCP_PROJECT, MEDIA_BUCKET and PHOTO_BASE_URL")
+	project, bucketName, base, location := os.Getenv("GCP_PROJECT"), os.Getenv("MEDIA_BUCKET"), os.Getenv("PHOTO_BASE_URL"), os.Getenv("VERTEX_LOCATION")
+	if project == "" || bucketName == "" || base == "" || location == "" {
+		return errors.New("set GCP_PROJECT, MEDIA_BUCKET, PHOTO_BASE_URL and VERTEX_LOCATION")
 	}
 	database := os.Getenv("FIRESTORE_DATABASE")
 	if database == "" {
@@ -59,5 +63,7 @@ func run(ctx context.Context, ids []string) error {
 	}
 	defer func() { _ = bucket.Close() }()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	return placesimport.New(firestorerepo.NewCatalog(client), bucket, base, log).Run(ctx, list)
+	im := placesimport.New(firestorerepo.NewCatalog(client), bucket, base, log)
+	im.Gemini = &vertex.Client{Project: project, Location: location, Model: os.Getenv("VERTEX_MODEL"), HTTP: &http.Client{Timeout: 2 * time.Minute}}
+	return im.Run(ctx, list)
 }

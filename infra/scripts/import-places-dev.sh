@@ -36,7 +36,7 @@ gcloud run jobs deploy "$JOB" \
   --project "$PROJECT_ID" --region "$REGION" --image "$image" \
   --service-account "api-runtime@${PROJECT_ID}.iam.gserviceaccount.com" \
   --command /places-import --args="$args" \
-  --set-env-vars "GCP_PROJECT=${PROJECT_ID},MEDIA_BUCKET=${PROJECT_ID}-media,PHOTO_BASE_URL=${url}" \
+  --set-env-vars "GCP_PROJECT=${PROJECT_ID},MEDIA_BUCKET=${PROJECT_ID}-media,PHOTO_BASE_URL=${url},VERTEX_LOCATION=${VERTEX_LOCATION:-global}" \
   --memory 1Gi --max-retries 0 --task-timeout 120m --quiet
 
 status=0
@@ -47,5 +47,5 @@ fi
 sleep 10 # logs arrive a little after the run ends
 echo "== ${execution}"
 gcloud logging read "resource.type=cloud_run_job AND labels.\"run.googleapis.com/execution_name\"=\"${execution}\"" \
-  --project "$PROJECT_ID" --order asc --limit 500 --format 'value(jsonPayload,textPayload)'
+  --project "$PROJECT_ID" --order asc --limit 2000 --format 'value(jsonPayload,textPayload)'
 exit "$status"

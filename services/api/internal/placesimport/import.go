@@ -5,6 +5,7 @@ package placesimport
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -19,12 +20,15 @@ import (
 
 	"github.com/msriv/voyagami/services/api/internal/cities"
 	"github.com/msriv/voyagami/services/api/internal/model"
+	"github.com/msriv/voyagami/services/api/internal/vertex"
 )
 
 // Store keeps the results. firestorerepo.Catalog implements it.
 type Store interface {
 	PutPlaces(ctx context.Context, places []model.CatalogPlace) error
 	PutDestination(ctx context.Context, d model.CatalogDestination) error
+	// Places reads the places that exist among ids.
+	Places(ctx context.Context, ids []string) ([]model.CatalogPlace, error)
 }
 
 // Files keeps the photos. media.Bucket implements it.
@@ -40,6 +44,9 @@ type Importer struct {
 	Files     Files
 	PhotoBase string // public address of the API, which serves the photos
 	Log       *slog.Logger
+	// Gemini writes the stories. Without it places keep the ones they have only
+	// until the next import, so set it whenever the import writes.
+	Gemini *vertex.Client
 
 	Overpass                     []string
 	Wikidata, Wikipedia, Commons string
@@ -117,6 +124,17 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 			}
 		}
 	}
+	var arts map[string]article
+	if im.Gemini != nil {
+		if arts, err = im.articles(ctx, c); err != nil {
+			return best, err
+		}
+		for id, a := range arts {
+			if _, known := found[id]; !known {
+				found[id] = item{lat: a.lat, lng: a.lng}
+			}
+		}
+	}
 	if err := im.describe(ctx, found, c.Lang); err != nil {
 		return best, err
 	}
@@ -124,14 +142,23 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 		if all[i].wikidata == "" {
 			all[i].wikidata = match(all[i].CatalogPlace, found)
 		}
+		if en := found[all[i].wikidata].labels["en"]; en != "" && all[i].Name["en"] == "" {
+			all[i].Name["en"] = en
+		}
+	}
+	if im.Gemini != nil {
+		all = im.addStories(ctx, c, all, found, arts)
+	}
+	for i := range all {
 		it := found[all[i].wikidata]
 		if all[i].file == "" {
-			all[i].file = it.file
+			all[i].file = cmp.Or(it.file, arts[all[i].wikidata].file)
 		}
 		if all[i].file != "" {
 			all[i].score += 20
 		}
 		all[i].score += min(it.articles, 30)
+		all[i].Articles = it.articles
 	}
 	kept := choose(all)
 
@@ -159,7 +186,7 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 		return best, err
 	}
 	places := make([]model.CatalogPlace, len(kept))
-	groups, photos, hours := map[model.PlaceGroup]int{}, 0, 0
+	groups, photos, hours, stories := map[model.PlaceGroup]int{}, 0, 0, 0
 	for i, k := range kept {
 		if info, ok := infos[k.file]; ok {
 			ph, err := im.savePhoto(ctx, k.file, info)
@@ -177,13 +204,16 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 		if len(k.Hours) > 0 {
 			hours++
 		}
+		if k.Story != nil {
+			stories++
+		}
 		groups[k.Group]++
 		places[i] = k.CatalogPlace
 	}
 	if err := im.Store.PutPlaces(ctx, places); err != nil {
 		return best, err
 	}
-	im.Log.Info("city imported", "city", c.ID, "found", len(all), "kept", len(places), "groups", groups, "withPhoto", photos, "withHours", hours)
+	im.Log.Info("city imported", "city", c.ID, "found", len(all), "kept", len(places), "groups", groups, "withPhoto", photos, "withHours", hours, "withStory", stories)
 	return best, nil
 }
 

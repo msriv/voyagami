@@ -110,6 +110,8 @@ func TestCatalogPutRoundTrip(t *testing.T) {
 		Photos:     []model.PlacePhoto{{URL: "u", Attribution: "a", Source: "s", Licence: "CC0"}},
 		Hours:      []model.OpeningPeriod{{Day: "mon", Open: "08:00", Close: "10:00"}},
 		Provenance: map[string]model.PlaceSource{"name": {Source: "OpenStreetMap", Licence: "ODbL-1.0", SourceID: "node/1", RetrievedAt: at}},
+		Articles:   3,
+		Story:      &model.PlaceStory{Hook: "h", Text: "t", Unusual: 4, Source: "Wikipedia", URL: "w", Licence: "CC BY-SA 4.0", Revision: 7},
 	}
 	for range 2 { // writing twice keeps one place
 		if err := s.PutPlaces(ctx, []model.CatalogPlace{in}); err != nil {
@@ -119,6 +121,9 @@ func TestCatalogPutRoundTrip(t *testing.T) {
 	got, _, err := s.Nearby(ctx, model.NearbyQuery{Lat: -10.5, Lng: -140.5, Radius: 500, Limit: 5, Group: model.GroupSee})
 	if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0].CatalogPlace, in) {
 		t.Fatalf("got %+v %v, want %+v", got, err, in)
+	}
+	if ps, err := s.Places(ctx, []string{"put-1", "missing"}); err != nil || len(ps) != 1 || !reflect.DeepEqual(ps[0], in) {
+		t.Fatalf("by ID %+v %v", ps, err)
 	}
 
 	d := model.CatalogDestination{ID: "test-city", Name: "Test", CountryCode: "VN", Photo: in.Photos[0]}
