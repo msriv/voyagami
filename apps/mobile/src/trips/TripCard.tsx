@@ -65,7 +65,10 @@ export function TripCard({
     glance?.planned !== undefined && length > 0
       ? t("home.daysPlanned", { done: glance.planned, count: length })
       : undefined;
-  const label = [trip.title, places, dates, travellers, when, planned].filter(Boolean).join(". ");
+  const todos = glance?.todos ? t("home.todosForYou", { count: glance.todos }) : undefined;
+  const label = [trip.title, places, dates, travellers, when, planned, todos]
+    .filter(Boolean)
+    .join(". ");
 
   const open = () => router.push(`/trips/${trip.id}`);
   if (!featured) {
@@ -148,6 +151,22 @@ export function TripCard({
               <Text color="white" style={{ fontSize: 14, lineHeight: 20 }}>
                 {places}
               </Text>
+            ) : null}
+            {todos ? (
+              <View
+                style={{
+                  alignSelf: "flex-start",
+                  marginTop: 4,
+                  paddingHorizontal: 11,
+                  paddingVertical: 5,
+                  borderRadius: radius.pill,
+                  backgroundColor: "rgba(255,255,255,0.16)",
+                }}
+              >
+                <Text variant="caption" color="white">
+                  {todos}
+                </Text>
+              </View>
             ) : null}
           </View>
           {c.kind === "in" && c.days > 0 ? (

@@ -50,6 +50,8 @@ export const hi: Partial_<typeof en> = {
     travellers_other: "{{count}} यात्री",
     daysPlanned_one: "{{count}} में से {{done}} दिन तय",
     daysPlanned_other: "{{count}} में से {{done}} दिन तय",
+    todosForYou_one: "आपके लिए {{count}} काम",
+    todosForYou_other: "आपके लिए {{count}} काम",
     passport: "आपका पासपोर्ट",
     passportCount_one: "{{count}} सफ़र",
     passportCount_other: "{{count}} सफ़र",

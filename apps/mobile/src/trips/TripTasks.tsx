@@ -1,3 +1,4 @@
+import { getLocales } from "expo-localization";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -5,27 +6,40 @@ import { NetworkError } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { Button, IconButton, Input, Text } from "@/ui";
+import { Avatar, Button, Card, Chip, IconButton, Input, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
-interface Task {
-  id: string;
-  title: string;
-  done: boolean;
-}
+import { todayIso } from "./summary";
+import { type Member, NobodyFace, type Task, TaskSheet } from "./TaskSheet";
+import { usePlanFields } from "./usePlanFields";
 
 type State = { kind: "loading" } | { kind: "ready"; tasks: Task[] } | { kind: "error" };
+
+const FILTERS = ["everyone", "mine", "done"] as const;
 
 const PENDING = "pending-";
 
 /** A trip's checklist. Ticking and deleting show at once and roll back if the server says no. */
-export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolean }) {
+export function TripTasks({
+  tripId,
+  canEdit,
+  crew,
+}: {
+  tripId: string;
+  canEdit: boolean;
+  crew: Member[];
+}) {
   const { t } = useTranslation();
-  const { colors, radius, hitArea } = useTheme();
+  const { colors } = useTheme();
   const { api } = useAuth();
+  const { userId } = useProfile();
+  const { dateOf } = usePlanFields();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [title, setTitle] = useState("");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("everyone");
+  const [openId, setOpenId] = useState<string | undefined>();
   const [message, setMessage] = useState<string | undefined>();
 
   const load = useCallback(async () => {
@@ -48,16 +62,16 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
   const fail = (e: unknown) =>
     setMessage(t(e instanceof NetworkError ? "tasks.errors.offline" : "tasks.errors.generic"));
 
-  async function toggle(task: Task) {
+  async function change(task: Task, patch: Partial<Omit<Task, "id">>) {
     if (task.id.startsWith(PENDING)) return;
     setMessage(undefined);
     const before = tasks;
-    put(tasks.map((x) => (x.id === task.id ? { ...x, done: !x.done } : x)));
+    put(tasks.map((x) => (x.id === task.id ? { ...x, ...patch } : x)));
     try {
       await api.unwrap(
         api.PATCH("/v1/trips/{tripId}/tasks/{taskId}", {
           params: { path: { tripId, taskId: task.id } },
-          body: { done: !task.done },
+          body: patch,
         }),
       );
     } catch (e) {
@@ -69,6 +83,7 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
   async function remove(task: Task) {
     if (task.id.startsWith(PENDING)) return;
     setMessage(undefined);
+    setOpenId(undefined);
     const before = tasks;
     put(tasks.filter((x) => x.id !== task.id));
     try {
@@ -92,13 +107,16 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
     setMessage(undefined);
     setTitle("");
     const before = tasks;
-    const temp = { id: `${PENDING}${Date.now()}`, title: text, done: false };
+    // Written on my own list, so it is mine.
+    const mine = filter === "mine" && userId ? { assigneeUid: userId } : null;
+    if (filter === "done") setFilter("everyone");
+    const temp = { id: `${PENDING}${Date.now()}`, title: text, done: false, ...mine };
     put([...tasks, temp]);
     try {
       const saved = await api.unwrap(
         api.POST("/v1/trips/{tripId}/tasks", {
           params: { path: { tripId } },
-          body: { title: text },
+          body: { title: text, ...mine },
         }),
       );
       setState((s) =>
@@ -113,8 +131,18 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
     }
   }
 
+  const today = todayIso();
+  const isMine = (x: Task) => userId !== undefined && x.assigneeUid === userId;
+  const lists = {
+    everyone: tasks,
+    mine: tasks.filter((x) => !x.done && isMine(x)),
+    done: tasks.filter((x) => x.done),
+  };
+  const shown = lists[filter];
+  const open = tasks.find((x) => x.id === openId);
+
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
         <Text variant="title" heading style={{ flexGrow: 1 }}>
           {t("tasks.heading")}
@@ -136,63 +164,117 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
       {state.kind === "ready" && tasks.length === 0 ? (
         <Text color="muted">{t(canEdit ? "tasks.empty" : "tasks.emptyViewer")}</Text>
       ) : null}
-      {tasks.map((task) => (
-        <View
-          key={task.id}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            backgroundColor: colors.white,
-            borderRadius: radius.button,
-          }}
-        >
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityLabel={task.title}
-            accessibilityState={{ checked: task.done, disabled: !canEdit }}
-            disabled={!canEdit}
-            onPress={() => void toggle(task)}
-            style={{
-              flex: 1,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              minHeight: hitArea.min,
-              paddingHorizontal: 12,
-            }}
-          >
-            <View
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 6,
-                borderWidth: 2,
-                borderColor: colors.indigo,
-                backgroundColor: task.done ? colors.indigo : "transparent",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {task.done ? <Icon name="check" size={16} color={colors.white} /> : null}
-            </View>
-            <Text
-              color={task.done ? "muted" : "ink"}
-              style={{ flex: 1, textDecorationLine: task.done ? "line-through" : "none" }}
-            >
-              {task.title}
-            </Text>
-          </Pressable>
-          {canEdit ? (
-            <IconButton
-              accessibilityLabel={t("tasks.delete", { title: task.title })}
-              onPress={() => void remove(task)}
-            >
-              <Icon name="close" color={colors.ink} />
-            </IconButton>
-          ) : null}
+      {tasks.length > 1 ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {FILTERS.map((f) => (
+            <Chip
+              key={f}
+              label={t(`tasks.filters.${f}`, { count: lists[f].length })}
+              selected={filter === f}
+              onPress={() => setFilter(f)}
+            />
+          ))}
         </View>
-      ))}
+      ) : null}
+      {tasks.length > 0 && shown.length === 0 ? (
+        <Text color="muted">{t(filter === "mine" ? "tasks.noneMine" : "tasks.noneDone")}</Text>
+      ) : null}
+      {shown.length > 0 ? (
+        <Card style={{ paddingVertical: 4, gap: 0 }}>
+          {shown.map((task, i) => {
+            const person = crew.find((m) => m.uid === task.assigneeUid);
+            const late = !task.done && task.dueOn !== undefined && task.dueOn < today;
+            const due = task.dueOn
+              ? t(late ? "tasks.wasDue" : "tasks.due", { date: dateOf(task.dueOn) })
+              : undefined;
+            const details = [person?.displayName, due].filter(Boolean).join(", ");
+            // A viewer can still tick off what the crew gave them.
+            const canTick = canEdit || isMine(task);
+            return (
+              <View
+                key={task.id}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  borderTopWidth: i === 0 ? 0 : 1,
+                  borderTopColor: colors.washi,
+                }}
+              >
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={[task.title, details].filter(Boolean).join(", ")}
+                  accessibilityState={{ checked: task.done, disabled: !canTick }}
+                  disabled={!canTick}
+                  onPress={() => void change(task, { done: !task.done })}
+                  style={{
+                    flex: 1,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    minHeight: 60,
+                    paddingVertical: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: 8,
+                      borderWidth: 2,
+                      borderColor: colors.indigo,
+                      backgroundColor: task.done ? colors.indigo : "transparent",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {task.done ? <Icon name="check" size={16} color={colors.white} /> : null}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      color={task.done ? "muted" : "ink"}
+                      style={{ textDecorationLine: task.done ? "line-through" : "none" }}
+                    >
+                      {task.title}
+                    </Text>
+                    {due ? (
+                      <Text variant="caption" color={late ? "vermilion" : "muted"}>
+                        {due}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+                {canEdit ? (
+                  <IconButton
+                    accessibilityLabel={t("tasks.details", { title: task.title })}
+                    onPress={() => {
+                      if (!task.id.startsWith(PENDING)) setOpenId(task.id);
+                    }}
+                  >
+                    {person ? (
+                      <Avatar seed={person.avatarSeed} size={34} />
+                    ) : (
+                      <NobodyFace size={34} />
+                    )}
+                  </IconButton>
+                ) : person ? (
+                  <Avatar seed={person.avatarSeed} size={34} />
+                ) : null}
+              </View>
+            );
+          })}
+        </Card>
+      ) : null}
+      {open ? (
+        <TaskSheet
+          task={open}
+          crew={crew.filter((m) => m.status === "active")}
+          locale={getLocales()[0]?.languageTag ?? "en"}
+          onChange={(patch) => void change(open, patch)}
+          onRemove={() => void remove(open)}
+          onClose={() => setOpenId(undefined)}
+        />
+      ) : null}
       {canEdit ? (
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
           <View style={{ flex: 1 }}>

@@ -379,7 +379,7 @@ export default function TripScreen() {
 
           <TripBookings trip={trip} locale={locale} />
 
-          {archived ? null : <TripTasks tripId={trip.id} canEdit={canEdit} />}
+          {archived ? null : <TripTasks tripId={trip.id} canEdit={canEdit} crew={crew} />}
         </View>
       </ScrollView>
 
