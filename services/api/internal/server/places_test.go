@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/places"
+	"github.com/msriv/voyagami/services/api/internal/together"
 )
 
 type fakePlaces struct {
@@ -101,5 +103,79 @@ func TestResolvePlaceLink(t *testing.T) {
 	}
 	if c := post("owner", `{}`); c != 400 && c != 404 {
 		t.Errorf("empty: %d", c)
+	}
+}
+
+// fakeTogether knows what goes with Tokyo. It also copies photos.
+type fakeTogether struct {
+	photos fakePhotos
+	copies int
+	err    error
+}
+
+var kamakura = together.Photo{Thumb: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/K.jpg/960px-K.jpg", Author: "Aiko", Licence: "CC BY 4.0"}
+
+func (f *fakeTogether) With(name, _ string, lat, _ float64) []together.Place {
+	if name != "Tokyo" || lat != 35.68 {
+		return nil
+	}
+	return []together.Place{{Name: "Kamakura", Country: "JP", Lat: 35.32, Lng: 139.55, Photo: &kamakura}, {Name: "Out at sea", Country: "JP", Lat: 25, Lng: 160}, {Name: "Kyoto", Country: "JP", Lat: 35.01, Lng: 135.77}}
+}
+
+func (f *fakeTogether) Photo(name string) (together.Photo, bool) {
+	return kamakura, name == kamakura.Name()
+}
+
+func (f *fakeTogether) CopyPhoto(_ context.Context, name, thumb string) error {
+	f.copies++
+	if f.err == nil && thumb == kamakura.Thumb {
+		f.photos["place-photos/"+name], f.photos["place-photos-small/"+name] = "jpeg", "tiny"
+	}
+	return f.err
+}
+
+func TestSuggestDestinations(t *testing.T) {
+	v := tokenVerifier{"owner": "u-owner"}
+	f := &fakeTogether{photos: fakePhotos{}, err: errors.New("busy")}
+	h := NewHandler(slog.New(slog.DiscardHandler), v, WithPhotos(f.photos), WithDestinationSuggestions(f, "https://api.test/", f))
+	const tokyo = "/v1/destinations/suggestions?name=Tokyo&countryCode=JP&lat=35.68&lng=139.69"
+
+	if rec := call(h, "GET", tokyo, "", ""); rec.Code != 401 {
+		t.Errorf("no token: %d", rec.Code)
+	}
+	rec := call(h, "GET", tokyo, "owner", "")
+	var out api.DestinationSuggestionList
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 || len(out.Suggestions) != 2 {
+		t.Fatalf("%d %s, want the two that have a time zone", rec.Code, rec.Body)
+	}
+	k := out.Suggestions[0]
+	if k.Destination.Name != "Kamakura" || k.Destination.TimeZone != "Asia/Tokyo" || *k.Destination.LocalCurrency != "JPY" || k.Photo == nil || k.Photo.Attribution != "Aiko, CC BY 4.0, Wikimedia Commons" || k.Photo.Source != "https://commons.wikimedia.org/wiki/File:K.jpg" {
+		t.Errorf("%s", rec.Body)
+	}
+	if out.Suggestions[1].Photo != nil {
+		t.Errorf("Kyoto has a photo: %s", rec.Body)
+	}
+	if rec := call(h, "GET", "/v1/destinations/suggestions?name=Atlantis&countryCode=XX", "owner", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"suggestions":[]`) {
+		t.Errorf("unknown place: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(h, "GET", "/v1/destinations/suggestions?name=Tokyo&countryCode=JP&lat=135&lng=1", "owner", ""); rec.Code != 400 {
+		t.Errorf("bad position: %d", rec.Code)
+	}
+
+	photo := strings.TrimPrefix(k.Photo.SmallUrl, "https://api.test")
+	if rec := call(h, "GET", photo, "", ""); rec.Code != 503 {
+		t.Errorf("Wikimedia busy: %d", rec.Code)
+	}
+	f.err = nil
+	for range 2 {
+		if rec := call(h, "GET", photo, "", ""); rec.Code != 200 || rec.Body.String() != "tiny" {
+			t.Errorf("photo: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if f.copies != 2 {
+		t.Errorf("copied %d times, want the failure and one more", f.copies)
+	}
+	if rec := call(NewHandler(slog.New(slog.DiscardHandler), v), "GET", tokyo, "owner", ""); rec.Code != 503 {
+		t.Errorf("switched off: %d", rec.Code)
 	}
 }

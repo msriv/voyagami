@@ -42,6 +42,8 @@ export const suggestedDestinations: Destination[] = [
 /** Country name for an ISO region, in English like the names of places. */
 export const countryName = (code: string) => regionName(code, "en");
 
-/** The same place, whichever list or search it came from. */
+const plain = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** The same place, whichever list or search it came from. One may write Hokkaidō, another Hokkaido. */
 export const sameDestination = (a: Destination, b: Destination) =>
-  a.name === b.name && a.countryCode === b.countryCode;
+  a.countryCode === b.countryCode && plain(a.name) === plain(b.name);
