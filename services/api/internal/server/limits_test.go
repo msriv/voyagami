@@ -157,7 +157,7 @@ func TestDowngradeKeepsContentAndRefusesMore(t *testing.T) {
 		rec := call(h, "POST", c.path, "owner", c.body)
 		var e api.Error
 		_ = json.Unmarshal(rec.Body.Bytes(), &e)
-		if rec.Code != 403 || e.Feature == nil || *e.Feature != c.feature {
+		if rec.Code != 403 || e.Feature == nil || string(*e.Feature) != c.feature {
 			t.Errorf("%s after the downgrade: %d %s", c.name, rec.Code, rec.Body)
 		}
 	}
