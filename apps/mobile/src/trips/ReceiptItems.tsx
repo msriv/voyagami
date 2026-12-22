@@ -80,7 +80,7 @@ export function ReceiptItems({
     );
 
   return (
-    <View style={{ borderRadius: 22, padding: 16, gap: 14, backgroundColor: colors.white }}>
+    <View style={{ borderRadius: 22, padding: 16, gap: 14, backgroundColor: colors.surface }}>
       <View style={{ gap: 2 }}>
         <Text variant="bodyStrong" heading>
           {t("addExpense.scan.items")}
