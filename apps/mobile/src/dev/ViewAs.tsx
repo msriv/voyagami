@@ -9,7 +9,11 @@ import { useTheme } from "@/theme";
 import { ListGroup, ListRow, Sheet, Text } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 
-type Person = { key: "viewer" | "editor" | "free" | "plus" | "pass"; phone: string; icon: IconName };
+type Person = {
+  key: "viewer" | "editor" | "free" | "plus" | "pass";
+  phone: string;
+  icon: IconName;
+};
 
 /** The test accounts the dev server keeps, as in services/api/cmd/api/devplans.go. */
 export const PEOPLE: Person[] = [
