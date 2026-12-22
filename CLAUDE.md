@@ -48,7 +48,7 @@ One ticket per PR. Keep PRs small. Never commit secrets.
 - **AI:** Gemini on Vertex, only through the backend
 - **Auth:** phone OTP (MSG91 for India behind a provider interface; another provider elsewhere), FCM/APNs for push
 - **Payments:** RevenueCat over the App Store and Google Play. We take no payments ourselves.
-- **Maps:** Google Maps SDK online. Mapbox with OpenStreetMap-based data **only** for offline packs. Never draw Google Places data on Mapbox.
+- **Maps:** Google Maps SDK online. Offline packs are picture tiles we draw from OpenStreetMap data (`infra/scripts/render-offline-maps.py`), always with the credit "© OpenStreetMap contributors". Never draw Google Places data on them.
 - **Infra:** Terraform, GitHub Actions, workload identity federation (no long-lived cloud keys)
 - **Errors/monitoring:** Sentry, Cloud Logging, uptime checks
 
