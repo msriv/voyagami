@@ -554,6 +554,14 @@ export const en = {
       blankName: "Enter a trip name.",
     },
   },
+  tripPlaces: {
+    title: "Where the trip goes",
+    back: "Back",
+    change: "Change places",
+    changeLabel: "Change places. Now {{places}}",
+    note: "Your plan, bookings and saved places stay as they are.",
+    save: "Save places",
+  },
   tripDates: {
     title: "Trip dates",
     back: "Back",
