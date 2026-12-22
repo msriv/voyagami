@@ -52,7 +52,59 @@ const base = (role = "owner", entries: object[] = []) => ({
     }),
 });
 
+const mockPick = jest.fn<Promise<string[]>, [number]>(() => Promise.resolve(["file:///one.jpg"]));
+const mockUpload = jest.fn<Promise<void>, unknown[]>(() => Promise.resolve());
+jest.mock("@/feed/photos", () => ({
+  pickPhotos: (n: number) => mockPick(n),
+  uploadPhoto: (...a: unknown[]) => mockUpload(...a),
+}));
+
 describe("Journal", () => {
+  it("names the day and saves it with a photo and no words", async () => {
+    const calls = mockApi({
+      ...base(),
+      "POST /v1/trips/t1/journal/2099-11-19/photos": () =>
+        json(201, {
+          uploads: [
+            {
+              photoId: "p1",
+              url: "https://up.test/1",
+              headers: { a: "b" },
+              expiresAt: "2099-01-01T00:00:00Z",
+            },
+          ],
+        }),
+      "PUT /v1/trips/t1/journal/2099-11-19": () =>
+        json(200, {
+          date: "2099-11-19",
+          authorUid: "u1",
+          visibility: "crew",
+          title: "Lost in the limestone",
+          text: "",
+          stopIds: ["s1"],
+          photos: [{ id: "p1", url: "https://x.test/p1.jpg" }],
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/journal" });
+    expect(await screen.findByText(/DAY 1 OF 3$/)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Name this day"), "Lost in the limestone");
+    await fireEvent.press(screen.getByRole("button", { name: "Add your photos" }));
+    expect(await screen.findByRole("image", { name: "Your photo 1" })).toBeTruthy();
+    expect(mockPick).toHaveBeenCalledWith(6);
+    await fireEvent.press(screen.getByRole("button", { name: "Save entry" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(mockUpload).toHaveBeenCalledWith("file:///one.jpg", "https://up.test/1", { a: "b" });
+    expect(calls.find((c) => c.key.startsWith("PUT"))?.body).toMatchObject({
+      title: "Lost in the limestone",
+      text: "",
+      photoIds: ["p1"],
+    });
+    // Saving again sends no photo twice.
+    await fireEvent.press(screen.getByRole("button", { name: "Save entry" }));
+    await waitFor(() => expect(calls.filter((c) => c.key.startsWith("PUT"))).toHaveLength(2));
+    expect(mockUpload).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the day's plan and saves an entry with its stops", async () => {
     const calls = mockApi({
       ...base(),
@@ -69,13 +121,15 @@ describe("Journal", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/journal" });
     expect(await screen.findByText("Egg coffee")).toBeTruthy();
     expect(screen.queryByText("Ha Long")).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText("How was the day?"), "Great coffee");
+    await fireEvent.changeText(screen.getByLabelText("Your entry"), "Great coffee");
     await fireEvent.press(screen.getByRole("button", { name: "Happy" }));
     await fireEvent.press(screen.getByRole("button", { name: "Just me" }));
     await fireEvent.press(screen.getByRole("button", { name: "Save entry" }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === "PUT /v1/trips/t1/journal/2099-11-19")?.body).toEqual({
+        title: "",
         text: "Great coffee",
+        photoIds: [],
         mood: "happy",
         visibility: "private",
         stopIds: ["s1"],
@@ -107,7 +161,7 @@ describe("Journal", () => {
     mockApi(base());
     await renderRouter(routes, { initialUrl: "/trips/t1/journal" });
     await fireEvent.press(await screen.findByRole("button", { name: "Save entry" }));
-    expect(await screen.findByText("Write a line or two first.")).toBeTruthy();
+    expect(await screen.findByText("Write a line or add a photo first.")).toBeTruthy();
   });
 
   it("is read-only for viewers", async () => {
