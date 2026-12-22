@@ -1,8 +1,15 @@
 import { formatDate } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { Linking, Platform, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Linking,
+  Platform,
+  ScrollView,
+  type ScrollViewInstance,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import MapView, { LocalTile } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -18,7 +25,7 @@ import { daysWithStops, directionsUrl, mapPins, regionFor } from "@/trips/mapPin
 import { loadPlan } from "@/trips/plan";
 import { PlanPins } from "@/trips/PlanMap";
 import type { Stop } from "@/trips/stops";
-import { Button, Card, Chip, IconButton, ListGroup, ListRow, Text } from "@/ui";
+import { Button, Card, Chip, IconButton, ListGroup, ListRow, Text, useReducedMotion } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 /** Every stop with a pin on a map, numbered by day order, with a day filter and a list for screen readers. */
@@ -27,12 +34,20 @@ export default function MapScreen() {
   const { colors, scheme } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
+  const { height } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locale = getLocales()[0]?.languageTag ?? "en";
   const [stops, setStops] = useState<Stop[] | undefined>();
   const [failed, setFailed] = useState(false);
   const [day, setDay] = useState<string | undefined>();
   const [picked, setPicked] = useState<string | undefined>();
+  const list = useRef<ScrollViewInstance>(null);
+  /** The picked place's card is at the top of the list, so the list goes back up to show it. */
+  const pick = (stopId: string) => {
+    setPicked(stopId);
+    list.current?.scrollTo({ y: 0, animated: !reduceMotion });
+  };
 
   /** True when the server could not be asked, so the plan is the phone's copy. */
   const [offline, setOffline] = useState(false);
@@ -90,7 +105,8 @@ export default function MapScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}
-            style={{ flexGrow: 0 }}
+            // A ScrollView may shrink by default, and a long list below would cut the chips.
+            style={{ flexGrow: 0, flexShrink: 0 }}
           >
             <Chip label={t("map.allDays")} selected={!day} onPress={() => setDay(undefined)} />
             {days.map((d) => (
@@ -104,7 +120,8 @@ export default function MapScreen() {
           </ScrollView>
 
           <View
-            style={{ height: 280 }}
+            // A small phone keeps room for the list under it.
+            style={{ height: Math.min(280, height * 0.4) }}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
@@ -125,7 +142,7 @@ export default function MapScreen() {
               {first
                 ? mine.map((m) => <LocalTile key={m.cityId} pathTemplate={m.path} tileSize={512} />)
                 : null}
-              <PlanPins pins={pins} onPick={setPicked} />
+              <PlanPins pins={pins} onPick={pick} />
             </MapView>
           </View>
 
@@ -136,32 +153,31 @@ export default function MapScreen() {
                 .join(" ")}
             </Text>
           ) : null}
-          {callout ? (
-            <Card style={{ marginHorizontal: 20, marginTop: 12, gap: 6 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <PhotoStamp photo={callout.photo} icon="pin" size={72} tilt={-3} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong">{`${callout.number}. ${callout.name}`}</Text>
-                  {callout.startLocal ? (
-                    <Text variant="caption">{displayTime(callout.startLocal, locale)}</Text>
-                  ) : null}
-                  {callout.note ? <Text>{callout.note}</Text> : null}
+          <ScrollView ref={list} contentContainerStyle={{ padding: 20, gap: 8 }}>
+            {callout ? (
+              <Card style={{ gap: 6 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                  <PhotoStamp photo={callout.photo} icon="pin" size={72} tilt={-3} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="bodyStrong">{`${callout.number}. ${callout.name}`}</Text>
+                    {callout.startLocal ? (
+                      <Text variant="caption">{displayTime(callout.startLocal, locale)}</Text>
+                    ) : null}
+                    {callout.note ? <Text>{callout.note}</Text> : null}
+                  </View>
                 </View>
-              </View>
-              <Button
-                label={t("map.directions")}
-                icon="route"
-                fullWidth
-                onPress={() =>
-                  void Linking.openURL(
-                    directionsUrl(Platform.OS, callout.lat, callout.lng, callout.name),
-                  ).catch(() => undefined)
-                }
-              />
-            </Card>
-          ) : null}
-
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 8 }}>
+                <Button
+                  label={t("map.directions")}
+                  icon="route"
+                  fullWidth
+                  onPress={() =>
+                    void Linking.openURL(
+                      directionsUrl(Platform.OS, callout.lat, callout.lng, callout.name),
+                    ).catch(() => undefined)
+                  }
+                />
+              </Card>
+            ) : null}
             {pins.length === 0 ? <Text color="muted">{t("map.noPins")}</Text> : null}
             {offline || pins.length === 0 ? null : (
               <OfflineMapRow
@@ -186,7 +202,7 @@ export default function MapScreen() {
                   })}
                   icon="pin"
                   selected={p.id === picked}
-                  onPress={() => setPicked(p.id)}
+                  onPress={() => pick(p.id)}
                 />
               ))}
             </ListGroup>
