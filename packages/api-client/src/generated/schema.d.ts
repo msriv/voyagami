@@ -2985,6 +2985,11 @@ export interface components {
             category?: "food" | "sights" | "activity" | "shopping" | "stay" | "transport" | "other";
             /** @description Only when stops are listed, for a catalogue place that has one. */
             readonly photo?: components["schemas"]["CatalogPlacePhoto"];
+            /**
+             * @description ISO 3166-1 alpha-2, upper case, worked out from the pin. Missing
+             *     without a pin, or when the pin is far out at sea.
+             */
+            readonly countryCode?: string;
         };
         SavedPlace: {
             id: string;
@@ -3414,6 +3419,8 @@ export interface components {
             photo?: components["schemas"]["CatalogPlacePhoto"];
             name: string;
             address?: string;
+            /** @description ISO 3166-1 alpha-2, upper case. Missing when we can't tell. */
+            countryCode?: string;
             /** Format: double */
             lat: number;
             /** Format: double */

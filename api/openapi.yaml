@@ -4866,6 +4866,12 @@ components:
             - $ref: "#/components/schemas/CatalogPlacePhoto"
           readOnly: true
           description: Only when stops are listed, for a catalogue place that has one.
+        countryCode:
+          type: string
+          readOnly: true
+          description: |
+            ISO 3166-1 alpha-2, upper case, worked out from the pin. Missing
+            without a pin, or when the pin is far out at sea.
     SavedPlace:
       type: object
       required: [id, place, savedBy, savedAt]
@@ -5637,6 +5643,9 @@ components:
           type: string
         address:
           type: string
+        countryCode:
+          type: string
+          description: ISO 3166-1 alpha-2, upper case. Missing when we can't tell.
         lat:
           type: number
           format: double

@@ -29,9 +29,9 @@ type Result struct {
 	Lat, Lng float64
 	Category string // one of the stop categories, or empty
 	Kind     string // what Photon calls it: house, street, city, state and so on
-	// Value is what OpenStreetMap calls it, such as cafe or island, and
-	// CountryCode is ISO 3166-1. Only Photon gives them.
-	Value, CountryCode string
+	Value    string // what OpenStreetMap calls it, such as cafe or island. Only Photon gives it.
+	// CountryCode is ISO 3166-1 alpha-2, empty when the source does not say.
+	CountryCode string
 	// OSMID is its OpenStreetMap ID, such as r1543125, and WidthKm how far it
 	// stretches, corner to corner. Only Photon gives them.
 	OSMID   string

@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/countries"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/together"
@@ -56,6 +57,7 @@ func (h *handlers) SearchPlaces(ctx context.Context, req api.SearchPlacesRequest
 			c := api.PlaceSearchResultCategory(r.Category)
 			item.Category = &c
 		}
+		item.CountryCode = countryOf(r.CountryCode, r.Lat, r.Lng)
 		out.Results = append(out.Results, item)
 	}
 	return api.SearchPlaces200JSONResponse(out), nil
@@ -164,5 +166,13 @@ func (h *handlers) ResolvePlaceLink(ctx context.Context, req api.ResolvePlaceLin
 	if err != nil {
 		return api.ResolvePlaceLink404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse(errBody(ctx, codeNotFound, "Couldn't find a place in that link. Try a Google Maps or OpenStreetMap link."))}, nil
 	}
-	return api.ResolvePlaceLink200JSONResponse(api.PlaceSearchResult{Name: r.Name, Lat: r.Lat, Lng: r.Lng}), nil
+	return api.ResolvePlaceLink200JSONResponse(api.PlaceSearchResult{Name: r.Name, Lat: r.Lat, Lng: r.Lng, CountryCode: countryOf("", r.Lat, r.Lng)}), nil
+}
+
+// countryOf is the country the source gave, or else the one the pin is in. Nil when neither tells.
+func countryOf(code string, lat, lng float64) *string {
+	if code == "" {
+		code = countries.At(lat, lng)
+	}
+	return strPtr(code)
 }
