@@ -2,11 +2,13 @@ package placesimport
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,8 +19,28 @@ import (
 )
 
 type memStore struct {
-	places map[string]model.CatalogPlace
-	dests  []model.CatalogDestination
+	places    map[string]model.CatalogPlace
+	dests     []model.CatalogDestination
+	noStories map[string]int64
+}
+
+func (m *memStore) CityPlaces(_ context.Context, cityID string) ([]model.CatalogPlace, error) {
+	var out []model.CatalogPlace
+	for _, p := range m.places {
+		if p.CityID == cityID {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (m *memStore) NoStories(context.Context, string) (map[string]int64, error) {
+	return m.noStories, nil
+}
+
+func (m *memStore) PutNoStories(_ context.Context, _ string, revisions map[string]int64) error {
+	m.noStories = revisions
+	return nil
 }
 
 func (m *memStore) PutPlaces(_ context.Context, ps []model.CatalogPlace) error {
@@ -72,7 +94,7 @@ const osmAnswer = `{"elements":[
  {"type":"node","id":6,"lat":21.04,"lon":105.84,"tags":{"name":"Bench","amenity":"bench"}}]}`
 
 func TestRun(t *testing.T) {
-	downloads, busy := 0, true
+	downloads, searches, busy := 0, 0, true
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -103,6 +125,7 @@ func TestRun(t *testing.T) {
 		if r.FormValue("list") == "search" {
 			title := "File:Something else.jpg"
 			if r.FormValue("srsearch") == `intitle:"Phở 10" "Hanoi"` {
+				searches++
 				title = "File:Pho 10 in Hanoi.jpg"
 			}
 			_, _ = io.WriteString(w, `{"query":{"search":[{"title":"`+title+`"}]}}`)
@@ -160,6 +183,9 @@ func TestRun(t *testing.T) {
 	}
 	if got := st.places["osm-n4"]; len(got.Photos) != 0 {
 		t.Errorf("a photo without an open licence was kept: %+v", got.Photos)
+	}
+	if searches != 1 {
+		t.Errorf("searched %d times for a photo we had found", searches)
 	}
 	if downloads != 3 || len(files) != 3 { // the lake in two sizes, and the small original of the restaurant
 		t.Errorf("%d downloads, %d files, want 3 and 3", downloads, len(files))
@@ -265,6 +291,66 @@ func TestBasics(t *testing.T) {
 	}
 	if err := im.destination(context.Background(), cities.City{ID: "osm-r1"}, model.PlacePhoto{}); err != nil {
 		t.Errorf("a new city without a photo is not a failure: %v", err)
+	}
+}
+
+func TestHideGone(t *testing.T) {
+	c := cities.City{ID: "x", Lat: 1, Lng: 1, Radius: 1000}
+	at := func(id string, lat float64) model.CatalogPlace { return model.CatalogPlace{ID: id, Lat: lat, Lng: 1} }
+	shown := []model.CatalogPlace{at("osm-n1", 1), at("osm-n2", 1), at("osm-n3", 1), at("osm-n4", 1), at("osm-n5", 2), at("wd-Q1", 1), at("wd-Q2", 1)}
+	cand := func(id, item string) candidate { return candidate{CatalogPlace: at(id, 1), wikidata: item} }
+	kept := []candidate{cand("osm-n1", "Q1"), cand("wd-Q2", "Q2")}
+	all := append([]candidate{cand("osm-n2", ""), cand("osm-n3", "")}, kept...) // n2 fell below the cap, n3 is a double
+	many := slices.Clone(shown)
+	for i := range 6 {
+		many = append(many, at(fmt.Sprint("osm-w", i), 1))
+	}
+	for name, tc := range map[string]struct {
+		shown []model.CatalogPlace
+		whole bool
+		gone  []string
+	}{
+		"gone, doubled and out of reach": {shown, true, []string{"osm-n3", "osm-n4", "wd-Q1"}},
+		"half an answer":                 {shown, false, []string{"osm-n3", "wd-Q1"}},
+		"too many at once":               {many, true, []string{"osm-n3", "wd-Q1"}},
+	} {
+		st := &memStore{places: map[string]model.CatalogPlace{}}
+		for _, p := range tc.shown {
+			st.places[p.ID] = p
+		}
+		New(st, memFiles{}, "", slog.New(slog.DiscardHandler)).hideGone(context.Background(), c, tc.shown, all, kept, []string{"osm-n3"}, tc.whole)
+		var gone []string
+		for _, p := range tc.shown {
+			if _, ok := st.places[p.ID]; !ok {
+				gone = append(gone, p.ID)
+			}
+		}
+		if !slices.Equal(gone, tc.gone) {
+			t.Errorf("%s: hid %v, want %v", name, gone, tc.gone)
+		}
+	}
+}
+
+func TestOldMap(t *testing.T) {
+	answer := func(at time.Time, name string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, `{"osm3s":{"timestamp_osm_base":%q},"elements":[{"type":"node","id":1,"tags":{"name":%q}}]}`, at.UTC().Format(time.RFC3339), name)
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/old", answer(time.Now().AddDate(0, -4, 0), "old"))
+	mux.HandleFunc("/new", answer(time.Now().Add(-time.Hour), "new"))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	im := New(&memStore{}, memFiles{}, "", slog.New(slog.DiscardHandler))
+	im.Overpass = []string{srv.URL + "/old", srv.URL + "/new"}
+	im.Sleep = func(context.Context, time.Duration) error { return nil }
+	if list, whole, err := im.fetchOSM(context.Background(), cities.City{}); err != nil || !whole || list[0].Tags["name"] != "new" {
+		t.Errorf("%v %v %v: a refresh must pass over the old map", list, whole, err)
+	}
+	im.SaveEarly = true
+	if list, whole, err := im.fetchOSM(context.Background(), cities.City{}); err != nil || whole || list[0].Tags["name"] != "old" {
+		t.Errorf("%v %v %v: a new city takes it, and nothing is hidden for it", list, whole, err)
 	}
 }
 

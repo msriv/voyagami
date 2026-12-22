@@ -64,8 +64,14 @@ func overpassQuery(c cities.City) string {
 	return b.String()
 }
 
-// fetchOSM asks each Overpass server in turn until one answers.
-func (im *Importer) fetchOSM(ctx context.Context, c cities.City) ([]osmElement, error) {
+// maxAge is how far an Overpass server may lag behind the map. One of ours was
+// months behind and brought back restaurants that had closed.
+const maxAge = 7 * 24 * time.Hour
+
+// fetchOSM asks each Overpass server in turn until one answers. whole is false
+// when the answer is old or the server says it could not finish, so places may
+// be missing. Only a new city takes an old answer: it beats showing nothing.
+func (im *Importer) fetchOSM(ctx context.Context, c cities.City) (list []osmElement, whole bool, err error) {
 	var lastErr error
 	for try := range 2 {
 		for _, server := range im.Overpass {
@@ -74,22 +80,31 @@ func (im *Importer) fetchOSM(ctx context.Context, c cities.City) ([]osmElement, 
 				var out struct {
 					Elements []osmElement
 					Remark   string
+					OSM3S    struct {
+						Base time.Time `json:"timestamp_osm_base"`
+					} `json:"osm3s"`
 				}
-				if err = json.Unmarshal(body, &out); err == nil && len(out.Elements) > 0 {
-					return out.Elements, nil
-				}
-				if err == nil {
+				err = json.Unmarshal(body, &out)
+				base := out.OSM3S.Base
+				old := !base.IsZero() && time.Since(base) > maxAge
+				switch {
+				case err != nil:
+				case len(out.Elements) == 0:
 					err = fmt.Errorf("no elements (%s)", out.Remark)
+				case old && !im.SaveEarly:
+					err = fmt.Errorf("its map is from %s", base.Format(time.DateOnly))
+				default:
+					return out.Elements, out.Remark == "" && !old, nil
 				}
 			}
 			lastErr = fmt.Errorf("overpass: %w", err)
 			im.Log.Warn("overpass failed, trying again", "city", c.ID, "try", try+1, "error", err)
 			if err := im.sleep(ctx, 10*time.Second); err != nil {
-				return nil, err
+				return nil, false, err
 			}
 		}
 	}
-	return nil, lastErr
+	return nil, false, lastErr
 }
 
 // toCandidate maps an OpenStreetMap element to one of our groups. ok is false
@@ -238,8 +253,9 @@ func address(t map[string]string) string {
 	return strings.Join(parts, ", ")
 }
 
-// choose drops duplicates and keeps the best described places of each group.
-func choose(in []candidate) []candidate {
+// choose drops duplicates, which doubles lists, and keeps the best described
+// places of each group.
+func choose(in []candidate) (out []candidate, doubles []string) {
 	sort.Slice(in, func(i, j int) bool {
 		if in[i].score != in[j].score {
 			return in[i].score > in[j].score
@@ -249,18 +265,22 @@ func choose(in []candidate) []candidate {
 	count := map[model.PlaceGroup]int{}
 	seenItem := map[string]bool{}
 	sameName := map[string][]candidate{}
-	var out []candidate
 next:
 	for _, c := range in {
-		if (c.Story == nil && count[c.Group] >= groupCap[c.Group]) || (c.wikidata != "" && seenItem[c.wikidata]) {
+		if c.wikidata != "" && seenItem[c.wikidata] {
+			doubles = append(doubles, c.ID)
 			continue
 		}
 		for _, name := range c.Name {
 			for _, o := range sameName[strings.ToLower(name)] {
 				if near(c.Lat, c.Lng, o.Lat, o.Lng, 150) { // a node and the building around it
+					doubles = append(doubles, c.ID)
 					continue next
 				}
 			}
+		}
+		if c.Story == nil && count[c.Group] >= groupCap[c.Group] {
+			continue
 		}
 		for _, name := range c.Name {
 			sameName[strings.ToLower(name)] = append(sameName[strings.ToLower(name)], c)
@@ -269,7 +289,7 @@ next:
 		count[c.Group]++
 		out = append(out, c)
 	}
-	return out
+	return out, doubles
 }
 
 func near(lat1, lng1, lat2, lng2, metres float64) bool {

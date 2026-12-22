@@ -58,7 +58,28 @@ dates "a week later" '{"start":"2027-02-08","end":"2027-02-12"}' 2027-02-09
 dates "shorter" '{"start":"2027-02-08","end":"2027-02-08"}' 2027-02-09
 dates "without dates" '{"flexible":{"days":5}}' 2027-02-09
 dates "with dates again" '{"start":"2027-02-01","end":"2027-02-05"}' 2027-02-02
+want "offline maps" 200 "$(call GET "/v1/trips/$trip/offline-maps")" |
+  jq -r '"offline maps: " + ([.maps[] | "\(.name) \(.size / 1e6 | round) MB"] | join(", ")), if (.maps | length) == 0 then error("no offline maps") else empty end'
+map="$(want "offline maps" 200 "$(call GET "/v1/trips/$trip/offline-maps")" | jq -r '.maps[0].url')"
+echo "  one of them begins: $(curl -fsS --max-time 60 -r 0-119 "$map" | tail -c +5)"
+
+# The recap video, watched until it is done.
+want "start a recap video" 202 "$(call POST "/v1/trips/$trip/recap/video")" >/dev/null
+for _ in $(seq 60); do
+  video="$(want "the recap video" 200 "$(call GET "/v1/trips/$trip/recap/video")")"
+  case "$(jq -r .state <<<"$video")" in ready | failed) break ;; esac
+  sleep 3
+done
+jq -r '"recap video: \(.state) after \(now - (.createdAt | sub("\\.[0-9]+"; "") | fromdate) | round) s", if .state == "ready" then empty else error("no video: \(.error)") end' <<<"$video"
+curl -fsS --max-time 60 -o /tmp/recap.mp4 "$(jq -r .url <<<"$video")"
+[ "$(head -c 8 /tmp/recap.mp4 | tail -c 4)" = ftyp ] || { echo "FAIL that is not a video" >&2; exit 1; }
+echo "  $(wc -c </tmp/recap.mp4) bytes"
+
 want "take the stop off" 204 "$(call DELETE "/v1/trips/$trip/stops/$plan")" >/dev/null
+
+# A made-up receipt: 480,000 dong with a service charge, a discount and the cash handed over on it.
+want "scan a receipt" 200 "$(jq -nc --rawfile p <(base64 -w0 "$(dirname "$0")/smoke-receipt.jpg") '{jpegBase64: $p}' | curl -sS --max-time 60 -w '\n%{http_code}' -X POST "$API/v1/trips/$trip/expenses/receipt" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d @-)" |
+  jq -r '.receipt | "receipt: \(.merchant), \(.date), \(.category), \(.total.amountMinor) \(.total.currency)", (.items[] | "  \(.name): \(.amountMinor)"), if .total == {amountMinor: 480000, currency: "VND"} and .date == "2027-02-02" and (.items | length) == 3 then empty else error("the receipt was read wrong") end'
 
 for group in see eat do; do
   want "picks: $group" 200 "$(call GET "/v1/trips/$trip/recommendations?category=$group")" |

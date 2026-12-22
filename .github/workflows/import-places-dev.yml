@@ -1,13 +1,17 @@
 name: Import places (dev)
 
-# Manual run of the places import against the dev project (VOY-43). It reads
+# Runs the places import against the dev project (VOY-43). It reads
 # OpenStreetMap, Wikidata and Wikimedia Commons; none of them needs a key.
+# Every night it takes the few cities that were not imported for a month
+# (VOY-277), so no run is long. Most nights none is due.
 
 on:
+  schedule:
+    - cron: "40 20 * * *" # 02:10 in India
   workflow_dispatch:
     inputs:
       cities:
-        description: "City IDs with spaces between, such as: hanoi hoi-an. Empty means every city."
+        description: "City IDs with spaces between, such as: hanoi hoi-an. Or: --due 4. Empty means every city."
         required: false
         default: ""
 
@@ -34,7 +38,7 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Import
         env:
-          CITIES: ${{ inputs.cities }}
+          CITIES: ${{ github.event_name == 'schedule' && '--due 4' || inputs.cities }}
         run: |
           read -ra ids <<<"$CITIES"
           infra/scripts/import-places-dev.sh "${ids[@]}"

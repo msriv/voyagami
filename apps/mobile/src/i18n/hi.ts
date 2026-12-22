@@ -77,6 +77,12 @@ export const hi: Partial_<typeof en> = {
     retry: "फिर कोशिश करें",
   },
   profile: {
+    look: {
+      title: "रूप",
+      light: "हल्का",
+      dark: "गहरा",
+      system: "मेरे फ़ोन जैसा",
+    },
     notifications: "सूचनाएँ",
     privacy: "डेटा और गोपनीयता",
     help: "मदद",

@@ -95,7 +95,7 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
           borderRadius: 20,
           borderWidth: 2,
           borderColor: colors.ink,
-          backgroundColor: colors.white,
+          backgroundColor: colors.surface,
         }}
       >
         {stops.map((d) => (
@@ -156,13 +156,13 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
                 icon="pin"
                 label={stop.name}
                 detail={area}
-                end={<Icon name="plus" size={20} color={colors.indigo} />}
+                end={<Icon name="plus" size={20} color={colors.link} />}
                 onPress={() => add(stop)}
               />
             ))}
           </ListGroup>
           {status === "loading" ? (
-            <ActivityIndicator accessibilityLabel={t("newTrip.searching")} color={colors.indigo} />
+            <ActivityIndicator accessibilityLabel={t("newTrip.searching")} color={colors.link} />
           ) : status === "failed" ? (
             <Text color="muted" accessibilityLiveRegion="polite">
               {t(offline ? "newTrip.searchOffline" : "newTrip.searchFailed")}

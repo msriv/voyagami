@@ -230,7 +230,7 @@ export default function RecapPlayerScreen() {
   })();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.night }}>
       <View style={{ padding: 20, gap: 12, flex: 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View

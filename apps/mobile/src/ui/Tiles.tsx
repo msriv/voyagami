@@ -25,7 +25,7 @@ export function Tiles({ tiles, columns = 4 }: { tiles: Tile[]; columns?: 3 | 4 }
   const { colors, hitArea } = useTheme();
   const reduceMotion = useReducedMotion();
   const across = useLargeText() ? 2 : columns;
-  const fills = [colors.matcha, colors.gold, colors.white];
+  const fills = [colors.matcha, colors.gold, colors.surface];
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 14 }}>
       {tiles.map((tile, i) => (

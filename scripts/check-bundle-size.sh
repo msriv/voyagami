@@ -16,6 +16,16 @@ if [ "$size" -eq 0 ]; then
   echo "No Hermes bundle found; the export layout changed." >&2
   exit 1
 fi
+# This build does not set EXPO_PUBLIC_TEST_PEOPLE, like a store build, so the test people must not be in it.
+has() { grep -rqa -- "$1" "$out/_expo/static/js/android"; }
+if ! has "/v1/auth/otp/verify"; then
+  echo "Text can no longer be found in the bundle, so the check for test people proves nothing." >&2
+  exit 1
+fi
+if has "15555550105"; then
+  echo "The test people (src/dev/ViewAs.tsx) are in a build that did not ask for them." >&2
+  exit 1
+fi
 echo "Android bundle: $size bytes (budget $BUDGET_BYTES)"
 if [ "$size" -gt "$BUDGET_BYTES" ]; then
   echo "Bundle is over budget. See docs/performance.md." >&2

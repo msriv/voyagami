@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,12 @@ type Store interface {
 	PutDestination(ctx context.Context, d model.CatalogDestination) error
 	// Places reads the places that exist among ids.
 	Places(ctx context.Context, ids []string) ([]model.CatalogPlace, error)
+	// CityPlaces lists the places a city's import wrote and that are not hidden.
+	CityPlaces(ctx context.Context, cityID string) ([]model.CatalogPlace, error)
+	// NoStories gives the revision of each article, by Wikidata item, that was
+	// read for a city and turned out to be about no place to visit.
+	NoStories(ctx context.Context, cityID string) (map[string]int64, error)
+	PutNoStories(ctx context.Context, cityID string, revisions map[string]int64) error
 }
 
 // Files keeps the photos. media.Bucket implements it.
@@ -53,7 +60,7 @@ type Importer struct {
 	Lookups int
 	// SaveEarly also saves the stories before the photos, which can take ten
 	// minutes when Wikimedia is slow. It is for new cities: a known one would
-	// be without its photos for that long.
+	// be without its photos for that long. It also lets an old map through.
 	SaveEarly bool
 	// Tries is how often a busy server is asked before giving up.
 	Tries int
@@ -91,7 +98,7 @@ func (im *Importer) Run(ctx context.Context, list []cities.City) error {
 // Basics saves a new city's places as OpenStreetMap has them, without photos
 // or stories, so there is something to show within a minute. Run does the rest.
 func (im *Importer) Basics(ctx context.Context, c cities.City) error {
-	elements, err := im.fetchOSM(ctx, c)
+	elements, _, err := im.fetchOSM(ctx, c)
 	if err != nil {
 		return err
 	}
@@ -102,7 +109,8 @@ func (im *Importer) Basics(ctx context.Context, c cities.City) error {
 			all = append(all, cand)
 		}
 	}
-	return im.save(ctx, choose(all))
+	kept, _ := choose(all)
+	return im.save(ctx, kept)
 }
 
 func (im *Importer) save(ctx context.Context, kept []candidate) error {
@@ -149,7 +157,16 @@ func (im *Importer) destination(ctx context.Context, c cities.City, best model.P
 }
 
 func (im *Importer) places(ctx context.Context, c cities.City) (best model.PlacePhoto, err error) {
-	elements, err := im.fetchOSM(ctx, c)
+	shown, err := im.Store.CityPlaces(ctx, c.ID)
+	if err != nil {
+		return best, err
+	}
+	before := map[string]model.CatalogPlace{}
+	for _, p := range shown {
+		before[p.ID] = p
+		c.TimeZone = cmp.Or(c.TimeZone, p.TimeZone) // the first cities that loaded by themselves did not keep it
+	}
+	elements, whole, err := im.fetchOSM(ctx, c)
 	if err != nil {
 		return best, err
 	}
@@ -190,12 +207,13 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 		}
 	}
 	if im.Gemini != nil {
-		all = im.addStories(ctx, c, all, found, arts)
+		all = im.addStories(ctx, c, all, found, arts, before)
 	}
 	for i := range all {
 		it := found[all[i].wikidata]
 		if all[i].file == "" {
-			all[i].file = cmp.Or(it.file, arts[all[i].wikidata].file)
+			// A photo that an earlier import found by name is checked again, not searched for again.
+			all[i].file = cmp.Or(it.file, arts[all[i].wikidata].file, before[all[i].ID].Provenance["photos"].SourceID)
 		}
 		if all[i].file != "" {
 			all[i].score += 20
@@ -203,7 +221,7 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 		all[i].score += min(it.articles, 30)
 		all[i].Articles = it.articles
 	}
-	kept := choose(all)
+	kept, doubles := choose(all)
 	if im.SaveEarly {
 		if err := im.save(ctx, kept); err != nil {
 			return best, err
@@ -261,8 +279,50 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 	if err := im.Store.PutPlaces(ctx, places); err != nil {
 		return best, err
 	}
+	im.hideGone(ctx, c, shown, all, kept, doubles, whole)
 	im.Log.Info("city imported", "city", c.ID, "found", len(all), "kept", len(places), "groups", groups, "withPhoto", photos, "withHours", hours, "withStory", stories)
 	return best, nil
+}
+
+// hideGone hides what is shown for a city and should not be any more: places
+// that left OpenStreetMap or that we no longer take from it, and doubles of a
+// place we keep. A place that only fell below its group's cap stays.
+func (im *Importer) hideGone(ctx context.Context, c cities.City, shown []model.CatalogPlace, all, kept []candidate, doubles []string, whole bool) {
+	there, told := map[string]bool{}, map[string]bool{}
+	for _, k := range all {
+		there[k.ID] = true
+	}
+	for _, k := range kept {
+		if k.wikidata != "" && k.ID != "wd-"+k.wikidata {
+			told["wd-"+k.wikidata] = true // OpenStreetMap has it now
+		}
+	}
+	var gone, hide []string
+	fromOSM := 0
+	for _, p := range shown {
+		osm := strings.HasPrefix(p.ID, "osm-")
+		if osm {
+			fromOSM++
+		}
+		switch {
+		case osm && !there[p.ID] && near(p.Lat, p.Lng, c.Lat, c.Lng, c.Radius):
+			im.Log.Info("place gone", "city", c.ID, "place", p.ID, "name", p.DisplayName("en"))
+			gone = append(gone, p.ID)
+		case told[p.ID] || slices.Contains(doubles, p.ID):
+			hide = append(hide, p.ID)
+		}
+	}
+	// Many at once is a bad answer from the source, not a town that closed.
+	if !whole || len(gone) > max(5, fromOSM/5) {
+		im.Log.Warn("gone places left alone", "city", c.ID, "gone", len(gone), "shown", fromOSM, "wholeAnswer", whole)
+	} else {
+		hide = append(hide, gone...)
+	}
+	if err := im.Store.HidePlaces(ctx, hide); err != nil { // the next import tries again
+		im.Log.Warn("places not hidden", "city", c.ID, "error", err)
+		return
+	}
+	im.Log.Info("places hidden", "city", c.ID, "count", len(hide), "doubles", len(doubles))
 }
 
 // maxLookups is the usual Lookups.

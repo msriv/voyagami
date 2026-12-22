@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
@@ -14,12 +15,16 @@ import (
 
 // WithRecapVideo turns on the recap video routes. The renderer is used only to
 // turn a stored object into a download link. Without it the routes answer 503.
-func WithRecapVideo(store repo.RecapVideos, r recapvideo.Renderer) Option {
-	return func(h *handlers) { h.recapVideos, h.recapRender = store, r }
+// start sets the job route below going, so nobody waits for a scheduler; it may be nil.
+func WithRecapVideo(store repo.RecapVideos, r recapvideo.Renderer, start func(context.Context) error) Option {
+	return func(h *handlers) { h.recapVideos, h.recapRender, h.recapStart = store, r, start }
 }
 
-// WithRecapJob turns on POST /v1/jobs/recap-videos, which a scheduler calls
-// every minute or two to render queued videos. Guarded like the other jobs.
+// RecapVideosPath is the job route. A render outlives the usual request timeout.
+const RecapVideosPath = "/v1/jobs/recap-videos"
+
+// WithRecapJob turns on POST /v1/jobs/recap-videos, which renders the queued
+// videos. Guarded like the other jobs.
 func WithRecapJob(job TrialReminderJob, secret string) Option {
 	return func(h *handlers) { h.recapJob, h.jobsSecret = job, secret }
 }
@@ -77,6 +82,12 @@ func (h *handlers) CreateRecapVideo(ctx context.Context, req api.CreateRecapVide
 		Watermark: policy.Watermark, CreatedAt: time.Now()})
 	if err != nil {
 		return nil, err
+	}
+	// Also for a job that was waiting already: pressing again gets a stuck one going.
+	if h.recapStart != nil {
+		if err := h.recapStart(ctx); err != nil {
+			slog.Default().Error("recap render not started", "requestId", requestIDFrom(ctx), "error", err)
+		}
 	}
 	out, err := h.toAPIRecapVideo(ctx, job)
 	if err != nil {

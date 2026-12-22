@@ -75,17 +75,32 @@ func (s *Service) Verify(ctx context.Context, phone, code string, dev Device) (T
 	if !ok {
 		return Tokens{}, ErrInvalidCode
 	}
-	uid, err := newID()
+	u, created, err := s.account(ctx, phone, dev)
 	if err != nil {
 		return Tokens{}, err
-	}
-	u, created, err := s.Accounts.FindOrCreate(ctx, s.Keys.PhoneHash(phone), newUser(uid, dev))
-	if err != nil {
-		return Tokens{}, fmt.Errorf("find account: %w", err)
 	}
 	t, err := s.startSession(ctx, u.ID)
 	t.IsNewUser = created
 	return t, err
+}
+
+// Account finds the account behind a number, creating it the first time. It
+// signs nobody in; dev uses it to set up the test people.
+func (s *Service) Account(ctx context.Context, phone string, dev Device) (model.User, error) {
+	u, _, err := s.account(ctx, phone, dev)
+	return u, err
+}
+
+func (s *Service) account(ctx context.Context, phone string, dev Device) (model.User, bool, error) {
+	uid, err := newID()
+	if err != nil {
+		return model.User{}, false, err
+	}
+	u, created, err := s.Accounts.FindOrCreate(ctx, s.Keys.PhoneHash(phone), newUser(uid, dev))
+	if err != nil {
+		return model.User{}, false, fmt.Errorf("find account: %w", err)
+	}
+	return u, created, nil
 }
 
 // Refresh swaps a refresh token for a new pair. A token that was already

@@ -371,6 +371,14 @@ export const en = {
         title: "Maps that work without a signal",
         body: "Plus saves maps of your cities on your phone so they work anywhere.",
       },
+      darkMode: {
+        title: "Turn the lights down",
+        body: "Dark mode is part of Plus. It is easier on the eyes at night, and you can let it follow your phone.",
+      },
+      receiptScans: {
+        title: "Let the receipt fill itself in",
+        body: "Plus reads a photo of the receipt: the amount, the day, and who had what.",
+      },
       askDrafts: {
         title: "More Ask drafts this month",
         body: "You have used this month's free Ask drafts. Plus has no limit.",
@@ -391,7 +399,7 @@ export const en = {
     freeFeatures: {
       trips: "A few trips at a time",
       places: "Add places and see them on the map",
-      bestOrder: "Best order, a few times a month",
+      bestOrder: "Best order, once per trip",
       currencies: "Split money in the trip's currency",
     },
     plus: "Voyagami Plus",
@@ -440,7 +448,7 @@ export const en = {
       rows: {
         upcomingTrips: "Upcoming trips",
         bestOrder: "Best order runs per trip",
-        forwardedBookings: "Emailed bookings per trip",
+        forwardedBookings: "Imported bookings per trip",
         files: "Files per trip",
         journalPhotos: "Journal photos",
         topPicks: "Top picks per list",
@@ -476,7 +484,7 @@ export const en = {
   storage: {
     title: "Saved on this phone",
     loading: "Checking",
-    used: "Trips and plans kept for offline use: {{size}}",
+    used: "Trips, plans and maps kept for offline use: {{size}}",
     note: "Clearing removes these copies. They download again when you open a trip. Changes waiting to send are kept.",
     clear: "Clear saved copies",
   },
@@ -826,6 +834,7 @@ export const en = {
     failed: "We couldn't make the video. Try again.",
     startError: "We couldn't start the video. Try again in a moment.",
     share: "Share video",
+    shareError: "We couldn't get the video. Try again.",
   },
   members: {
     former: "Former member",
@@ -1194,6 +1203,16 @@ export const en = {
       activity: "Activity",
       other: "Other",
     },
+    files: {
+      add: "Add a ticket or pass",
+      pdf: "A PDF",
+      photo: "A photo or screenshot",
+      photoName: "Photo {{n}}",
+      remove: "Delete this file",
+      empty: "No tickets or passes yet.",
+      tooBig: "That file is over 20 MB. Try a smaller one.",
+      loadError: "We couldn't load the files.",
+    },
     remove: "Delete this booking",
     close: "Close",
     notFound: "We couldn't find that trip.",
@@ -1346,6 +1365,25 @@ export const en = {
   addExpense: {
     title: "Add an expense",
     back: "Back to money",
+    scan: {
+      open: "Scan a receipt",
+      hint: "We fill in the amount and who had what",
+      camera: "Take a photo",
+      pick: "Choose a photo",
+      reading: "Reading the receipt. This can take a few seconds.",
+      done: "Filled in from your receipt. Check it before you save.",
+      privacy: "We send it to Google's AI to read, and don't keep the photo.",
+      unreadable:
+        "We couldn't read a receipt in that photo. Try again in better light, with the whole receipt in the picture.",
+      cameraOff:
+        "Voyagami can't use the camera. Allow it in your phone's settings, or choose a photo.",
+      unavailable: "Reading receipts isn't available right now. You can type it in.",
+      items: "Who had what?",
+      itemsHint: "Everyone shares a line until you take someone off it.",
+      had: "{{name}} shares {{item}}",
+      extras: "Tax, tips and discounts are shared out in proportion.",
+      another: "Split it another way",
+    },
     descriptionLabel: "What was it for?",
     descriptionHint: "Dinner, tickets, a taxi",
     amount: "Amount",
@@ -1409,6 +1447,18 @@ export const en = {
     listHeading: "Places on the map",
     noPins: "None of these places has a map pin yet.",
     pinLabel: "Stop {{n}}, {{name}}, {{day}}",
+    offline: {
+      save: "Save this map",
+      another: "Save another city",
+      saveHint: "It works with no signal once it's on your phone",
+      saving: "Saving, {{percent}}%",
+      use: "Use the saved map",
+      saved: "{{names}}, {{size}} on this phone",
+      noSignal: "You're offline, so this is the map you saved.",
+      none: "We don't have a map to save for this trip's cities yet.",
+      error: "We couldn't save the map. Try again.",
+      credit: "Map data © OpenStreetMap contributors",
+    },
   },
   startTrip: {
     back: "Back to inviting people",
@@ -1919,6 +1969,12 @@ export const en = {
     },
   },
   profile: {
+    look: {
+      title: "Appearance",
+      light: "Light",
+      dark: "Dark",
+      system: "Same as my phone",
+    },
     notifications: "Notifications",
     privacy: "Data and privacy",
     help: "Help",
@@ -1943,6 +1999,23 @@ export const en = {
     dataRegion: "Your data is stored in Mumbai, India",
     dataNote: "Trips, expenses and journal entries stay in this region.",
     appVersion: "Voyagami",
+  },
+  // Test builds only (src/dev/ViewAs.tsx). Not shown to people.
+  viewAs: {
+    section: "Testing",
+    title: "View as",
+    close: "Close",
+    note: "Test people share three sample trips in Hanoi: one without Plus, one with Plus and one with a Trip Pass. Anyone who knows their numbers can open them, so keep them off your real trips.",
+    unsent:
+      "Some of your changes haven't been sent yet. Get back online and send them, then switch.",
+    people: {
+      you: { name: "You", note: "Your own account, with no limits" },
+      viewer: { name: "Crew viewer", note: "Sees every plan, changes nothing" },
+      editor: { name: "Crew editor", note: "Changes plans, but not the crew" },
+      free: { name: "Owner without Plus", note: "Free limits, and Plus offered" },
+      plus: { name: "Owner with Plus", note: "Everything Plus opens" },
+      pass: { name: "Owner with a Trip Pass", note: "Free, but the trip is covered" },
+    },
   },
   // Dev-only component gallery (VOY-103). Not shown to people.
   gallery: {

@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 
+import { BookingFiles } from "@/bookings/BookingFiles";
 import { FlightStatus } from "@/bookings/FlightStatus";
 import { localFirst } from "@/local/localFirst";
 import { useAuth } from "@/auth";
@@ -172,7 +173,6 @@ export default function BookingsScreen() {
                 name: b.title,
                 when: when(b),
               })}
-              disabled={!canEdit}
               onPress={() => {
                 setError(undefined);
                 setOpen(b);
@@ -225,15 +225,26 @@ export default function BookingsScreen() {
         closeIcon={<Icon name="close" color={colors.ink} />}
       >
         <View style={{ gap: 12, paddingBottom: 12 }}>
-          <ListGroup>
-            <ListRow
-              label={t("bookings.remove")}
-              icon="trash"
-              tint={colors.gold}
-              loading={busy}
-              onPress={() => open && void remove(open)}
+          {open ? (
+            <BookingFiles
+              key={open.id}
+              tripId={id}
+              bookingId={open.id}
+              canEdit={canEdit}
+              onBlocked={() => setOpen(undefined)}
             />
-          </ListGroup>
+          ) : null}
+          {canEdit ? (
+            <ListGroup>
+              <ListRow
+                label={t("bookings.remove")}
+                icon="trash"
+                tint={colors.gold}
+                loading={busy}
+                onPress={() => open && void remove(open)}
+              />
+            </ListGroup>
+          ) : null}
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">
               {error}

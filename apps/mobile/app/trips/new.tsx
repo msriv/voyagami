@@ -163,12 +163,12 @@ export default function NewTripScreen() {
             {foreign ? (
               <View
                 style={{
-                  backgroundColor: `${colors.indigo}1A`,
+                  backgroundColor: `${colors.link}1A`,
                   borderRadius: 16,
                   padding: 14,
                 }}
               >
-                <Text variant="body" style={{ color: colors.indigo }}>
+                <Text variant="body" style={{ color: colors.link }}>
                   {t("newTrip.international", { country: foreign })}
                 </Text>
               </View>

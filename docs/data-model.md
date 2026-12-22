@@ -64,6 +64,7 @@ entitlements/{uid}
 invites/{inviteId}
 places/{placeId}
 cityLoads/{cityId}
+noStories/{cityId}
 posts/{postId}
 postReports/{postId_uid}
 blocks/{byUid_uid}
@@ -249,7 +250,11 @@ Photos are resized copies in the media bucket, 960 px wide under `place-photos/`
 
 ### `cityLoads/{cityId}`
 
-Which cities were loaded because a trip went there: `{ name, countryCode, lat, lng, status, startedAt, endedAt? }`, with `status` one of `loading`, `ready` and `failed`. The document `today` holds the day's counts for the caps: `{ day, total, people }`, where `people` is keyed by a hash of the day and the user ID, and is overwritten the next day. Server only. See `docs/places-import.md`.
+Which cities were loaded because a trip went there: `{ name, countryCode, lat, lng, timeZone, radius, status, startedAt, endedAt?, refreshAt? }`, with `status` one of `loading`, `ready` and `failed`. `refreshAt` is when the places are next imported; our own cities have a document with only that. The document `today` holds the day's counts for the caps: `{ day, total, people }`, where `people` is keyed by a hash of the day and the user ID, and is overwritten the next day. Server only. See `docs/places-import.md`.
+
+### `noStories/{cityId}`
+
+`{ revisions }`: the Wikipedia articles, by Wikidata item, that the places import read and turned down, each with the revision it read, so they are not paid for again until they change. Server only.
 
 ### `posts/{postId}`, `postReports/{postId}_{uid}` and `blocks/{byUid}_{uid}`
 
@@ -345,7 +350,7 @@ Tickets, vouchers and confirmations kept with a booking. The bytes are in the pr
 | `createdBy`   | string    | uid.                                                                                    |
 | `createdAt`   | timestamp | Server time.                                                                            |
 
-API (VOY-131, second part): `POST .../bookings/{bookingId}/files` with `{name, contentType, size}` answers a signed PUT link that works for 15 minutes and the headers to send with it. The headers fix the content type and cap the size (`x-goog-content-length-range`), so the bucket refuses anything bigger. `POST .../files/{fileId}/done` checks the stored object's size and type and marks it ready; a mismatch removes it. `GET .../files` lists ready files to any member, `GET .../files/{fileId}/download` answers a 15-minute signed link that saves under the file's name, and `DELETE .../files/{fileId}` removes the bytes and the record. Deleting a booking removes its files. A booking holds up to 20 files, counting unfinished uploads. Owners and editors write; every member reads. The API signs links as its own service account through IAM (`api_sign_urls` in `infra/modules/app-stack`), and the routes are off until `MEDIA_BUCKET` is set. When an account purge deletes a whole trip, its files in the bucket go too. Not built yet: the plan limit on files per trip (`usage.files`) and cleaning up uploads that were started and never finished.
+API (VOY-131, second part): `POST .../bookings/{bookingId}/files` with `{name, contentType, size}` answers a signed PUT link that works for 15 minutes and the headers to send with it. The headers fix the content type and cap the size (`x-goog-content-length-range`), so the bucket refuses anything bigger. `POST .../files/{fileId}/done` checks the stored object's size and type and marks it ready; a mismatch removes it. `GET .../files` lists ready files to any member, `GET .../files/{fileId}/download` answers a 15-minute signed link that saves under the file's name, and `DELETE .../files/{fileId}` removes the bytes and the record. Deleting a booking removes its files. A booking holds up to 20 files, counting unfinished uploads. Owners and editors write; every member reads. The API signs links as its own service account through IAM (`api_sign_urls` in `infra/modules/app-stack`), and the routes are off until `MEDIA_BUCKET` is set. When an account purge deletes a whole trip, its files in the bucket go too. Free trips hold 3 files over all their bookings: `usage.files` goes up when an upload finishes and down when a finished file is deleted, and both starting and finishing an upload answer `limit_reached` over the limit. Not built yet: cleaning up uploads that were started and never finished.
 
 Write: **server** for imported bookings and for any create past the free limit (5 forwarded bookings); editors may edit fields of an existing booking. Offline plan and tickets are never gated.
 
@@ -467,6 +472,8 @@ Suggested rates (VOY-149): `GET /v1/rates?from=USD&to=VND` returns a rate alread
 Usual temperatures (VOY-270): `GET /v1/climate?lat=21&lng=105.9` returns the twelve monthly averages for the area, which the itinerary shows for the day's first stop with a pin. The source is NASA POWER (power.larc.nasa.gov): long-term averages, free, no key, CC BY 4.0, credited on the screen. It is not a forecast. Nothing is stored: each API instance reads a 0.5 degree cell once, and the phone keeps its own copy. The app sends a rounded point, never a stop's exact pin. If the source is down the line is left out.
 
 CSV export (VOY-154): `GET /v1/trips/{id}/expenses/export` returns every live expense as CSV to any member, free on every plan. Amounts are decimals using the currency's own minor digits, the file starts with a byte order mark, and text that starts with `=`, `+`, `-` or `@` gets a leading quote so a spreadsheet cannot run it.
+
+Receipts (VOY-278): `POST /v1/trips/{id}/expenses/receipt` reads one JPEG (up to 4 MB) with Gemini and answers the merchant, day, category, total and lines (`internal/receipt`). Nothing is saved, the photo included. The trip's local currencies go along as a hint, because many receipts print no currency. The model writes plain decimals and the server turns them into minor units, so dong never gains two zeros. Lines rarely add up to the total: tax, service, tips and discounts are not lines, and the app shares them out in proportion to what each person had. The saved expense is an ordinary `exact` split. A Plus feature (`receiptScans`), checked on the server.
 
 Write: editors and owners create and edit. A second currency on a trip is a Plus feature (whole-trip), so an expense whose `original.currency` differs from the settlement currency is created through the API, which checks the entitlements service. Rates come from the rate feed through the API; the app never invents one. Free-plan trips use one currency, so those expenses can be written directly. Editing a settled period is blocked while a `paid` settlement exists for it.
 

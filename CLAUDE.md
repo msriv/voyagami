@@ -48,7 +48,7 @@ One ticket per PR. Keep PRs small. Never commit secrets.
 - **AI:** Gemini on Vertex, only through the backend
 - **Auth:** phone OTP (MSG91 for India behind a provider interface; another provider elsewhere), FCM/APNs for push
 - **Payments:** RevenueCat over the App Store and Google Play. We take no payments ourselves.
-- **Maps:** Google Maps SDK online. Mapbox with OpenStreetMap-based data **only** for offline packs. Never draw Google Places data on Mapbox.
+- **Maps:** Google Maps SDK online. Offline packs are picture tiles we draw from OpenStreetMap data (`infra/scripts/render-offline-maps.py`), always with the credit "© OpenStreetMap contributors". Never draw Google Places data on them.
 - **Infra:** Terraform, GitHub Actions, workload identity federation (no long-lived cloud keys)
 - **Errors/monitoring:** Sentry, Cloud Logging, uptime checks
 
@@ -105,6 +105,8 @@ Tokens are in `design/tokens.json`. Short version:
 | matcha | #D3E4C5 | success / soft fill |
 | gold | #FFE27A | highlight |
 | muted | #5B6070 | secondary text |
+
+Dark mode (`apps/mobile/src/theme/tokens.ts`) swaps the palette, so name a colour by what it does: `surface` for cards and fields (never `white`), `night` for a dark fill under white text and for text on vermilion, `link` for indigo as text or an icon, `goldBright` and `matchaBright` on a dark fill. `white` is only for what sits on indigo, `night` or a photo.
 
 Fonts: Bricolage Grotesque (display), Manrope (body), Instrument Serif italic (accent words), Caveat (journal handwriting).
 Motifs: wave pattern, paper-plane seal, circle brush mark, washi tape, folded corner, airmail stripe, postmark.

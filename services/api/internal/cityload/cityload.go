@@ -8,20 +8,18 @@
 package cityload
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptrace"
 	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/bestorder"
 	"github.com/msriv/voyagami/services/api/internal/cities"
 	"github.com/msriv/voyagami/services/api/internal/model"
+	"github.com/msriv/voyagami/services/api/internal/selfcall"
 )
 
 // Path is the job route Start calls. It needs hours, not seconds, so the API
@@ -39,6 +37,11 @@ const (
 	Stale = time.Hour
 	// RetryAfter is how long a failed load rests.
 	RetryAfter = 6 * time.Hour
+
+	// RefreshEvery is how often the places import goes through a city again.
+	RefreshEvery = 30 * 24 * time.Hour
+	// RefreshRetry is when it tries again after a refresh that failed.
+	RefreshRetry = 3 * 24 * time.Hour
 
 	startTimeout = 6 * time.Second
 	loadTimeout  = 55 * time.Minute // inside Cloud Run's hour and Stale
@@ -138,44 +141,14 @@ func (l *Loader) claim(ctx context.Context, uid string, d model.Destination) (ci
 	return c, ok, err
 }
 
-// handOver sends the cities to the job route and returns once the request is
-// on its way. The answer comes when the load ends, and nobody waits for it.
+// handOver sends the cities to the job route. The answer comes when the load
+// ends, and nobody waits for it.
 func (l *Loader) handOver(ctx context.Context, list []cities.City) error {
 	body, err := json.Marshal(list)
 	if err != nil {
 		return err
 	}
-	sent := make(chan error, 1)
-	report := func(err error) {
-		select {
-		case sent <- err:
-		default:
-		}
-	}
-	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteRequest: func(i httptrace.WroteRequestInfo) { report(i.Err) }})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, l.URL+Path, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+l.Secret)
-	req.Header.Set("Content-Type", "application/json")
-	go func() {
-		res, err := l.HTTP.Do(req)
-		if err == nil {
-			_, _ = io.Copy(io.Discard, res.Body)
-			_ = res.Body.Close()
-			if res.StatusCode != http.StatusOK {
-				l.Log.Error("city loads refused or failed", "status", res.StatusCode)
-			}
-		}
-		report(err)
-	}()
-	select {
-	case err := <-sent:
-		return err
-	case <-time.After(startTimeout):
-		return errors.New("the job route did not take the request in time")
-	}
+	return selfcall.Post(ctx, l.HTTP, l.Log, l.URL+Path, l.Secret, body)
 }
 
 // Load fetches the cities: first what OpenStreetMap has for all of them, so

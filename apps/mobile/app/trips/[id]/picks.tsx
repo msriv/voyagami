@@ -8,8 +8,8 @@ import { ApiError, type components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { useEntitlement } from "@/entitlements";
 import { usePaywall } from "@/plans/Paywall";
-import { useTripPlan } from "@/plans/useTripPlan";
 import { PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
 import type { Photo } from "@/photos/useCityPhotos";
 import { opensOn } from "@/places/hours";
@@ -72,8 +72,8 @@ export default function PicksScreen() {
   const { api } = useAuth();
   const router = useRouter();
   const paywall = usePaywall();
-  const { plan } = useTripPlan(useLocalSearchParams<{ id: string }>().id);
   const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
+  const plan = useEntitlement("topPicks", id);
   const [group, setGroup] = useState<Group>("eat");
   const [limit, setLimit] = useState<number | undefined>();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -166,7 +166,7 @@ export default function PicksScreen() {
     .join(", ");
 
   const seeMore = () => {
-    if (plan === "free") paywall.show("topPicks");
+    if (plan.loaded && plan.limit !== -1) paywall.show("topPicks");
     else setLimit(50);
   };
 
@@ -188,7 +188,7 @@ export default function PicksScreen() {
           >
             <Text>
               {t(likes ? "picks.basedOn" : "picks.noStyle", { style: likes })}{" "}
-              <Text variant="bodyStrong" color="indigo">
+              <Text variant="bodyStrong" color="link">
                 {t(likes ? "picks.changeStyle" : "picks.setStyle")}
               </Text>
             </Text>
@@ -257,7 +257,7 @@ export default function PicksScreen() {
                   style={{
                     borderRadius: radius.card,
                     overflow: "hidden",
-                    backgroundColor: colors.white,
+                    backgroundColor: colors.surface,
                   }}
                 >
                   {photo ? <PlacePhoto photo={photo} height={170} fallback="market" /> : null}
@@ -289,7 +289,7 @@ export default function PicksScreen() {
                         {p.place.address ? <Text variant="caption">{p.place.address}</Text> : null}
                         {p.place.story ? <Text>{p.place.story.hook}</Text> : null}
                         {p.reasons.map((r) => (
-                          <Text key={r} variant="caption" color="indigo">
+                          <Text key={r} variant="caption" color="link">
                             {r === "distance" && p.place.distanceMeters !== undefined
                               ? t("picks.distance", {
                                   distance: formatDistance(

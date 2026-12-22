@@ -155,7 +155,7 @@ export default function ShareScreen() {
             <Card style={{ gap: 14 }}>
               {rules.map((r) => (
                 <View key={r} style={{ flexDirection: "row", gap: 12 }}>
-                  <Icon name="check" size={20} color={colors.indigo} />
+                  <Icon name="check" size={20} color={colors.link} />
                   <Text style={{ flex: 1 }}>{t(`share.rules.${r}`)}</Text>
                 </View>
               ))}
@@ -216,8 +216,8 @@ export default function ShareScreen() {
                   borderRadius: radius.card,
                   borderWidth: 2,
                   borderStyle: "dashed",
-                  borderColor: colors.indigo,
-                  backgroundColor: colors.white,
+                  borderColor: colors.link,
+                  backgroundColor: colors.surface,
                   opacity: pressed ? 0.85 : 1,
                 })}
               >

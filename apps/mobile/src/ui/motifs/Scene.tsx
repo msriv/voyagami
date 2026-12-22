@@ -687,7 +687,10 @@ export interface SceneProps {
 
 /** A drawn landscape as wide as its parent, with one part that gently moves. Decoration only. */
 export function Scene({ name, height = 120, ground, style }: SceneProps) {
-  const { colors } = useTheme();
+  const { colors: theme, scheme } = useTheme();
+  // In dark the hills go dark with the page, the sun turns into a bright moon and clouds turn grey.
+  const colors =
+    scheme === "dark" ? { ...theme, gold: theme.goldBright, white: theme.muted } : theme;
   const { still, moving, motion } = drawings[name];
   const layer = { position: "absolute", left: 0, right: 0, top: 0, height } as const;
   const top = (

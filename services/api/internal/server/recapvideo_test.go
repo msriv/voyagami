@@ -53,8 +53,9 @@ func TestRecapVideo(t *testing.T) {
 	store := &fakeVideos{}
 	trips := newFakeTrips()
 	plans := fakePlans{}
+	started := 0
 	v := tokenVerifier{"owner": "u-owner", "viewer": "u-viewer", "other": "u-other"}
-	h := NewHandler(slog.New(slog.DiscardHandler), v, WithTrips(trips), WithRecapVideo(store, fakeSigner{}),
+	h := NewHandler(slog.New(slog.DiscardHandler), v, WithTrips(trips), WithRecapVideo(store, fakeSigner{}, func(context.Context) error { started++; return nil }),
 		WithEntitlements(entitlements.New(entitlements.Free()), plans))
 	var trip api.Trip
 	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", newTripBody).Body.Bytes(), &trip)
@@ -74,6 +75,9 @@ func TestRecapVideo(t *testing.T) {
 	_ = json.Unmarshal(call(h, "POST", path, "owner", "").Body.Bytes(), &again)
 	if again.Id != j.Id || len(store.jobs) != 1 {
 		t.Errorf("a second request while one runs returns the same job: %s vs %s, %d jobs", again.Id, j.Id, len(store.jobs))
+	}
+	if started != 2 {
+		t.Errorf("each request gets the rendering going: %d", started)
 	}
 	if c := call(h, "POST", path, "viewer", "").Code; c != 403 {
 		t.Errorf("viewer: %d", c)
@@ -95,7 +99,7 @@ func TestRecapVideo(t *testing.T) {
 	// Plus lifts the cap and the watermark.
 	store.jobs[0].State = model.RecapFailed
 	plans.user.Plus = true
-	h2 := NewHandler(slog.New(slog.DiscardHandler), v, WithTrips(trips), WithRecapVideo(store, fakeSigner{}),
+	h2 := NewHandler(slog.New(slog.DiscardHandler), v, WithTrips(trips), WithRecapVideo(store, fakeSigner{}, nil),
 		WithEntitlements(entitlements.New(entitlements.Free()), plans))
 	var plus api.RecapVideo
 	_ = json.Unmarshal(call(h2, "POST", path, "owner", "").Body.Bytes(), &plus)

@@ -63,7 +63,7 @@ export function TripBookings({ trip, locale }: { trip: Trip; locale: string }) {
       onPress={() => router.push(href as never)}
       style={{ minHeight: hitArea.min, justifyContent: "center" }}
     >
-      <Text variant="caption" color="indigo" style={{ fontWeight: "800" }}>
+      <Text variant="caption" color="link" style={{ fontWeight: "800" }}>
         {label}
       </Text>
     </Pressable>
@@ -108,7 +108,7 @@ export function TripBookings({ trip, locale }: { trip: Trip; locale: string }) {
               flexDirection: "row",
               borderRadius: 20,
               overflow: "hidden",
-              backgroundColor: colors.white,
+              backgroundColor: colors.surface,
               opacity: pressed ? 0.85 : 1,
             })}
           >

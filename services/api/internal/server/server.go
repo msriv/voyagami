@@ -23,6 +23,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/rates"
 	"github.com/msriv/voyagami/services/api/internal/recapvideo"
+	"github.com/msriv/voyagami/services/api/internal/receipt"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 	"github.com/msriv/voyagami/services/api/internal/stays"
 )
@@ -91,6 +92,7 @@ type handlers struct {
 	comments      repo.Comments
 	activity      repo.Activity
 	importer      importer.Parser
+	receipts      receipt.Reader
 	devLogs       devlog.Store
 	usage         repo.TripUsage
 	devices       repo.Devices
@@ -114,6 +116,7 @@ type handlers struct {
 	recapVideos   repo.RecapVideos
 	recapRender   recapvideo.Renderer
 	recapJob      TrialReminderJob
+	recapStart    func(context.Context) error
 	expPartners   []stays.Partner
 	expClicks     StayClicks
 	expOn         bool

@@ -1,13 +1,15 @@
 import { regionName } from "@voyagami/locale";
 import { useRouter } from "expo-router";
+import { createElement, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth";
 import { SavedOnPhone } from "@/local/SavedOnPhone";
 import { useTranslation } from "@/i18n";
+import { usePlanGate } from "@/plans/usePlanGate";
 import { useProfile } from "@/profile";
-import { useTheme } from "@/theme";
+import { LOOKS, useLook, useTheme } from "@/theme";
 import { useTour } from "@/tour/Tour";
 import { Avatar, IconButton, ListGroup, ListRow, Scene, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -19,6 +21,11 @@ export default function ProfileScreen() {
   const { region, currency, locale, units, displayName, avatarSeed } = useProfile();
   const router = useRouter();
   const tour = useTour();
+  const { look, setLook } = useLook();
+  const dark = usePlanGate("darkMode");
+  const [choosing, setChoosing] = useState(false);
+  // On a plan without dark mode the app is light, whatever was chosen before.
+  const shown = dark.loaded && !dark.allowed ? "light" : look;
   const replayTour = () => {
     tour.restart();
     router.replace("/");
@@ -50,6 +57,14 @@ export default function ProfileScreen() {
           </IconButton>
         </View>
 
+        {/* For testing only. The bundler leaves it out of every other build, and CI checks that. */}
+        {process.env.EXPO_PUBLIC_TEST_PEOPLE === "1"
+          ? createElement(
+              // eslint-disable-next-line @typescript-eslint/no-require-imports
+              (require("@/dev/ViewAs") as typeof import("@/dev/ViewAs")).ViewAs,
+            )
+          : null}
+
         <ListGroup title={t("profile.sectionHome")}>
           <ListRow
             label={home}
@@ -76,6 +91,24 @@ export default function ProfileScreen() {
             tint={colors.gold}
             onPress={() => router.push("/plans")}
           />
+          <ListRow
+            label={t("profile.look.title")}
+            detail={t(`profile.look.${shown}`)}
+            icon="sun"
+            onPress={() => setChoosing((v) => !v)}
+          />
+          {choosing
+            ? LOOKS.map((l) => (
+                <ListRow
+                  key={l}
+                  label={t(`profile.look.${l}`)}
+                  start={<View style={{ width: 40 }} />}
+                  icon="sun"
+                  selected={l === shown}
+                  onPress={() => (l === "light" ? setLook(l) : dark.run(() => setLook(l)))}
+                />
+              ))
+            : null}
           <ListRow
             label={t("profile.notifications")}
             icon="bell"

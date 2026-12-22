@@ -2,6 +2,8 @@ package firestorerepo
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -125,8 +127,14 @@ func TestCatalogPutRoundTrip(t *testing.T) {
 	if ps, err := s.Places(ctx, []string{"put-1", "missing"}); err != nil || len(ps) != 1 || !reflect.DeepEqual(ps[0], in) {
 		t.Fatalf("by ID %+v %v", ps, err)
 	}
+	if ps, err := s.CityPlaces(ctx, "test"); err != nil || len(ps) != 1 || ps[0].ID != "put-1" {
+		t.Fatalf("by city %+v %v", ps, err)
+	}
 	if err := s.HidePlaces(ctx, []string{"put-1", "missing"}); err != nil {
 		t.Fatal(err)
+	}
+	if ps, err := s.CityPlaces(ctx, "test"); err != nil || len(ps) != 0 {
+		t.Errorf("hidden, but in its city: %+v %v", ps, err)
 	}
 	if got, _, err := s.Nearby(ctx, model.NearbyQuery{Lat: -10.5, Lng: -140.5, Radius: 500, Limit: 5}); err != nil || len(got) != 0 {
 		t.Errorf("hidden, but nearby: %+v %v", got, err)
@@ -142,6 +150,22 @@ func TestCatalogPutRoundTrip(t *testing.T) {
 	all, err := s.Destinations(ctx)
 	if err != nil || !slices.Contains(all, d) {
 		t.Fatalf("destinations %+v %v", all, err)
+	}
+}
+
+func TestNoStories(t *testing.T) {
+	s, ctx := NewCatalog(testClient(t)), testCtx(t)
+	city := fmt.Sprint("t", time.Now().UnixNano())
+	if got, err := s.NoStories(ctx, city); err != nil || len(got) != 0 {
+		t.Errorf("before: %v %v", got, err)
+	}
+	for _, want := range []map[string]int64{{"Q1": 7, "Q2": 8}, {"Q2": 9}} { // the second replaces the first
+		if err := s.PutNoStories(ctx, city, want); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.NoStories(ctx, city); err != nil || !maps.Equal(got, want) {
+			t.Errorf("got %v %v, want %v", got, err, want)
+		}
 	}
 }
 

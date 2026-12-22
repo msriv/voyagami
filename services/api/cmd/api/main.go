@@ -78,12 +78,12 @@ func run() error {
 	return nil
 }
 
-// withTimeout cuts off slow requests, except the one that loads a city's
-// places, which takes minutes and is only for ourselves.
+// withTimeout cuts off slow requests, except the ones that load a city's places
+// and render videos, which take minutes and are only for ourselves.
 func withTimeout(h http.Handler, limit time.Duration) http.Handler {
 	timed := http.TimeoutHandler(h, limit, `{"code":"timeout","message":"The request took too long."}`)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != cityload.Path {
+		if r.URL.Path != cityload.Path && r.URL.Path != server.RecapVideosPath {
 			timed.ServeHTTP(w, r)
 			return
 		}

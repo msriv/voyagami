@@ -24,6 +24,7 @@ import (
 const (
 	placesCollection       = "places"
 	destinationsCollection = "destinations"
+	noStoriesCollection    = "noStories"
 )
 
 // perCellCap bounds how many documents one geohash cell may return.
@@ -168,9 +169,6 @@ func placeDocFrom(p model.CatalogPlace) catalogDoc {
 }
 
 // PutPlaces creates or replaces catalogue places. Only the places import calls it.
-//
-// shortcut: a place that leaves a later import stays in the catalogue, because
-// trips may point at it; add a clean-up when imports run on a schedule (P1).
 func (c *Catalog) PutPlaces(ctx context.Context, list []model.CatalogPlace) error {
 	w := c.client.BulkWriter(ctx)
 	jobs := make([]*firestore.BulkWriterJob, 0, len(list))
@@ -212,6 +210,48 @@ func (c *Catalog) Places(ctx context.Context, ids []string) ([]model.CatalogPlac
 		out = append(out, d.place(s.Ref.ID))
 	}
 	return out, nil
+}
+
+// CityPlaces lists the places a city's import wrote and that are not hidden.
+func (c *Catalog) CityPlaces(ctx context.Context, cityID string) ([]model.CatalogPlace, error) {
+	snaps, err := c.client.Collection(placesCollection).Where("cityId", "==", cityID).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, mapErr("list a city's places", err)
+	}
+	var out []model.CatalogPlace
+	for _, s := range snaps {
+		var d catalogDoc
+		if err := s.DataTo(&d); err != nil {
+			return nil, mapErr("decode place", err)
+		}
+		if d.Geohash != "" {
+			out = append(out, d.place(s.Ref.ID))
+		}
+	}
+	return out, nil
+}
+
+type noStoriesDoc struct {
+	Revisions map[string]int64 `firestore:"revisions"`
+}
+
+// NoStories implements placesimport.Store.
+func (c *Catalog) NoStories(ctx context.Context, cityID string) (map[string]int64, error) {
+	snap, err := c.client.Collection(noStoriesCollection).Doc(cityID).Get(ctx)
+	if isNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, mapErr("read articles turned down", err)
+	}
+	var d noStoriesDoc
+	return d.Revisions, mapErr("decode articles turned down", snap.DataTo(&d))
+}
+
+// PutNoStories implements placesimport.Store.
+func (c *Catalog) PutNoStories(ctx context.Context, cityID string, revisions map[string]int64) error {
+	_, err := c.client.Collection(noStoriesCollection).Doc(cityID).Set(ctx, noStoriesDoc{Revisions: revisions})
+	return mapErr("write articles turned down", err)
 }
 
 // HidePlaces takes the places that exist among ids out of search, Nearby and

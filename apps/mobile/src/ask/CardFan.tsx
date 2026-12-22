@@ -46,7 +46,7 @@ export function CardFan({ size = 96 }: { size?: number }) {
           <Seal size={size * 0.28} />
         </View>
       ))}
-      <Float style={[card, { backgroundColor: colors.white }]}>
+      <Float style={[card, { backgroundColor: colors.surface }]}>
         <Scene name="balloon" height={size} style={{ width }} />
       </Float>
     </View>

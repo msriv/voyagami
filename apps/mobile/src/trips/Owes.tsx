@@ -68,7 +68,7 @@ export function Owes({
           borderRadius: radius.card,
           paddingHorizontal: 16,
           paddingVertical: 6,
-          backgroundColor: colors.white,
+          backgroundColor: colors.surface,
         }}
       >
         {mine.map((x, i) => {
@@ -112,7 +112,7 @@ export function Owes({
           onPress={remind}
           style={{ minHeight: hitArea.min, justifyContent: "center", alignSelf: "flex-end" }}
         >
-          <Text variant="caption" color="indigo" style={{ fontWeight: "800" }}>
+          <Text variant="caption" color="link" style={{ fontWeight: "800" }}>
             {t("money.owes.remind")}
           </Text>
         </Pressable>

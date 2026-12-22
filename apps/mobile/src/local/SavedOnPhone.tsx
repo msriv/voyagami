@@ -3,6 +3,7 @@ import { getLocales } from "expo-localization";
 import { useCallback, useEffect, useState } from "react";
 
 import { useTranslation } from "@/i18n";
+import { deleteSavedMaps, savedMaps } from "@/maps/offline";
 import { useTheme } from "@/theme";
 import { IconButton, ListRow } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -14,6 +15,7 @@ import { localStore } from "./store";
 export async function clearSavedCopies() {
   const [waiting, refused] = await Promise.all([pendingWrites(), failedWrites()]);
   await localStore().clear();
+  deleteSavedMaps();
   if (waiting.length > 0) await localStore().put("queue", waiting);
   if (refused.length > 0) await localStore().put("queue-failed", refused);
 }
@@ -25,7 +27,13 @@ export function SavedOnPhone() {
   const [bytes, setBytes] = useState<number | undefined>();
   const locale = getLocales()[0]?.languageTag ?? "en";
 
-  const read = useCallback(() => void localStore().sizeBytes().then(setBytes), []);
+  const read = useCallback(
+    () =>
+      void localStore()
+        .sizeBytes()
+        .then((n) => setBytes(savedMaps().reduce((sum, m) => sum + m.size, n))),
+    [],
+  );
   useEffect(read, [read]);
 
   return (

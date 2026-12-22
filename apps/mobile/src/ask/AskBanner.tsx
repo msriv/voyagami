@@ -59,7 +59,7 @@ export function AskBanner({ tripId, tripTitle }: { tripId: string; tripTitle: st
               gap: 6,
               paddingHorizontal: 14,
               borderRadius: radius.pill,
-              backgroundColor: pressed ? colors.washi : colors.white,
+              backgroundColor: pressed ? colors.washi : colors.surface,
             })}
           >
             {idea.key === "surprise" ? <Icon name="sparkle" size={16} color={colors.ink} /> : null}

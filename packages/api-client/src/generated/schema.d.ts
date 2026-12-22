@@ -513,6 +513,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trips/{tripId}/offline-maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Maps of the trip's cities to keep on the phone
+         * @description One file per city, made by infra/scripts/render-offline-maps.py, which
+         *     says how to read it. Cities without a map are left out. Any member;
+         *     `limit_reached` with `offlineMaps` when the plan does not include it. The
+         *     maps must be shown with "© OpenStreetMap contributors".
+         */
+        get: operations["listOfflineMaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/{tripId}/stays/links": {
         parameters: {
             query?: {
@@ -887,6 +912,33 @@ export interface paths {
          *     members.
          */
         post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{tripId}/expenses/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a photo of a receipt
+         * @description Reads the total, currency, day and lines of a receipt so the app can
+         *     fill in an expense for the person to check. Nothing is saved and the
+         *     photo is not kept. The photo is treated as data, never as
+         *     instructions. `receipt` is left out when the photo holds no receipt
+         *     with a readable total. Owners and editors only. A Plus feature: 403
+         *     `limit_reached` with the feature `receiptScans` otherwise.
+         */
+        post: operations["scanReceipt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2337,6 +2389,12 @@ export interface components {
              */
             regionSource?: "device" | "confirmed";
         };
+        /**
+         * @description Something a plan can limit. `GET /v1/me/entitlements` answers one decision for each. On an
+         *     error it is only there for `limit_reached`, and names the feature that is at its limit.
+         * @enum {string}
+         */
+        PlanFeature: "askDrafts" | "bestOrder" | "darkMode" | "dataExport" | "files" | "forwardedBookings" | "gmailImport" | "joinTrip" | "journalPhotos" | "liveCrewMap" | "meetPoints" | "multiCurrency" | "offlineMaps" | "offlinePlan" | "recapSeconds" | "receiptScans" | "settleUp" | "topPicks" | "upcomingTrips";
         EntitlementDecision: {
             /** @description Whether one more may be added, or the feature used. */
             allowed: boolean;
@@ -3040,6 +3098,27 @@ export interface components {
                 value?: number;
             }[];
         };
+        Receipt: {
+            merchant?: string;
+            /** @description Calendar date, YYYY-MM-DD. */
+            date?: string;
+            /** @enum {string} */
+            category?: "food" | "transport" | "stay" | "activity" | "shopping" | "other";
+            total: components["schemas"]["Money"];
+            /**
+             * @description The things bought, in the currency of the total. They rarely add up
+             *     to it: tax, service, tips and discounts are not lines here.
+             */
+            items: components["schemas"]["ReceiptItem"][];
+        };
+        ReceiptItem: {
+            name: string;
+            /**
+             * Format: int64
+             * @description For the whole line, in minor units.
+             */
+            amountMinor: number;
+        };
         ExpenseShare: {
             uid: string;
             /**
@@ -3179,6 +3258,22 @@ export interface components {
             headers: {
                 [key: string]: string;
             };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        OfflineMapList: {
+            maps: components["schemas"]["OfflineMap"][];
+        };
+        OfflineMap: {
+            cityId: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes.
+             */
+            size: number;
+            /** @description Signed link to the file. Works until expiresAt. */
+            url: string;
             /** Format: date-time */
             expiresAt: string;
         };
@@ -3661,8 +3756,7 @@ export interface components {
             message: string;
             /** @description Same value as the `X-Request-Id` response header. Quote it in bug reports. Callers may send their own `X-Request-Id` (1 to 64 characters from letters, digits, `-`, `_`, `.`); otherwise the server makes one. */
             requestId?: string;
-            /** @description Only on `limit_reached`. The plan feature that is at its limit, for example `bestOrder`. */
-            feature?: string;
+            feature?: components["schemas"]["PlanFeature"];
             fieldErrors?: components["schemas"]["FieldError"][];
         };
         FieldError: {
@@ -4360,6 +4454,32 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listOfflineMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineMapList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listStayLinks: {
         parameters: {
             query?: {
@@ -4968,6 +5088,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Expense"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    scanReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A photo of the receipt as a JPEG up to 4 MB, base64 encoded. */
+                    jpegBase64: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What the receipt says. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt?: components["schemas"]["Receipt"];
+                    };
                 };
             };
             400: components["responses"]["BadRequest"];

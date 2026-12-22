@@ -16,6 +16,13 @@ export function parseAmount(text: string, currency: string): number | undefined 
   return Number.isSafeInteger(minor) && minor > 0 ? minor : undefined;
 }
 
+/** Whole minor units as the plain text the amount field takes, such as "12.50" or "125000". */
+export function minorToText(minor: number, currency: string): string {
+  const digits = minorDigits(currency);
+  const text = String(minor).padStart(digits + 1, "0");
+  return digits === 0 ? text : `${text.slice(0, -digits)}.${text.slice(-digits)}`;
+}
+
 /** Today's calendar date in a time zone, as YYYY-MM-DD. */
 export function todayIn(timeZone: string, now = new Date()): string {
   // Not for display: en-CA is only used because it writes YYYY-MM-DD.

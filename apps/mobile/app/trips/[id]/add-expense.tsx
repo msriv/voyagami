@@ -6,17 +6,21 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { NetworkError, type components } from "@voyagami/api-client";
+import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
+import { pickPhotos, RECEIPT_LONGEST } from "@/feed/photos";
 import { newId, queueExpense } from "@/local/offlineHook";
 import { useTranslation } from "@/i18n";
+import { usePlanGate } from "@/plans/usePlanGate";
+import { useConsent } from "@/privacy/Consent";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
 import { rateAge, rateSides } from "@/trips/LiveRate";
 import {
   convertMinor,
   flipRate,
+  minorToText,
   parseAmount,
   rateFromMajor,
   rateToMajor,
@@ -24,12 +28,22 @@ import {
   todayIn,
   type RateRatio,
 } from "@/trips/money";
+import { itemsBody, ReceiptItems, type ReceiptLine } from "@/trips/ReceiptItems";
 import { SplitCard, splitBody, type Split } from "@/trips/SplitCard";
 import type { Trip } from "@/trips/summary";
 import { kindIcon } from "@/trips/kindIcons";
 import { usePlanFields } from "@/trips/usePlanFields";
 import { useRate } from "@/trips/useRate";
-import { Button, choiceField, Input, PickerFields, ScreenHeader, Text } from "@/ui";
+import {
+  Button,
+  choiceField,
+  Input,
+  ListGroup,
+  ListRow,
+  PickerFields,
+  ScreenHeader,
+  Text,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 
 /** True when the platform knows the ISO 4217 code. */
@@ -76,6 +90,10 @@ export default function AddExpenseScreen() {
   const [open, setOpen] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const { choices } = useConsent();
+  const scanning = usePlanGate("receiptScans", id);
+  const [scan, setScan] = useState<"closed" | "open" | "reading" | "done">("closed");
+  const [lines, setLines] = useState<ReceiptLine[] | undefined>();
 
   useEffect(() => {
     Promise.all([
@@ -140,6 +158,59 @@ export default function AddExpenseScreen() {
   const total = minorNow && (foreign ? rate && convertMinor(minorNow, rate) : minorNow);
   const locale = getLocales()[0]?.languageTag ?? "en";
 
+  /** Reads a photo of a receipt and fills in the form. The person checks it and saves. */
+  async function readReceipt(camera: boolean) {
+    if (!camera && !choices.photos) return setError(t("share.errors.photosOff"));
+    setError(undefined);
+    try {
+      const picked = await pickPhotos(1, { camera, longest: RECEIPT_LONGEST });
+      if (picked === "denied") return setError(t("addExpense.scan.cameraOff"));
+      if (!picked?.[0]) return;
+      setScan("reading");
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { File } = require("expo-file-system") as typeof import("expo-file-system");
+      const { receipt } = await api.unwrap(
+        api.POST("/v1/trips/{tripId}/expenses/receipt", {
+          params: { path: { tripId: id } },
+          body: { jpegBase64: await new File(picked[0]).base64() },
+        }),
+      );
+      if (!receipt) {
+        setScan("open");
+        return setError(t("addExpense.scan.unreadable"));
+      }
+      const { currency: code, amountMinor } = receipt.total;
+      if (options.includes(code)) setCurrencyPick(code);
+      else {
+        setCurrencyPick("other");
+        setOtherCode(code);
+      }
+      setAmount(minorToText(amountMinor, code));
+      if (receipt.merchant) setDescription(receipt.merchant);
+      if (receipt.category) setCategory(receipt.category);
+      if (receipt.date && days.includes(receipt.date)) setDate(receipt.date);
+      setLines(
+        receipt.items.length > 0
+          ? receipt.items.map((item) => ({ ...item, currency: code, uids: crew.map((m) => m.uid) }))
+          : undefined,
+      );
+      setScan("done");
+    } catch (e) {
+      // A plan limit opens the paywall by itself.
+      if (e instanceof ApiError && e.status === 403) return setScan("closed");
+      setScan("open");
+      setError(
+        t(
+          e instanceof NetworkError
+            ? "addExpense.errors.offline"
+            : e instanceof ApiError && e.status === 503
+              ? "addExpense.scan.unavailable"
+              : "addExpense.errors.generic",
+        ),
+      );
+    }
+  }
+
   async function save() {
     if (!trip || !chosen || !paidBy || !settlement) return;
     if (!currency) return setError(t("addExpense.errors.currency"));
@@ -149,7 +220,9 @@ export default function AddExpenseScreen() {
     if (minor === undefined) {
       return setError(t("addExpense.errors.amount", { digits: minorDigits(currency) }));
     }
-    const splitting = splitBody(shared, crew, total ?? 0, settlement);
+    const splitting = lines
+      ? itemsBody(lines, total ?? 0)
+      : splitBody(shared, crew, total ?? 0, settlement);
     if (!splitting) {
       return setError(
         t(shared.method === "exact" ? "addExpense.errors.exact" : "addExpense.errors.sharers"),
@@ -206,6 +279,48 @@ export default function AddExpenseScreen() {
           scene="coins"
         />
 
+        {trip && currency ? (
+          <View style={{ gap: 8 }}>
+            <ListGroup>
+              <ListRow
+                icon="camera"
+                tint={colors.gold}
+                label={t("addExpense.scan.open")}
+                detail={t(
+                  scan === "reading"
+                    ? "addExpense.scan.reading"
+                    : scan === "done"
+                      ? "addExpense.scan.done"
+                      : "addExpense.scan.hint",
+                )}
+                loading={scan === "reading"}
+                selected={scan === "done"}
+                onPress={() => scanning.run(() => setScan(scan === "open" ? "closed" : "open"))}
+              />
+              {scan === "open" ? (
+                <ListRow
+                  icon="camera"
+                  label={t("addExpense.scan.camera")}
+                  onPress={() => void readReceipt(true)}
+                />
+              ) : null}
+              {scan === "open" ? (
+                <ListRow
+                  icon="film"
+                  label={t("addExpense.scan.pick")}
+                  onPress={() => void readReceipt(false)}
+                />
+              ) : null}
+            </ListGroup>
+            {scan === "open" ? <Text variant="caption">{t("addExpense.scan.privacy")}</Text> : null}
+            {scan === "open" && error ? (
+              <Text color="vermilion" accessibilityLiveRegion="polite">
+                {error}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
         <View style={{ gap: 2 }}>
           <Text variant="caption" style={{ textAlign: "center" }}>
             {t("addExpense.amount")}
@@ -234,7 +349,7 @@ export default function AddExpenseScreen() {
                   minHeight: 44,
                   paddingHorizontal: 14,
                   borderRadius: radius.button,
-                  backgroundColor: colors.white,
+                  backgroundColor: colors.surface,
                 }}
               >
                 <Text variant="bodyStrong">{currency}</Text>
@@ -370,7 +485,17 @@ export default function AddExpenseScreen() {
               : []),
           ]}
         />
-        {crew.length > 1 && settlement ? (
+        {crew.length > 1 && settlement && lines ? (
+          <ReceiptItems
+            lines={lines}
+            onChange={setLines}
+            crew={crew}
+            who={who}
+            total={total}
+            currency={settlement}
+            locale={locale}
+          />
+        ) : crew.length > 1 && settlement ? (
           <SplitCard
             crew={crew}
             who={who}
@@ -381,7 +506,7 @@ export default function AddExpenseScreen() {
             locale={locale}
           />
         ) : null}
-        {error ? (
+        {error && scan !== "open" ? (
           <Text color="vermilion" accessibilityLiveRegion="polite">
             {error}
           </Text>

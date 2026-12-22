@@ -93,7 +93,7 @@ export function InviteCard({
                 padding: 12,
                 borderRadius: 16,
                 borderWidth: 2,
-                borderColor: r === role ? colors.gold : "rgba(255,255,255,0.3)",
+                borderColor: r === role ? colors.goldBright : "rgba(255,255,255,0.3)",
               }}
             >
               <Text variant="bodyStrong" color="white">

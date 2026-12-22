@@ -655,6 +655,37 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/offline-maps:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listOfflineMaps
+      tags: [plans]
+      summary: Maps of the trip's cities to keep on the phone
+      description: |
+        One file per city, made by infra/scripts/render-offline-maps.py, which
+        says how to read it. Cities without a map are left out. Any member;
+        `limit_reached` with `offlineMaps` when the plan does not include it. The
+        maps must be shown with "© OpenStreetMap contributors".
+      responses:
+        "200":
+          description: The maps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineMapList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/trips/{tripId}/stays/links:
     parameters:
       - name: tripId
@@ -1300,6 +1331,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Expense"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/expenses/receipt:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: scanReceipt
+      tags: [expenses]
+      summary: Read a photo of a receipt
+      description: |
+        Reads the total, currency, day and lines of a receipt so the app can
+        fill in an expense for the person to check. Nothing is saved and the
+        photo is not kept. The photo is treated as data, never as
+        instructions. `receipt` is left out when the photo holds no receipt
+        with a readable total. Owners and editors only. A Plus feature: 403
+        `limit_reached` with the feature `receiptScans` otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jpegBase64]
+              properties:
+                jpegBase64:
+                  type: string
+                  description: A photo of the receipt as a JPEG up to 4 MB, base64 encoded.
+      responses:
+        "200":
+          description: What the receipt says.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipt:
+                    $ref: "#/components/schemas/Receipt"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3744,6 +3824,31 @@ components:
           type: string
           enum: [device, confirmed]
           description: "`device` when guessed from the phone, `confirmed` once the person chose."
+    PlanFeature:
+      type: string
+      description: |
+        Something a plan can limit. `GET /v1/me/entitlements` answers one decision for each. On an
+        error it is only there for `limit_reached`, and names the feature that is at its limit.
+      enum:
+        - askDrafts
+        - bestOrder
+        - darkMode
+        - dataExport
+        - files
+        - forwardedBookings
+        - gmailImport
+        - joinTrip
+        - journalPhotos
+        - liveCrewMap
+        - meetPoints
+        - multiCurrency
+        - offlineMaps
+        - offlinePlan
+        - recapSeconds
+        - receiptScans
+        - settleUp
+        - topPicks
+        - upcomingTrips
     EntitlementDecision:
       type: object
       required: [allowed, limit, used, needsPlus, readOnly]
@@ -4969,6 +5074,37 @@ components:
                 type: integer
                 format: int64
                 description: Ignored for equal. Settlement minor units for exact, basis points (10000 is 100%) for percent, a weight for shares.
+    Receipt:
+      type: object
+      required: [total, items]
+      properties:
+        merchant:
+          type: string
+        date:
+          type: string
+          description: Calendar date, YYYY-MM-DD.
+        category:
+          type: string
+          enum: [food, transport, stay, activity, shopping, other]
+        total:
+          $ref: "#/components/schemas/Money"
+        items:
+          type: array
+          description: |
+            The things bought, in the currency of the total. They rarely add up
+            to it: tax, service, tips and discounts are not lines here.
+          items:
+            $ref: "#/components/schemas/ReceiptItem"
+    ReceiptItem:
+      type: object
+      required: [name, amountMinor]
+      properties:
+        name:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+          description: For the whole line, in minor units.
     ExpenseShare:
       type: object
       required: [uid, amountMinor]
@@ -5229,6 +5365,32 @@ components:
           description: Send every one of these headers with the upload, exactly.
           additionalProperties:
             type: string
+        expiresAt:
+          type: string
+          format: date-time
+    OfflineMapList:
+      type: object
+      required: [maps]
+      properties:
+        maps:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineMap"
+    OfflineMap:
+      type: object
+      required: [cityId, name, size, url, expiresAt]
+      properties:
+        cityId:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: Bytes.
+        url:
+          type: string
+          description: Signed link to the file. Works until expiresAt.
         expiresAt:
           type: string
           format: date-time
@@ -6147,8 +6309,7 @@ components:
           type: string
           description: Same value as the `X-Request-Id` response header. Quote it in bug reports. Callers may send their own `X-Request-Id` (1 to 64 characters from letters, digits, `-`, `_`, `.`); otherwise the server makes one.
         feature:
-          type: string
-          description: Only on `limit_reached`. The plan feature that is at its limit, for example `bestOrder`.
+          $ref: "#/components/schemas/PlanFeature"
         fieldErrors:
           type: array
           items:

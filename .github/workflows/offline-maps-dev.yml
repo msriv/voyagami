@@ -1,0 +1,68 @@
+name: Offline maps (dev)
+
+# Draws the offline map of each city from OpenStreetMap data and keeps it in the
+# dev bucket (VOY-64). Run by hand; streets change slowly. Drawing runs without
+# any access to our cloud, because it uses other people's images,
+# so it can be tried from a branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cities:
+        description: "City IDs with spaces between, such as: hanoi hoi-an. Empty means every built-in city."
+        required: false
+        default: ""
+
+concurrency:
+  group: offline-maps-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  draw:
+    name: Draw
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - name: Draw
+        env:
+          CITIES: ${{ inputs.cities }}
+        run: |
+          (cd services/api && go run ./cmd/places-import --list) |
+            awk -v want=" $CITIES " 'want ~ /^ *$/ || index(want, " " $1 " ")' |
+            python3 infra/scripts/render-offline-maps.py packs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packs
+          path: packs
+          retention-days: 7
+          if-no-files-found: error
+
+  store:
+    name: Store
+    needs: draw
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packs
+          path: packs
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: infra/scripts/store-offline-maps-dev.sh packs

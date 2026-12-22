@@ -23,6 +23,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/otp"
 	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/rates"
+	"github.com/msriv/voyagami/services/api/internal/receipt"
 	"github.com/msriv/voyagami/services/api/internal/repo/firestorerepo"
 	"github.com/msriv/voyagami/services/api/internal/server"
 	"github.com/msriv/voyagami/services/api/internal/signin"
@@ -172,7 +173,9 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	if cfg.VertexLocation != "" && cfg.GCPProject != "" {
 		deps.options = append(deps.options, server.WithAsk(ask.Vertex{Client: &vertex.Client{
 			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel, HTTP: &http.Client{Timeout: 40 * time.Second},
-		}}, firestorerepo.NewEntitlements(client)))
+		}}, firestorerepo.NewEntitlements(client)), server.WithReceipts(receipt.Gemini{Client: &vertex.Client{
+			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel, HTTP: &http.Client{Timeout: 40 * time.Second},
+		}}))
 	}
 	photon := places.Photon{URL: cfg.PhotonURL}
 	deps.options = append(deps.options, server.WithPlaces(places.OwnFirst{Own: firestorerepo.NewCatalog(client), Rest: photon}), server.WithDestinationSearch(photon))
@@ -180,6 +183,11 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 		logger.Warn("new cities are not loaded, and no next places suggested", "reason", err)
 	} else {
 		deps.options = append(deps.options, server.WithCityLoads(loader, cfg.JobsSecret), suggestions)
+	}
+	if video, err := recapVideoOptions(ctx, cfg, logger, client, trips, devices); err != nil {
+		logger.Warn("recap videos are off", "reason", err)
+	} else {
+		deps.options = append(deps.options, video...)
 	}
 	if cfg.Env != "dev" {
 		logger.Warn("no SMS provider for this environment yet, so phone sign-in is off")
@@ -192,6 +200,9 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	}
 	sms := otp.NewLimited(stub, otp.DefaultLimits)
 	svc := signin.NewService(sms, firestorerepo.NewAccounts(client), firestorerepo.NewSessions(client), keys)
-	deps.options = append(deps.options, server.WithSignIn(devPlanSignIn{svc, firestorerepo.NewEntitlements(client)}))
+	deps.options = append(deps.options, server.WithSignIn(devPeopleSignIn{
+		Service: svc, accounts: svc, plans: firestorerepo.NewEntitlements(client),
+		users: users, trips: trips, stops: firestorerepo.NewStops(client),
+	}))
 	return deps, nil
 }
