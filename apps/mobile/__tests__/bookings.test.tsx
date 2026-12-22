@@ -1,7 +1,24 @@
+import { Linking } from "react-native";
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
 import { turn } from "../test-utils/wheel";
+
+const mockUpload = jest.fn();
+jest.mock("expo-file-system", () => ({
+  UploadType: { BINARY_CONTENT: 0 },
+  File: class {
+    static pickFileAsync = () =>
+      Promise.resolve({
+        canceled: false,
+        result: { uri: "file:///t.pdf", name: "ticket.pdf", size: 5000 },
+      });
+    upload = (...a: unknown[]) => {
+      mockUpload(...a);
+      return Promise.resolve({ status: 200 });
+    };
+  },
+}));
 
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -91,6 +108,86 @@ describe("Bookings", () => {
       expect(calls.some((c) => c.key === "DELETE /v1/trips/t1/bookings/b1")).toBe(true),
     );
     await waitFor(() => expect(screen.queryByText("VN 123")).toBeNull());
+  });
+});
+
+describe("Tickets on a booking", () => {
+  const files = "/v1/trips/t1/bookings/b1/files";
+  const booking = { id: "b1", kind: "train", title: "Night train" };
+  const ticket = {
+    id: "f1",
+    name: "ticket.pdf",
+    contentType: "application/pdf",
+    size: 5000,
+    createdBy: "u1",
+    createdAt: "2026-12-22T10:00:00Z",
+  };
+  const openBooking = async () => {
+    await renderRouter(routes, { initialUrl: "/trips/t1/bookings" });
+    await fireEvent.press(await screen.findByRole("button", { name: /^Train, Night train/ }));
+  };
+  const addPdf = async () => {
+    await fireEvent.press(await screen.findByRole("button", { name: "Add a ticket or pass" }));
+    await fireEvent.press(screen.getByRole("button", { name: "A PDF" }));
+  };
+
+  it("uploads a PDF to its signed link and lists it, then deletes it", async () => {
+    const calls = mockApi({
+      ...base("owner", [booking]),
+      [`GET ${files}`]: () => json(200, { files: [] }),
+      [`POST ${files}`]: () =>
+        json(201, {
+          fileId: "f1",
+          url: "https://upload.test/f1",
+          method: "PUT",
+          headers: { "Content-Type": "application/pdf" },
+          expiresAt: "2099-01-01T00:00:00Z",
+        }),
+      [`POST ${files}/f1/done`]: () => json(200, ticket),
+      [`GET ${files}/f1/download`]: () =>
+        json(200, { url: "https://download.test/f1", expiresAt: "2099-01-01T00:00:00Z" }),
+      [`DELETE ${files}/f1`]: () => json(204),
+    });
+    const browser = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await openBooking();
+    await addPdf();
+    await fireEvent.press(await screen.findByRole("button", { name: /^ticket\.pdf/ }));
+    expect(calls.find((c) => c.key === `POST ${files}`)?.body).toEqual({
+      name: "ticket.pdf",
+      contentType: "application/pdf",
+      size: 5000,
+    });
+    expect(mockUpload).toHaveBeenCalledWith(
+      "https://upload.test/f1",
+      expect.objectContaining({ headers: { "Content-Type": "application/pdf" } }),
+    );
+    await waitFor(() => expect(browser).toHaveBeenCalledWith("https://download.test/f1"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Delete this file" }));
+    await waitFor(() => expect(screen.queryByText("ticket.pdf")).toBeNull());
+  });
+
+  it("opens the paywall when the trip has its three files", async () => {
+    mockApi({
+      ...base("owner", [booking]),
+      [`GET ${files}`]: () => json(200, { files: [ticket] }),
+      [`POST ${files}`]: () => json(403, { code: "limit_reached", message: "x", feature: "files" }),
+    });
+    await openBooking();
+    await addPdf();
+    expect(
+      await screen.findByText("Keep more files with the trip", {}, { timeout: 5000 }),
+    ).toBeTruthy();
+  });
+
+  it("lets a viewer open files but not add or delete anything", async () => {
+    mockApi({
+      ...base("viewer", [booking]),
+      [`GET ${files}`]: () => json(200, { files: [ticket] }),
+    });
+    await openBooking();
+    expect(await screen.findByText("ticket.pdf")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add a ticket or pass" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete this booking" })).toBeNull();
   });
 });
 

@@ -18,7 +18,7 @@ Every limit is checked on the server by the entitlements service. The app only r
 - **Recap length** (`recapSeconds`): Free recaps are capped at 30 seconds and carry the watermark. Plus on anyone in the crew, or a Trip Pass, gives full length with no watermark. The recap renderer asks `Service.Recap(user, trip)` for `{ MaxSeconds, Watermark }`. In `GET .../entitlements` the feature's `limit` is the seconds (`-1` for no cap) and `used` is always 0.
 - **Offline maps**: closed on Free, open with the person's own Plus (a crew member's Plus does not open them). The check already existed; the feature ships in P2.
 
-Files and journal photos are limited when their endpoints arrive (signed uploads, photo pipeline). The checks already exist in the entitlements service (`files`, `journalPhotos`: 3 files and 30 photos per trip on Free).
+**Files** (`files`): 3 per trip on Free, over all its bookings. A deleted file gives its place back. **Journal photos** (`journalPhotos`): 30 per trip on Free.
 
 Top picks (`GET /v1/trips/{id}/recommendations`) belong to the person: their own Plus or a Trip Pass on the trip shows the full list; a crew member's Plus does not.
 

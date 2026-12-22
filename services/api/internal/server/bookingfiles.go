@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 )
@@ -101,6 +102,11 @@ func (h *handlers) StartBookingFileUpload(ctx context.Context, req api.StartBook
 	case api.ForbiddenJSONResponse:
 		return api.StartBookingFileUpload403JSONResponse{ForbiddenJSONResponse: d}, nil
 	}
+	if over, err := h.overLimit(ctx, uid, req.TripId, entitlements.Files, msgFilesLimit); err != nil {
+		return nil, err
+	} else if over != nil {
+		return api.StartBookingFileUpload403JSONResponse{ForbiddenJSONResponse: api.ForbiddenJSONResponse(*over)}, nil
+	}
 	existing, err := h.bookingFiles.List(ctx, req.TripId, req.BookingId)
 	if err != nil {
 		return nil, err
@@ -138,7 +144,7 @@ func (h *handlers) FinishBookingFileUpload(ctx context.Context, req api.FinishBo
 	if h.bookingFilesOff() {
 		return api.FinishBookingFileUpload503JSONResponse{UnavailableJSONResponse: api.UnavailableJSONResponse(errBody(ctx, codeUnavailable, msgNoFiles))}, nil
 	}
-	_, deny, err := h.fileAccess(ctx, "FinishBookingFileUpload", req.TripId, req.BookingId, true)
+	uid, deny, err := h.fileAccess(ctx, "FinishBookingFileUpload", req.TripId, req.BookingId, true)
 	if err != nil {
 		return nil, err
 	}
@@ -171,8 +177,20 @@ func (h *handlers) FinishBookingFileUpload(ctx context.Context, req api.FinishBo
 		}
 		return api.FinishBookingFileUpload400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "The uploaded file is not the size or type that was declared, so it was removed.")}, nil
 	}
+	// Asked again here, because several uploads can start while there is room for one.
+	if over, err := h.overLimit(ctx, uid, req.TripId, entitlements.Files, msgFilesLimit); err != nil {
+		return nil, err
+	} else if over != nil {
+		if err := h.removeBookingFile(ctx, req.TripId, f); err != nil {
+			return nil, err
+		}
+		return api.FinishBookingFileUpload403JSONResponse{ForbiddenJSONResponse: api.ForbiddenJSONResponse(*over)}, nil
+	}
 	f, err = h.bookingFiles.MarkReady(ctx, req.TripId, req.BookingId, req.FileId)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.countUsage(ctx, req.TripId, model.UsageFiles, 1); err != nil {
 		return nil, err
 	}
 	return api.FinishBookingFileUpload200JSONResponse(bookingFileFrom(f)), nil
@@ -238,7 +256,13 @@ func (h *handlers) removeBookingFile(ctx context.Context, tripID string, f model
 	if err := h.media.Delete(ctx, f.Object(tripID)); err != nil {
 		return err
 	}
-	return h.bookingFiles.Delete(ctx, tripID, f.BookingID, f.ID)
+	if err := h.bookingFiles.Delete(ctx, tripID, f.BookingID, f.ID); err != nil {
+		return err
+	}
+	if !f.Ready { // only finished uploads were counted
+		return nil
+	}
+	return h.countUsage(ctx, tripID, model.UsageFiles, -1)
 }
 
 // deleteAllBookingFiles removes every file of a booking that is being deleted.
