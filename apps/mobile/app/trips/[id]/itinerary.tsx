@@ -15,8 +15,10 @@ import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { daysInRange, isoToDate } from "@/trips/dates";
 import { BestOrder } from "@/trips/BestOrder";
+import { DayMap, PLAN_OVERLAP } from "@/trips/DayMap";
 import { DraggableStop } from "@/trips/DraggableStop";
 import { kindIcon } from "@/trips/kindIcons";
+import { StopNumber } from "@/trips/PlanMap";
 import { displayTime, isValidTime, planMove, stopsOn, type Move, type Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
 import {
@@ -30,7 +32,6 @@ import {
   ListGroup,
   ListRow,
   RouteLine,
-  ScreenHeader,
   Sheet,
   Text,
   useLargeText,
@@ -217,139 +218,161 @@ export default function ItineraryScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: FAB_SPACE, gap: 16 }}>
-        <ScreenHeader
-          title={t("itinerary.title")}
-          subtitle={trip.title}
-          backLabel={t("itinerary.back")}
+      <ScrollView>
+        <DayMap
+          stops={stops}
+          date={current}
           onBack={() => router.back()}
-          scene="road"
+          onOpen={() => router.push(`/trips/${id}/map`)}
         />
+        <View
+          style={{
+            marginTop: -PLAN_OVERLAP,
+            borderTopLeftRadius: radius.sheetTop,
+            borderTopRightRadius: radius.sheetTop,
+            backgroundColor: colors.washi,
+            padding: 20,
+            paddingBottom: FAB_SPACE,
+            gap: 16,
+          }}
+        >
+          <View>
+            <Text variant="title" heading>
+              {t("itinerary.title")}
+            </Text>
+            <Text variant="caption">{trip.title}</Text>
+          </View>
 
-        {days.length === 0 ? (
-          <Text>{t("itinerary.noDates")}</Text>
-        ) : (
-          <>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              accessibilityLabel={t("itinerary.daysLabel")}
-              contentContainerStyle={{ gap: 8 }}
-            >
-              {days.map((d, i) => (
-                <Chip
-                  key={d}
-                  label={t("itinerary.dayTab", {
-                    n: i + 1,
-                    date: formatDate(isoToDate(d), locale, { timeZone: "UTC" }),
-                  })}
-                  selected={d === current}
-                  onPress={() => setDay(d)}
-                />
-              ))}
-            </ScrollView>
+          {days.length === 0 ? (
+            <Text>{t("itinerary.noDates")}</Text>
+          ) : (
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                accessibilityLabel={t("itinerary.daysLabel")}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {days.map((d, i) => (
+                  <Chip
+                    key={d}
+                    label={t("itinerary.dayTab", {
+                      n: i + 1,
+                      date: formatDate(isoToDate(d), locale, { timeZone: "UTC" }),
+                    })}
+                    selected={d === current}
+                    onPress={() => setDay(d)}
+                  />
+                ))}
+              </ScrollView>
 
-            {todays.length === 0 ? (
-              <Text color="muted">
-                {t(canEdit ? "itinerary.emptyDay" : "itinerary.emptyDayViewer")}
-              </Text>
-            ) : null}
-            <View>
-              {todays.map((s, i) => {
-                const placeName = s.place.name ?? "";
-                const when = s.startLocal ? displayTime(s.startLocal, locale) : "";
-                return (
-                  <Fragment key={s.id}>
-                    {i > 0 ? (
-                      <View style={{ paddingLeft: 34 }}>
-                        <RouteLine />
-                      </View>
-                    ) : null}
-                    <DraggableStop
-                      enabled={canEdit}
-                      label={t("itinerary.dragHandle", { name: placeName })}
-                      onDrop={(rows) =>
-                        void move(s, {
-                          kind: "to",
-                          index: todays.findIndex((x) => x.id === s.id) + rows,
-                        })
-                      }
-                    >
-                      <Card
-                        style={{
-                          flexDirection: large ? "column" : "row",
-                          alignItems: large ? "flex-end" : "center",
-                          gap: 6,
-                          padding: 10,
-                        }}
+              {todays.length === 0 ? (
+                <Text color="muted">
+                  {t(canEdit ? "itinerary.emptyDay" : "itinerary.emptyDayViewer")}
+                </Text>
+              ) : null}
+              <View>
+                {todays.map((s, i) => {
+                  const placeName = s.place.name ?? "";
+                  const when = s.startLocal ? displayTime(s.startLocal, locale) : "";
+                  return (
+                    <Fragment key={s.id}>
+                      {i > 0 ? (
+                        <View style={{ paddingLeft: 34 }}>
+                          <RouteLine />
+                        </View>
+                      ) : null}
+                      <DraggableStop
+                        enabled={canEdit}
+                        label={t("itinerary.dragHandle", { name: placeName })}
+                        onDrop={(rows) =>
+                          void move(s, {
+                            kind: "to",
+                            index: todays.findIndex((x) => x.id === s.id) + rows,
+                          })
+                        }
                       >
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            canEdit
-                              ? t("itinerary.editStop", { name: placeName })
-                              : when
-                                ? t("itinerary.stopLabel", { name: placeName, time: when })
-                                : t("itinerary.stopLabelNoTime", { name: placeName })
-                          }
-                          disabled={!canEdit}
-                          onPress={() => open(s)}
+                        <Card
                           style={{
-                            ...(large ? { alignSelf: "stretch" } : { flex: 1 }),
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 14,
-                            minHeight: hitArea.min,
+                            flexDirection: large ? "column" : "row",
+                            alignItems: large ? "flex-end" : "center",
+                            gap: 6,
+                            padding: 10,
                           }}
                         >
-                          <PhotoStamp
-                            photo={s.place.photo}
-                            icon={kindIcon(s.place.category, "pin")}
-                            tint={i % 2 ? colors.gold : colors.matcha}
-                            size={76}
-                            tilt={i % 2 ? 3 : -3}
-                          />
-                          <View style={{ flex: 1, gap: 2 }}>
-                            <Text variant="bodyStrong">{placeName}</Text>
-                            {when ? <Text variant="caption">{when}</Text> : null}
-                            {s.durationMin ? (
-                              <Text variant="caption">
-                                {t("itinerary.minutes", { count: s.durationMin })}
-                              </Text>
-                            ) : null}
-                            {s.note ? <Text color="muted">{s.note}</Text> : null}
-                          </View>
-                        </Pressable>
-                        <IconButton
-                          accessibilityLabel={t("itinerary.comments", { name: placeName })}
-                          onPress={() =>
-                            router.push({
-                              pathname: "/trips/[id]/comments",
-                              params: { id, stopId: s.id, title: placeName },
-                            })
-                          }
-                        >
-                          <Icon name="chat" size={20} color={colors.indigo} />
-                        </IconButton>
-                      </Card>
-                    </DraggableStop>
-                  </Fragment>
-                );
-              })}
-            </View>
-            {canEdit && current ? (
-              <BestOrder
-                tripId={id}
-                date={current}
-                stops={stops}
-                onStops={(next) => setState({ kind: "ready", trip, stops: next })}
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                              canEdit
+                                ? t("itinerary.editStop", { name: placeName })
+                                : when
+                                  ? t("itinerary.stopLabel", { name: placeName, time: when })
+                                  : t("itinerary.stopLabelNoTime", { name: placeName })
+                            }
+                            disabled={!canEdit}
+                            onPress={() => open(s)}
+                            style={{
+                              ...(large ? { alignSelf: "stretch" } : { flex: 1 }),
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 14,
+                              minHeight: hitArea.min,
+                            }}
+                          >
+                            <View>
+                              <PhotoStamp
+                                photo={s.place.photo}
+                                icon={kindIcon(s.place.category, "pin")}
+                                tint={i % 2 ? colors.gold : colors.matcha}
+                                size={76}
+                                tilt={i % 2 ? 3 : -3}
+                              />
+                              <View style={{ position: "absolute", top: -6, left: -6 }}>
+                                <StopNumber n={i + 1} />
+                              </View>
+                            </View>
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <Text variant="bodyStrong">{placeName}</Text>
+                              {when ? <Text variant="caption">{when}</Text> : null}
+                              {s.durationMin ? (
+                                <Text variant="caption">
+                                  {t("itinerary.minutes", { count: s.durationMin })}
+                                </Text>
+                              ) : null}
+                              {s.note ? <Text color="muted">{s.note}</Text> : null}
+                            </View>
+                          </Pressable>
+                          <IconButton
+                            accessibilityLabel={t("itinerary.comments", { name: placeName })}
+                            onPress={() =>
+                              router.push({
+                                pathname: "/trips/[id]/comments",
+                                params: { id, stopId: s.id, title: placeName },
+                              })
+                            }
+                          >
+                            <Icon name="chat" size={20} color={colors.indigo} />
+                          </IconButton>
+                        </Card>
+                      </DraggableStop>
+                    </Fragment>
+                  );
+                })}
+              </View>
+              {canEdit && current ? (
+                <BestOrder
+                  tripId={id}
+                  date={current}
+                  stops={stops}
+                  onStops={(next) => setState({ kind: "ready", trip, stops: next })}
+                />
+              ) : null}
+              <PhotoCredits
+                photos={todays.map((s) => ({ name: s.place.name ?? "", photo: s.place.photo }))}
               />
-            ) : null}
-            <PhotoCredits
-              photos={todays.map((s) => ({ name: s.place.name ?? "", photo: s.place.photo }))}
-            />
-          </>
-        )}
+            </>
+          )}
+        </View>
       </ScrollView>
       {canEdit && current ? (
         <Fab

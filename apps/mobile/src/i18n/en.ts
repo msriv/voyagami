@@ -526,6 +526,8 @@ export const en = {
   itinerary: {
     title: "Itinerary",
     back: "Back to trip",
+    openMap: "Open the full map",
+    fullMap: "Full map",
     daysLabel: "Days",
     dayTab: "Day {{n}}, {{date}}",
     noDates: "Set dates for this trip to plan it day by day.",

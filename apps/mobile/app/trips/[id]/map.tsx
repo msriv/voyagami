@@ -3,7 +3,7 @@ import { getLocales } from "expo-localization";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Linking, Platform, ScrollView, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
+import MapView from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth";
@@ -12,7 +12,8 @@ import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { isoToDate } from "@/trips/dates";
 import { displayTime } from "@/trips/stops";
-import { daysWithStops, directionsUrl, mapPins } from "@/trips/mapPins";
+import { daysWithStops, directionsUrl, mapPins, regionFor } from "@/trips/mapPins";
+import { PlanPins } from "@/trips/PlanMap";
 import type { Stop } from "@/trips/stops";
 import { Button, Card, Chip, IconButton, ListGroup, ListRow, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -95,59 +96,10 @@ export default function MapScreen() {
             <MapView
               key={shown.join(",")}
               style={{ flex: 1 }}
-              {...(pins[0]
-                ? {
-                    initialRegion: {
-                      latitude: pins[0].lat,
-                      longitude: pins[0].lng,
-                      latitudeDelta: 0.1,
-                      longitudeDelta: 0.1,
-                    },
-                  }
-                : null)}
-              ref={(m) =>
-                m?.fitToCoordinates(
-                  pins.map((p) => ({ latitude: p.lat, longitude: p.lng })),
-                  { edgePadding: { top: 40, right: 40, bottom: 40, left: 40 }, animated: false },
-                )
-              }
+              userInterfaceStyle="light"
+              {...(pins.length > 0 ? { initialRegion: regionFor(pins) } : null)}
             >
-              {shown.map((d) => {
-                const line = pins.filter((p) => p.date === d);
-                return line.length > 1 ? (
-                  <Polyline
-                    key={d}
-                    coordinates={line.map((p) => ({ latitude: p.lat, longitude: p.lng }))}
-                    strokeColor={colors.indigo}
-                    strokeWidth={3}
-                  />
-                ) : null;
-              })}
-              {pins.map((p) => (
-                <Marker
-                  key={p.id}
-                  coordinate={{ latitude: p.lat, longitude: p.lng }}
-                  title={`${p.number}. ${p.name}`}
-                  onPress={() => setPicked(p.id)}
-                >
-                  <View
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: colors.vermilion,
-                      borderWidth: 2,
-                      borderColor: colors.white,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Text variant="caption" color="white" style={{ fontWeight: "800" }}>
-                      {p.number}
-                    </Text>
-                  </View>
-                </Marker>
-              ))}
+              <PlanPins pins={pins} onPick={setPicked} />
             </MapView>
           </View>
 

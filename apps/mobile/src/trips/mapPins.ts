@@ -19,12 +19,14 @@ function hasPin(s: Stop): boolean {
 }
 
 /**
- * Pins for the map, numbered by plan order within each day. Stops without a
- * pin are skipped but still count toward the number, so the map matches the list.
+ * Pins for the map, numbered 1, 2, 3 through all of `dates` in turn, so one day starts at 1 and a
+ * whole trip never has the same number twice. Stops without a pin are skipped but still count
+ * toward the number, so the map matches the plan.
  */
 export function mapPins(stops: Stop[], dates: string[]): Pin[] {
-  return dates.flatMap((date) =>
-    stopsOn(stops, date).flatMap((s, i) =>
+  return dates
+    .flatMap((date) => stopsOn(stops, date))
+    .flatMap((s, i) =>
       hasPin(s)
         ? [
             {
@@ -33,15 +35,14 @@ export function mapPins(stops: Stop[], dates: string[]): Pin[] {
               name: s.place.name ?? "",
               lat: s.place.lat as number,
               lng: s.place.lng as number,
-              date,
+              date: s.date,
               ...(s.startLocal ? { startLocal: s.startLocal } : null),
               ...(s.note ? { note: s.note } : null),
               ...(s.place.photo ? { photo: s.place.photo } : null),
             },
           ]
         : [],
-    ),
-  );
+    );
 }
 
 /** The days that have at least one stop, in order. */
@@ -55,4 +56,21 @@ export function directionsUrl(os: string, lat: number, lng: number, name: string
   if (os === "ios") return `https://maps.apple.com/?daddr=${q}&q=${encodeURIComponent(name)}`;
   if (os === "android") return `geo:0,0?q=${q}(${encodeURIComponent(name)})`;
   return `https://www.google.com/maps/dir/?api=1&destination=${q}`;
+}
+
+/** The part of the world that holds all these pins, with room around them. Needs at least one pin. */
+export function regionFor(pins: { lat: number; lng: number }[]) {
+  const span = (values: number[]) => {
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    return { middle: (low + high) / 2, delta: Math.max((high - low) * 1.5, 0.012) };
+  };
+  const lat = span(pins.map((p) => p.lat));
+  const lng = span(pins.map((p) => p.lng));
+  return {
+    latitude: lat.middle,
+    longitude: lng.middle,
+    latitudeDelta: lat.delta,
+    longitudeDelta: lng.delta,
+  };
 }
