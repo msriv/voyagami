@@ -54,3 +54,6 @@ jobs:
           # Empty until the repo variable exists; purchases are then off (VOY-188).
           EXPO_PUBLIC_REVENUECAT_API_KEY: ${{ vars.EXPO_PUBLIC_REVENUECAT_API_KEY }}
         run: eas update --branch main --message "${GITHUB_SHA::7}" --non-interactive
+      - name: Say whether View as is in the update
+        working-directory: apps/mobile
+        run: if grep -rqa 15555550105 dist; then echo "Test people included"; else echo "::warning::The update has no test people, so Profile > View as is missing"; fi
