@@ -51,6 +51,10 @@ type Importer struct {
 	Gemini *vertex.Client
 	// Lookups is how many places per city get their own photo search.
 	Lookups int
+	// SaveEarly also saves the stories before the photos, which can take ten
+	// minutes when Wikimedia is slow. It is for new cities: a known one would
+	// be without its photos for that long.
+	SaveEarly bool
 
 	Overpass                     []string
 	Wikidata, Wikipedia, Commons string
@@ -96,7 +100,10 @@ func (im *Importer) Basics(ctx context.Context, c cities.City) error {
 			all = append(all, cand)
 		}
 	}
-	kept := choose(all)
+	return im.save(ctx, choose(all))
+}
+
+func (im *Importer) save(ctx context.Context, kept []candidate) error {
 	list := make([]model.CatalogPlace, len(kept))
 	for i, k := range kept {
 		list[i] = k.CatalogPlace
@@ -195,6 +202,11 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 		all[i].Articles = it.articles
 	}
 	kept := choose(all)
+	if im.SaveEarly {
+		if err := im.save(ctx, kept); err != nil {
+			return best, err
+		}
+	}
 
 	// Wikimedia slows down clients that ask a lot, so only the best known sights
 	// and activities are looked up one by one.

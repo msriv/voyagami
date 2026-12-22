@@ -42,7 +42,7 @@ func newCityLoader(ctx context.Context, cfg config.Config, logger *slog.Logger, 
 	}
 	catalog := firestorerepo.NewCatalog(client)
 	im := placesimport.New(catalog, bucket, self, logger)
-	im.Lookups = photoLookups
+	im.Lookups, im.SaveEarly = photoLookups, true
 	im.Gemini = &vertex.Client{Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel, HTTP: &http.Client{Timeout: time.Minute}}
 	return &cityload.Loader{
 		Store: firestorerepo.NewCityLoads(client), Finder: photon, Catalog: catalog, Importer: im,
