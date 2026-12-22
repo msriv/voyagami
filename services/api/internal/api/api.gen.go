@@ -2408,9 +2408,13 @@ type PlaceRef struct {
 
 	// Category Optional, for a pin the person dropped.
 	Category *PlaceRefCategory `json:"category,omitempty"`
-	Lat      *float64          `json:"lat,omitempty"`
-	Lng      *float64          `json:"lng,omitempty"`
-	Name     *string           `json:"name,omitempty"`
+
+	// CountryCode ISO 3166-1 alpha-2, upper case, worked out from the pin. Missing
+	// without a pin, or when the pin is far out at sea.
+	CountryCode *string  `json:"countryCode,omitempty"`
+	Lat         *float64 `json:"lat,omitempty"`
+	Lng         *float64 `json:"lng,omitempty"`
+	Name        *string  `json:"name,omitempty"`
 
 	// Photo Only when stops are listed, for a catalogue place that has one.
 	Photo   *CatalogPlacePhoto `json:"photo,omitempty"`
@@ -2424,9 +2428,12 @@ type PlaceRefCategory string
 type PlaceSearchResult struct {
 	Address  *string                    `json:"address,omitempty"`
 	Category *PlaceSearchResultCategory `json:"category,omitempty"`
-	Lat      float64                    `json:"lat"`
-	Lng      float64                    `json:"lng"`
-	Name     string                     `json:"name"`
+
+	// CountryCode ISO 3166-1 alpha-2, upper case. Missing when we can't tell.
+	CountryCode *string `json:"countryCode,omitempty"`
+	Lat         float64 `json:"lat"`
+	Lng         float64 `json:"lng"`
+	Name        string  `json:"name"`
 
 	// Photo Only for a place in our catalogue that has one.
 	Photo *CatalogPlacePhoto `json:"photo,omitempty"`

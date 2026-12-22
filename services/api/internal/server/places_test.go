@@ -38,6 +38,9 @@ func TestSearchPlaces(t *testing.T) {
 	if ph := out.Results[0].Photo; ph == nil || ph.SmallUrl != "https://x.test/pho?size=small" || ph.Attribution != "Someone" {
 		t.Errorf("photo: %s", rec.Body)
 	}
+	if c := out.Results[0].CountryCode; c == nil || *c != "VN" {
+		t.Errorf("the source named no country, so the pin should: %s", rec.Body)
+	}
 	if rec := call(h, "GET", "/v1/places/search?q=p", "owner", ""); rec.Code != 400 {
 		t.Errorf("short q: %d", rec.Code)
 	}
