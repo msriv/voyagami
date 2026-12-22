@@ -609,7 +609,7 @@ describe("Scan a receipt", () => {
     const scan = await screen.findByRole("button", { name: /^Scan a receipt/ });
     await waitFor(() => expect(calls.some((c) => c.key.endsWith("/entitlements"))).toBe(true));
     // The answer is on its way. Pressing inside waitFor would break act for later tests.
-    await act(() => new Promise<void>((done) => setTimeout(done, 100)));
+    await act(() => jest.advanceTimersByTimeAsync(100));
     await fireEvent.press(scan);
     expect(await screen.findByText("Try Plus free for 7 days")).toBeTruthy();
     expect(screen.queryByText("Take a photo")).toBeNull();
