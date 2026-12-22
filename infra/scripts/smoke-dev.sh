@@ -39,6 +39,19 @@ want "usual temperatures" 200 "$(call GET '/v1/climate?lat=21&lng=106')" |
 trip="$(want "make a trip" 201 "$(call POST /v1/trips '{"title":"Smoke test","destinations":[{"name":"Vietnam","countryCode":"VN","timeZone":"Asia/Ho_Chi_Minh"}],"dates":{"start":"2027-02-01","end":"2027-02-05"},"timeZone":"Asia/Ho_Chi_Minh","settlementCurrency":"VND"}')" | jq -r .id)"
 trap 'call DELETE "/v1/trips/$trip" >/dev/null' EXIT
 
+# The plan follows the trip's dates, and nothing is lost on the way.
+plan="$(want "plan a day" 201 "$(call POST "/v1/trips/$trip/stops" '{"date":"2027-02-02","place":{"name":"Smoke test stop","lat":21.03,"lng":105.85}}')" | jq -r .id)"
+dates() { # what, new dates, the day the stop should be on
+  want "change the dates" 200 "$(call PATCH "/v1/trips/$trip" "{\"dates\":$2}")" >/dev/null
+  want "the plan" 200 "$(call GET "/v1/trips/$trip/stops")" |
+    jq -r --arg w "$1" --arg d "$3" '[.stops[].date] | if . == [$d] then "trip \($w): the stop is on \($d)" else error("trip \($w): stops are on \(.), not \($d)") end'
+}
+dates "a week later" '{"start":"2027-02-08","end":"2027-02-12"}' 2027-02-09
+dates "shorter" '{"start":"2027-02-08","end":"2027-02-08"}' 2027-02-09
+dates "without dates" '{"flexible":{"days":5}}' 2027-02-09
+dates "with dates again" '{"start":"2027-02-01","end":"2027-02-05"}' 2027-02-02
+want "take the stop off" 204 "$(call DELETE "/v1/trips/$trip/stops/$plan")" >/dev/null
+
 for group in see eat do; do
   want "picks: $group" 200 "$(call GET "/v1/trips/$trip/recommendations?category=$group")" |
     jq -r --arg g "$group" '"picks, \($g): \(.items | length), \([.items[] | select(.place.photos | length > 0)] | length) with a photo"'
