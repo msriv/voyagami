@@ -71,6 +71,7 @@ type OpeningPeriod struct {
 type CatalogPlace struct {
 	ID          string
 	CityID      string            // the city whose import wrote it
+	CityName    string            // its English name, empty on places written before we kept it
 	Name        map[string]string // by BCP 47 language
 	Lat, Lng    float64
 	Address     string

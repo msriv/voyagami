@@ -635,7 +635,9 @@ export const en = {
     workingBody: "Looking past the famous places for the ones with a story.",
     empty: "Write a few words about what you want first.",
     nothing: "We couldn't find places that fit. Try another idea.",
-    notCovered: "We don't have places where this trip goes yet. For now Ask knows Vietnam only.",
+    notCovered:
+      "We don't have places here yet. If this trip names only a country or a region, add a city. Otherwise try again tomorrow.",
+    gathering: "We're gathering places for this trip right now. Try again in a minute or two.",
     limit: "You've used your drafts for this month.",
     error: "We couldn't deal your cards. Try again in a moment.",
     remaining_one: "{{count}} more deck this month.",
@@ -718,6 +720,7 @@ export const en = {
     loading: "Finding things to do...",
     off: "Things to do are not available yet.",
     empty: "Add a stop with a place on the map and we'll show things to do near it.",
+    gathering: "We're gathering places for this trip. They show up here in a minute or two.",
     loadError: "We couldn't load things to do.",
     retry: "Try again",
     away: "{{distance}} from your stops",
@@ -758,7 +761,8 @@ export const en = {
     loadError: "We couldn't load picks.",
     retry: "Try again",
     empty: "No picks here yet.",
-    noPosition: "Add a stop with a pin to this trip to see picks nearby.",
+    gathering: "We're gathering places for this trip. They show up here in a minute or two.",
+    noPosition: "Add a city, or a stop with a pin, to this trip to see picks nearby.",
     groups: {
       see: "See",
       eat: "Eat",

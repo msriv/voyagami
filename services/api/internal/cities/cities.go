@@ -3,6 +3,7 @@
 package cities
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/text/language"
@@ -88,6 +89,34 @@ func In(name, countryCode string) []City {
 		return out
 	}
 	return Mentioned(name)
+}
+
+// Named finds a city by its exact name or alias, whether we hold its places or not.
+func Named(name, countryCode string) (City, bool) {
+	typed := strings.Join(fold.Words(name), " ")
+	for _, c := range All {
+		for _, n := range append([]string{c.Name}, c.Aliases...) {
+			if typed != "" && c.CountryCode == countryCode && strings.Join(fold.Words(n), " ") == typed {
+				return c, true
+			}
+		}
+	}
+	return City{}, false
+}
+
+// LocalLang is the language of place names in a country, and "en" where
+// English is what the signs and the maps use.
+func LocalLang(countryCode string) string {
+	r, err := language.ParseRegion(countryCode)
+	if err != nil || slices.Contains([]string{"IN", "PH"}, countryCode) {
+		return "en"
+	}
+	tag, err := language.Compose(r)
+	if err != nil {
+		return "en"
+	}
+	base, _ := tag.Base()
+	return base.String()
 }
 
 // ByID finds a city.

@@ -44,6 +44,7 @@ func NewCatalog(client *firestore.Client) *Catalog { return &Catalog{client: cli
 
 type catalogDoc struct {
 	CityID   string            `firestore:"cityId"`
+	CityName string            `firestore:"cityName,omitempty"`
 	Name     map[string]string `firestore:"name"`
 	Location struct {
 		Lat float64 `firestore:"lat"`
@@ -108,7 +109,7 @@ type cityDoc struct {
 
 func (d catalogDoc) place(id string) model.CatalogPlace {
 	p := model.CatalogPlace{
-		ID: id, CityID: d.CityID, Name: d.Name, Lat: d.Location.Lat, Lng: d.Location.Lng, Address: d.Address.Formatted,
+		ID: id, CityID: d.CityID, CityName: d.CityName, Name: d.Name, Lat: d.Location.Lat, Lng: d.Location.Lng, Address: d.Address.Formatted,
 		Group: model.PlaceGroup(d.Group), Categories: d.Categories, CountryCode: d.CountryCode, TimeZone: d.TimeZone,
 		Rating: d.Rating, Reviews: d.Reviews, PriceLevel: d.PriceLevel, Tags: d.Tags,
 		Articles: d.Articles, Story: (*model.PlaceStory)(d.Story),
@@ -148,7 +149,7 @@ func nameTokens(names map[string]string) []string {
 
 func placeDocFrom(p model.CatalogPlace) catalogDoc {
 	d := catalogDoc{
-		CityID: p.CityID, Name: p.Name, Geohash: geohash.Encode(p.Lat, p.Lng, geohash.MaxPrecision),
+		CityID: p.CityID, CityName: p.CityName, Name: p.Name, Geohash: geohash.Encode(p.Lat, p.Lng, geohash.MaxPrecision),
 		Group: string(p.Group), Categories: p.Categories, CountryCode: p.CountryCode, TimeZone: p.TimeZone,
 		Rating: p.Rating, Reviews: p.Reviews, PriceLevel: p.PriceLevel, Tags: p.Tags, Provenance: map[string]sourceDoc{},
 		NameTokens: nameTokens(p.Name), Articles: p.Articles, Story: (*storyDoc)(p.Story),
@@ -370,14 +371,17 @@ func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]pl
 
 // whereIs is the address, or at least the city, so two places with one name can be told apart.
 func whereIs(p model.CatalogPlace) string {
-	city, ok := cities.ByID(p.CityID)
+	name := p.CityName
+	if city, ok := cities.ByID(p.CityID); ok {
+		name = city.Name
+	}
 	switch {
-	case !ok:
+	case name == "":
 		return p.Address
 	case p.Address == "":
-		return city.Name
+		return name
 	}
-	return p.Address + ", " + city.Name
+	return p.Address + ", " + name
 }
 
 // distanceMeters is the great-circle distance between two positions.

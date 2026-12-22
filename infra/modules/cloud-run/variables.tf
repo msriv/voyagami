@@ -44,7 +44,13 @@ variable "cpu" {
 
 variable "memory" {
   type    = string
-  default = "512Mi"
+  default = "1Gi" # a big city is a large answer from OpenStreetMap
+}
+
+variable "timeout" {
+  description = "How long one request may take. Loading a new city's places holds one open for minutes; the API cuts off every other one itself."
+  type        = string
+  default     = "3600s"
 }
 
 variable "env" {

@@ -3948,6 +3948,8 @@ components:
         covered:
           type: boolean
           description: False when we hold no places where the trip goes, so no wording would help.
+        loading:
+          $ref: "#/components/schemas/PlacesLoading"
     FlightStatus:
       type: object
       required: [state]
@@ -4032,6 +4034,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Experience"
+        loading:
+          $ref: "#/components/schemas/PlacesLoading"
+    PlacesLoading:
+      type: boolean
+      description: |
+        True when the list is empty because we are fetching the places around
+        this trip right now. Asking again after a minute or two helps.
     RecapVideo:
       type: object
       required: [id, state, progress, maxSeconds, watermark, createdAt]
@@ -4225,6 +4234,8 @@ components:
         hasMore:
           type: boolean
           description: True when more picks exist than were returned.
+        loading:
+          $ref: "#/components/schemas/PlacesLoading"
     StampKind:
       type: string
       enum: [createTrip, inviteCrew, addPlaces, logExpense, writeJournal]
@@ -4387,6 +4398,16 @@ components:
         localCurrency:
           type: string
           description: ISO 4217, upper case. Optional.
+        lat:
+          type: number
+          format: double
+          description: |
+            Its middle, with `lng`, as the destination search gave it. Left out
+            for a country. A city whose places we do not hold yet is loaded when
+            a trip goes there.
+        lng:
+          type: number
+          format: double
     DestinationMatchList:
       type: object
       required: [destinations]

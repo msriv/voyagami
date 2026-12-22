@@ -380,7 +380,7 @@ func (im *Importer) addStories(ctx context.Context, c cities.City, all []candida
 		if !listed {
 			wd := model.PlaceSource{Source: "Wikidata", Licence: "CC0", SourceID: id, RetrievedAt: time.Now().UTC()}
 			all = append(all, candidate{wikidata: id, CatalogPlace: model.CatalogPlace{
-				ID: "wd-" + id, CityID: c.ID, Name: found[id].labels, Lat: arts[id].lat, Lng: arts[id].lng,
+				ID: "wd-" + id, CityID: c.ID, CityName: c.Name, Name: found[id].labels, Lat: arts[id].lat, Lng: arts[id].lng,
 				Group: s.group, Categories: []string{"attraction"}, CountryCode: c.CountryCode, TimeZone: c.TimeZone,
 				Tags:       tagsOf(nil, s.group, "attraction"),
 				Provenance: map[string]model.PlaceSource{"name": wd, "location": src, "group": src},

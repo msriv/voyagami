@@ -47,6 +47,8 @@ type Importer struct {
 	// Gemini writes the stories. Without it places keep the ones they have only
 	// until the next import, so set it whenever the import writes.
 	Gemini *vertex.Client
+	// Lookups is how many places per city get their own photo search.
+	Lookups int
 
 	Overpass                     []string
 	Wikidata, Wikipedia, Commons string
@@ -57,7 +59,7 @@ type Importer struct {
 // New returns an importer that uses the public servers.
 func New(store Store, files Files, photoBase string, log *slog.Logger) *Importer {
 	return &Importer{
-		Store: store, Files: files, PhotoBase: photoBase, Log: log,
+		Store: store, Files: files, PhotoBase: photoBase, Log: log, Lookups: maxLookups,
 		Overpass:  []string{"https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"},
 		Wikidata:  "https://www.wikidata.org/w/api.php",
 		Wikipedia: "https://en.wikipedia.org/w/api.php",
@@ -78,6 +80,28 @@ func (im *Importer) Run(ctx context.Context, list []cities.City) error {
 	return errors.Join(errs...)
 }
 
+// Basics saves a new city's places as OpenStreetMap has them, without photos
+// or stories, so there is something to show within a minute. Run does the rest.
+func (im *Importer) Basics(ctx context.Context, c cities.City) error {
+	elements, err := im.fetchOSM(ctx, c)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	var all []candidate
+	for _, e := range elements {
+		if cand, ok := toCandidate(e, c, now); ok {
+			all = append(all, cand)
+		}
+	}
+	kept := choose(all)
+	list := make([]model.CatalogPlace, len(kept))
+	for i, k := range kept {
+		list[i] = k.CatalogPlace
+	}
+	return im.Store.PutPlaces(ctx, list)
+}
+
 func (im *Importer) city(ctx context.Context, c cities.City) error {
 	var best model.PlacePhoto
 	var placesErr error
@@ -90,7 +114,15 @@ func (im *Importer) city(ctx context.Context, c cities.City) error {
 // destination saves the city's Explore card. best is the photo of its best
 // known place, for a city whose article has no free photo.
 func (im *Importer) destination(ctx context.Context, c cities.City, best model.PlacePhoto) error {
-	photo, err := im.cityPhoto(ctx, c)
+	if c.PhotoOf == "" && best.URL == "" { // a new city, and nobody took a free photo there
+		im.Log.Info("no city photo", "city", c.ID)
+		return nil
+	}
+	var photo model.PlacePhoto
+	err := errors.New("no landmark chosen")
+	if c.PhotoOf != "" {
+		photo, err = im.cityPhoto(ctx, c)
+	}
 	if err != nil {
 		if best.URL == "" {
 			return err
@@ -164,7 +196,7 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 
 	// Wikimedia slows down clients that ask a lot, so only the best known sights
 	// and activities are looked up one by one.
-	lookups := maxLookups
+	lookups := im.Lookups
 	for i, k := range kept {
 		if k.file != "" || lookups == 0 || (k.Group != model.GroupSee && k.Group != model.GroupDo) {
 			continue
@@ -217,7 +249,7 @@ func (im *Importer) places(ctx context.Context, c cities.City) (best model.Place
 	return best, nil
 }
 
-// maxLookups is how many places per city get their own photo search.
+// maxLookups is the usual Lookups.
 const maxLookups = 40
 
 var wikidataID = regexp.MustCompile(`^Q\d+$`)

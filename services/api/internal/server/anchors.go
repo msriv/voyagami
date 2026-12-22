@@ -54,8 +54,14 @@ func (h *handlers) tripAnchors(ctx context.Context, tripID string) ([]bestorder.
 		return nil, err
 	}
 	for _, d := range trip.Destinations {
-		for _, c := range cities.In(d.Name, d.CountryCode) {
+		in := cities.In(d.Name, d.CountryCode)
+		for _, c := range in {
 			add(c.Lat, c.Lng)
+		}
+		if c, ok := cities.Named(d.Name, d.CountryCode); ok {
+			add(c.Lat, c.Lng)
+		} else if len(in) == 0 {
+			add(d.Lat, d.Lng)
 		}
 	}
 	return out, nil
