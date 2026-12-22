@@ -13,6 +13,7 @@ import (
 
 	"github.com/msriv/voyagami/services/api/internal/ask"
 	"github.com/msriv/voyagami/services/api/internal/auth"
+	"github.com/msriv/voyagami/services/api/internal/climate"
 	"github.com/msriv/voyagami/services/api/internal/config"
 	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/export"
@@ -87,6 +88,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 			server.WithTasks(firestorerepo.NewTasks(client)),
 			server.WithExpenses(firestorerepo.NewExpenses(client)),
 			server.WithRates(rates.NewFrankfurter(logger)),
+			server.WithClimate(climate.NewNASAPower(logger)),
 			server.WithActivity(firestorerepo.NewActivity(client)),
 			server.WithSavedPlaces(firestorerepo.NewSavedPlaces(client)),
 			server.WithComments(firestorerepo.NewComments(client)),

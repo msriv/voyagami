@@ -1542,6 +1542,12 @@ type CatalogPlaceSource struct {
 	SourceId *string `json:"sourceId,omitempty"`
 }
 
+// Climate defines model for Climate.
+type Climate struct {
+	// AverageC Average temperature of each month in Celsius, January first.
+	AverageC []float64 `json:"averageC"`
+}
+
 // Comment defines model for Comment.
 type Comment struct {
 	AuthorUid  string            `json:"authorUid"`
@@ -3132,6 +3138,12 @@ type Unauthorized = Error
 // plan limit stopped the request; Plus or a Trip Pass would lift it.
 type Unavailable = Error
 
+// GetClimateParams defines parameters for GetClimate.
+type GetClimateParams struct {
+	Lat float64 `form:"lat" json:"lat"`
+	Lng float64 `form:"lng" json:"lng"`
+}
+
 // SearchDestinationsParams defines parameters for SearchDestinations.
 type SearchDestinationsParams struct {
 	Q string `form:"q" json:"q"`
@@ -3382,6 +3394,9 @@ type ServerInterface interface {
 	// SignOut End this device's session
 	// (POST /v1/auth/sign-out)
 	SignOut(w http.ResponseWriter, r *http.Request)
+	// GetClimate How warm it usually is somewhere, month by month
+	// (GET /v1/climate)
+	GetClimate(w http.ResponseWriter, r *http.Request, params GetClimateParams)
 	// ListDestinations Cities on Explore with their photos
 	// (GET /v1/destinations)
 	ListDestinations(w http.ResponseWriter, r *http.Request)
@@ -3790,6 +3805,52 @@ func (siw *ServerInterfaceWrapper) SignOut(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOut(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetClimate operation middleware
+func (siw *ServerInterfaceWrapper) GetClimate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetClimateParams
+
+	// ------------- Required query parameter "lat" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lat", r.URL.Query(), &params.Lat, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lat"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lat", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "lng" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "lng", r.URL.Query(), &params.Lng, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lng"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lng", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClimate(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7335,6 +7396,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/trips/{tripId}/journal/{date}", wrapper.PutJournalEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/journal/{date}/photos", wrapper.CreateJournalPhotos)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rates", wrapper.GetRate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/climate", wrapper.GetClimate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/places/search", wrapper.SearchPlaces)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations", wrapper.ListDestinations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/destinations/search", wrapper.SearchDestinations)
@@ -7613,6 +7675,70 @@ func (response SignOut401JSONResponse) VisitSignOutResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClimateRequestObject struct {
+	Params GetClimateParams
+}
+
+type GetClimateResponseObject interface {
+	VisitGetClimateResponse(w http.ResponseWriter) error
+}
+
+type GetClimate200JSONResponse Climate
+
+func (response GetClimate200JSONResponse) VisitGetClimateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClimate400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetClimate400JSONResponse) VisitGetClimateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClimate401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetClimate401JSONResponse) VisitGetClimateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClimate503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response GetClimate503JSONResponse) VisitGetClimateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15823,6 +15949,9 @@ type StrictServerInterface interface {
 	// SignOut End this device's session
 	// (POST /v1/auth/sign-out)
 	SignOut(ctx context.Context, request SignOutRequestObject) (SignOutResponseObject, error)
+	// GetClimate How warm it usually is somewhere, month by month
+	// (GET /v1/climate)
+	GetClimate(ctx context.Context, request GetClimateRequestObject) (GetClimateResponseObject, error)
 	// ListDestinations Cities on Explore with their photos
 	// (GET /v1/destinations)
 	ListDestinations(ctx context.Context, request ListDestinationsRequestObject) (ListDestinationsResponseObject, error)
@@ -16334,6 +16463,32 @@ func (sh *strictHandler) SignOut(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SignOutResponseObject); ok {
 		if err := validResponse.VisitSignOutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetClimate operation middleware
+func (sh *strictHandler) GetClimate(w http.ResponseWriter, r *http.Request, params GetClimateParams) {
+	var request GetClimateRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetClimate(ctx, request.(GetClimateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetClimate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetClimateResponseObject); ok {
+		if err := validResponse.VisitGetClimateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

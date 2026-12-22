@@ -73,7 +73,12 @@ describe("Itinerary", () => {
   });
 
   it("sums up the day, the way between stops, and who said something", async () => {
+    let asked = "";
     mockApi({
+      "GET /v1/climate": (r) => {
+        asked = r.url;
+        return json(200, { averageC: [16, 18, 21, 24, 28, 29, 29, 28, 27, 25, 21.3, 18] });
+      },
       ...base("owner", [
         stop("s1", "Old Quarter walk", "2099-11-20", "a"),
         stop("s2", "Egg coffee", "2099-11-20", "b", {
@@ -94,6 +99,8 @@ describe("Itinerary", () => {
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/itinerary?date=2099-11-20" });
     expect(await screen.findByText("Day 2, Nov 20")).toBeTruthy();
+    expect(await screen.findByText("Usually about 70°F in November")).toBeTruthy();
+    expect(asked).toContain("lat=21&lng=105");
     expect(screen.getByText("2 stops · about 0.9 mi · mostly walking")).toBeTruthy();
     expect(screen.getByText("About 19 min on foot")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "2 comments on Egg coffee" })).toBeTruthy();
