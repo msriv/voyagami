@@ -21,6 +21,6 @@ TOKEN=""
 want "ask for a code" 204 "$(call POST /v1/auth/otp/request "{\"phone\":\"$PHONE\"}")" >/dev/null
 TOKEN="$(want "sign in" 200 "$(call POST /v1/auth/otp/verify "{\"phone\":\"$PHONE\",\"code\":\"123456\"}")" | jq -r .accessToken)"
 
-for q in landmark%2081 ho%20chi%20minh%20city hanoi%20train%20street eiffel can%20tho shimla; do
+for q in landmark%2081 ho%20chi%20minh%20city hanoi%20train%20street eiffel eiffel%20tower can%20tho goa shimla; do
   want "search" 200 "$(call GET "/v1/places/search?q=$q")" | jq -r --arg q "$q" '"== \($q): " + ([.results[] | "\(.name) (\(.address // "")) [\(.category // "")]"] | join("; "))'
 done
