@@ -2,6 +2,7 @@ import { Linking } from "react-native";
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
+import { turn } from "../test-utils/wheel";
 
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -31,7 +32,7 @@ const item = {
 };
 
 describe("Things to do", () => {
-  it("opens a partner and counts the tap, and adds the place at the typed time", async () => {
+  it("opens a partner and counts the tap, and adds the place at the picked time", async () => {
     const open = jest.spyOn(Linking, "openURL").mockResolvedValue();
     const calls = mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),
@@ -52,16 +53,15 @@ describe("Things to do", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: "Add Water puppet show to itinerary" }),
     );
-    await fireEvent.changeText(screen.getByLabelText("Start time (24-hour, like 14:30)"), "25:99");
-    await fireEvent.press(screen.getByRole("button", { name: "Add to day 1" }));
-    expect(await screen.findByText(/Use a 24-hour time/)).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Start time (24-hour, like 14:30)"), "19:30");
+    await fireEvent.press(screen.getByRole("button", { name: "Start: Any time" }));
+    await turn("Hour");
+    await turn("Minute");
     await fireEvent.press(screen.getByRole("button", { name: "Add to day 1" }));
     expect(await screen.findByText("Added Water puppet show to your trip.")).toBeTruthy();
     expect(calls.find((c) => c.key === "POST /v1/trips/t1/stops")?.body).toEqual({
       date: "2026-12-01",
       place: { placeId: "p1" },
-      startLocal: "19:30",
+      startLocal: "10:05",
     });
   });
 

@@ -64,6 +64,6 @@ func run(ctx context.Context, ids []string) error {
 	defer func() { _ = bucket.Close() }()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	im := placesimport.New(firestorerepo.NewCatalog(client), bucket, base, log)
-	im.Gemini = &vertex.Client{Project: project, Location: location, Model: os.Getenv("VERTEX_MODEL"), HTTP: &http.Client{Timeout: 2 * time.Minute}}
+	im.Gemini = &vertex.Client{Project: project, Location: location, Model: os.Getenv("VERTEX_MODEL"), HTTP: &http.Client{Timeout: time.Minute}}
 	return im.Run(ctx, list)
 }
