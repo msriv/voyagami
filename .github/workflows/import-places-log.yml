@@ -29,7 +29,7 @@ jobs:
           --project voyagami-dev-512208 --freshness 3h --order asc --limit 1000
           --format 'value(timestamp,labels."run.googleapis.com/execution_name",jsonPayload,textPayload)'
       - run: >-
-          gcloud logging read 'resource.type=cloud_run_revision AND textPayload:"ask draft requestId"'
+          gcloud logging read 'resource.type=cloud_run_revision AND textPayload:"ask draft"'
           --project voyagami-dev-512208 --freshness 3h --order asc --limit 100
           --format 'value(textPayload)'
       - run: >-
