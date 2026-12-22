@@ -379,9 +379,13 @@ func (c *Catalog) Search(ctx context.Context, q string, near *places.Near) ([]pl
 	slices.SortStableFunc(found, func(a, b match) int { return cmp.Or(b.whole-a.whole, cmp.Compare(a.order, b.order)) })
 	out := make([]places.Result, 0, len(found))
 	for _, m := range found[:min(places.MaxResults, len(found))] {
-		out = append(out, places.Result{
+		r := places.Result{
 			PlaceID: m.p.ID, Name: m.p.DisplayName("en"), Address: whereIs(m.p), Lat: m.p.Lat, Lng: m.p.Lng, Category: m.p.Group.StopCategory(),
-		})
+		}
+		if len(m.p.Photos) > 0 {
+			r.Photo = &m.p.Photos[0]
+		}
+		out = append(out, r)
 	}
 	return out, nil
 }

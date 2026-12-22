@@ -2297,6 +2297,9 @@ type PlaceSearchResult struct {
 	Lng      float64                    `json:"lng"`
 	Name     string                     `json:"name"`
 
+	// Photo Only for a place in our catalogue that has one.
+	Photo *CatalogPlacePhoto `json:"photo,omitempty"`
+
 	// PlaceId Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo.
 	PlaceId *string `json:"placeId,omitempty"`
 }
