@@ -178,6 +178,12 @@ func TestCatalogSearch(t *testing.T) {
 	if got := names("wvu", nil); got != "Wvu|Wvuts" {
 		t.Errorf("whole word first: %q", got)
 	}
+	if err := s.PutPlaces(ctx, []model.CatalogPlace{put("s-5", "Thành phố Rqpo", "Rqpo Museum", -20, true), put("s-6", "Quán Rqpo", "Pho Rqpo", -20, false)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := names("pho rqpo", nil); got != "Pho Rqpo|Rqpo Museum" {
+		t.Errorf("the shown name before the local one: %q", got)
+	}
 	if got := names("!!", nil); got != "" {
 		t.Errorf("no words: %q", got)
 	}
