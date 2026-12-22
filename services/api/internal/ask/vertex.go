@@ -3,10 +3,14 @@ package ask
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/vertex"
 )
@@ -67,7 +71,62 @@ func (v Vertex) Draft(ctx context.Context, in Input) ([]Day, Usage, error) {
 	}
 	text := fmt.Sprintf("<language>%s</language>\n<places>\n%s\n</places>\n<trip>%s</trip>\n<request>\n%s\n</request>",
 		in.Lang, list, trip, strings.ReplaceAll(in.Prompt, "</request>", ""))
-	var days []Day
-	u, err := v.JSON(ctx, systemPrompt, []any{vertex.Text(text)}, schema, &days)
-	return days, Usage{InputTokens: u.Input, OutputTokens: u.Output}, err
+	return v.firstAnswer(ctx, text)
+}
+
+// Gemini answers in 4 to 9 seconds. Now and then a call hangs and never comes
+// back, so a slow one is asked again next to it, and the first answer counts.
+const (
+	tries  = 3
+	giveUp = 26 * time.Second // inside the API's 30 seconds, so the app gets a proper answer
+)
+
+var askAgain = 9 * time.Second // changed in tests
+
+func (v Vertex) firstAnswer(ctx context.Context, text string) ([]Day, Usage, error) {
+	ctx, cancel := context.WithTimeout(ctx, giveUp)
+	defer cancel()
+	type answer struct {
+		days []Day
+		u    vertex.Usage
+		err  error
+	}
+	answers := make(chan answer, tries)
+	try := func(c vertex.Client) {
+		var a answer
+		a.u, a.err = c.JSON(ctx, systemPrompt, []any{vertex.Text(text)}, schema, &a.days)
+		answers <- a
+	}
+	started, ended := 1, 0
+	go try(*v.Client)
+	again := func(why string) {
+		if started == tries {
+			return
+		}
+		started++
+		slog.Default().Warn("ask draft asked again", "try", started, "reason", why)
+		c, t := *v.Client, http.DefaultTransport.(*http.Transport).Clone()
+		t.DisableKeepAlives = true // a connection of its own, in case the old one is dead
+		c.HTTP = &http.Client{Transport: t}
+		go try(c)
+	}
+	slow := time.NewTicker(askAgain)
+	defer slow.Stop()
+	for {
+		select {
+		case a := <-answers:
+			ended++
+			if a.err == nil || errors.Is(a.err, vertex.ErrBlocked) || ctx.Err() != nil {
+				return a.days, Usage{InputTokens: a.u.Input, OutputTokens: a.u.Output}, a.err
+			}
+			again(a.err.Error())
+			if ended == started {
+				return nil, Usage{InputTokens: a.u.Input, OutputTokens: a.u.Output}, a.err
+			}
+		case <-slow.C:
+			again("slow")
+		case <-ctx.Done():
+			return nil, Usage{}, fmt.Errorf("no answer to %d tries: %w", started, ctx.Err())
+		}
+	}
 }

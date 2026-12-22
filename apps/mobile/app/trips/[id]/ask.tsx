@@ -1,3 +1,4 @@
+import { ApiError } from "@voyagami/api-client";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -14,9 +15,9 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
-import { ScreenHeader, Text } from "@/ui";
+import { Button, ScreenHeader, Text } from "@/ui";
 
-type Step = "ideas" | "dealing" | "deck" | "finds";
+type Step = "ideas" | "dealing" | "failed" | "deck" | "finds";
 
 /**
  * Ask: tap an idea or say what you want, and get a deck of places most people miss, each with its photo,
@@ -65,8 +66,8 @@ export default function AskScreen() {
     } catch (e) {
       // A used-up limit opens the paywall by itself; only other problems need words here.
       const limit = e instanceof Error && "code" in e && e.code === "limit_reached";
-      setNote(limit ? t("ask.limit") : t("ask.error"));
-      setStep("ideas");
+      setNote(t(limit ? "ask.limit" : e instanceof ApiError ? "ask.errorBody" : "ask.offline"));
+      setStep(limit ? "ideas" : "failed");
     }
   }
 
@@ -150,6 +151,29 @@ export default function AskScreen() {
             <Text color="muted" style={{ textAlign: "center" }}>
               {t("ask.workingBody")}
             </Text>
+          </View>
+        ) : step === "failed" ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 22 }}
+          >
+            <CardFan size={170} />
+            <Text variant="display" style={{ textAlign: "center" }}>
+              {t("ask.error")}
+            </Text>
+            <Text color="muted" style={{ textAlign: "center" }}>
+              {note}
+            </Text>
+            <Button label={t("ask.retry")} fullWidth onPress={() => void ask(prompt)} />
+            <Button
+              label={t("ask.restart")}
+              variant="ghost"
+              fullWidth
+              onPress={() => {
+                setNote(undefined);
+                setStep("ideas");
+              }}
+            />
           </View>
         ) : step === "finds" ? (
           <Finds
