@@ -71,6 +71,34 @@ describe("Itinerary", () => {
     expect(screen.getByText("Nothing planned for this day yet.")).toBeTruthy();
   });
 
+  it("maps the chosen day in plan order, and opens the full map", async () => {
+    mockApi(
+      base("owner", [
+        stop("s1", "Old Quarter walk", "2099-11-19", "a"),
+        stop("s2", "Egg coffee", "2099-11-19", "b"),
+        {
+          ...stop("s3", "Dinner somewhere", "2099-11-20", "a"),
+          place: { name: "x", lat: 0, lng: 0 },
+        },
+      ]),
+    );
+    const view = await renderRouter(routes, { initialUrl: "/trips/t1/itinerary" });
+    const pins = () =>
+      screen
+        .queryAllByRole("button", { name: /^pin /, hidden: true })
+        .map((p) => p.props.accessibilityLabel);
+    await screen.findByText("Egg coffee");
+    expect(pins()).toEqual(["pin 1. Old Quarter walk", "pin 2. Egg coffee"]);
+
+    await fireEvent.press(screen.getByRole("button", { name: /^Day 2/ }));
+    expect(pins()).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Open the full map" })).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button", { name: /^Day 1/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Open the full map" }));
+    await waitFor(() => expect(view.getPathname()).toBe("/trips/t1/map"));
+  });
+
   it("opens Add a place for the chosen day", async () => {
     mockApi(base());
     const view = await renderRouter(routes, { initialUrl: "/trips/t1/itinerary" });

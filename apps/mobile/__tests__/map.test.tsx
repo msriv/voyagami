@@ -48,7 +48,10 @@ describe("Trip map", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/map" });
     expect(await screen.findByText("1. Pho Thin")).toBeTruthy();
     expect(screen.getByText("2. Hoan Kiem Lake")).toBeTruthy();
-    expect(screen.getByText("1. Temple of Literature")).toBeTruthy();
+    expect(screen.getByText("3. Temple of Literature")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "pin 3. Temple of Literature", hidden: true }),
+    ).toBeTruthy();
     await fireEvent.press(screen.getAllByRole("button", { name: /20/ })[0] as never);
     expect(screen.queryByText("1. Pho Thin")).toBeNull();
     expect(screen.getByText("1. Temple of Literature")).toBeTruthy();
