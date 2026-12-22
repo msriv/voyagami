@@ -6,11 +6,12 @@ import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { PhotoCredit, PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
 import type { Photo } from "@/photos/useCityPhotos";
-import { Card, Text, WavePattern } from "@/ui";
+import { Card, Dashes, Text, WavePattern } from "@/ui";
 import { Icon } from "@/ui/icons";
 
-import { isoToDate } from "./dates";
+import { daysBetween, isoToDate } from "./dates";
 import { countdown, type Trip } from "./summary";
+import type { TripGlance } from "./useTripGlance";
 
 export interface TripCardProps {
   trip: Trip;
@@ -20,6 +21,8 @@ export interface TripCardProps {
   featured?: boolean;
   /** Where the trip goes. Undefined while we do not know yet, null when there is none. */
   photo?: Photo | null | undefined;
+  /** What the big card says beyond the trip itself, once known. */
+  glance?: TripGlance;
   /** Tilt of the small photo stamp, in degrees. */
   tilt?: number;
 }
@@ -30,6 +33,7 @@ export function TripCard({
   today,
   featured = false,
   photo,
+  glance,
   tilt = -4,
 }: TripCardProps) {
   const { t } = useTranslation();
@@ -53,7 +57,15 @@ export function TripCard({
           ? t("home.startsToday")
           : t("home.inDays", { count: c.days })
         : undefined;
-  const label = [trip.title, places, dates, when].filter(Boolean).join(". ");
+  const travellers = glance?.travellers
+    ? t("home.travellers", { count: glance.travellers })
+    : undefined;
+  const length = start && end ? daysBetween(start, end) : 0;
+  const planned =
+    glance?.planned !== undefined && length > 0
+      ? t("home.daysPlanned", { done: glance.planned, count: length })
+      : undefined;
+  const label = [trip.title, places, dates, travellers, when, planned].filter(Boolean).join(". ");
 
   const open = () => router.push(`/trips/${trip.id}`);
   if (!featured) {
@@ -130,11 +142,13 @@ export function TripCard({
               {trip.title}
             </Text>
             <Text color="white" style={{ fontSize: 14, lineHeight: 20 }}>
-              {places}
+              {[dates, travellers].filter(Boolean).join(" · ")}
             </Text>
-            <Text color="white" style={{ fontSize: 14, lineHeight: 20 }}>
-              {dates}
-            </Text>
+            {places !== trip.title ? (
+              <Text color="white" style={{ fontSize: 14, lineHeight: 20 }}>
+                {places}
+              </Text>
+            ) : null}
           </View>
           {c.kind === "in" && c.days > 0 ? (
             <View style={{ alignItems: "flex-end" }}>
@@ -151,6 +165,34 @@ export function TripCard({
             </Text>
           ) : null}
         </View>
+        {planned ? (
+          <View style={{ paddingHorizontal: 22, paddingBottom: 20, gap: 14 }}>
+            <Dashes color="rgba(255,255,255,0.35)" />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+              <View
+                style={{
+                  flexGrow: 1,
+                  flexBasis: 120,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: "rgba(255,255,255,0.25)",
+                }}
+              >
+                <View
+                  style={{
+                    width: `${((glance?.planned ?? 0) / length) * 100}%`,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: colors.vermilion,
+                  }}
+                />
+              </View>
+              <Text variant="caption" color="white">
+                {planned}
+              </Text>
+            </View>
+          </View>
+        ) : null}
       </Pressable>
       {country ? (
         <View

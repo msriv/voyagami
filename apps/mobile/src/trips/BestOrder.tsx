@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { NetworkError } from "@voyagami/api-client";
 import type { components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
-import { Button, ListGroup, ListRow, Sheet, Text } from "@/ui";
-import { colors as tokens } from "@/theme";
+import { colors as tokens, useTheme } from "@/theme";
+import { Button, Sheet, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 import { applyOrder, stopsOn, type Stop } from "./stops";
+import { savedMinutes } from "./travel";
 import { track } from "@/analytics/track";
 
 type Suggestion = components["schemas"]["BestOrder"];
@@ -28,6 +29,7 @@ interface Props {
 export function BestOrder({ tripId, date, stops, onStops }: Props) {
   const { t } = useTranslation();
   const { api } = useAuth();
+  const { hitArea, radius } = useTheme();
   const [suggestion, setSuggestion] = useState<Suggestion | undefined>();
   const [undoTo, setUndoTo] = useState<string[] | undefined>();
   const [busy, setBusy] = useState(false);
@@ -98,17 +100,36 @@ export function BestOrder({ tripId, date, stops, onStops }: Props) {
     await setOrder(ids);
   }
 
+  const saves = savedMinutes(day);
+
   return (
     <View style={{ gap: 8 }}>
-      <ListGroup>
-        <ListRow
-          label={t("itinerary.best.button")}
-          icon="route"
-          tint={tokens.gold}
-          loading={busy}
-          onPress={() => void suggest()}
-        />
-      </ListGroup>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("itinerary.best.button")}
+        accessibilityHint={saves ? t("itinerary.best.saves", { minutes: saves }) : undefined}
+        accessibilityState={{ busy, disabled: busy }}
+        disabled={busy}
+        onPress={() => void suggest()}
+        style={{
+          alignSelf: "flex-start",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          minHeight: hitArea.min,
+          paddingHorizontal: 14,
+          borderRadius: radius.pill,
+          backgroundColor: tokens.gold,
+          opacity: busy ? 0.5 : 1,
+        }}
+      >
+        <Icon name="route" size={18} color={tokens.ink} />
+        <Text variant="caption" color="ink" style={{ flexShrink: 1, fontWeight: "800" }}>
+          {[t("itinerary.best.title"), saves ? t("itinerary.best.saves", { minutes: saves }) : ""]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+      </Pressable>
       {undoTo ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Text style={{ flex: 1 }}>{t("itinerary.best.applied")}</Text>

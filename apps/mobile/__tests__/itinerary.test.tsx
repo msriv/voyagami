@@ -72,6 +72,33 @@ describe("Itinerary", () => {
     expect(screen.getByText("Nothing planned for this day yet.")).toBeTruthy();
   });
 
+  it("sums up the day, the way between stops, and who said something", async () => {
+    mockApi({
+      ...base("owner", [
+        stop("s1", "Old Quarter walk", "2099-11-20", "a"),
+        stop("s2", "Egg coffee", "2099-11-20", "b", {
+          place: { name: "Egg coffee", lat: 21.01, lng: 105 },
+        }),
+      ]),
+      "GET /v1/trips/t1/comments": () =>
+        json(200, {
+          comments: ["c1", "c2"].map((id) => ({
+            id,
+            targetType: "stop",
+            targetId: "s2",
+            text: "x",
+            authorId: "u1",
+            createdAt: "2099-01-01T00:00:00Z",
+          })),
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/itinerary?date=2099-11-20" });
+    expect(await screen.findByText("Day 2, Nov 20")).toBeTruthy();
+    expect(screen.getByText("2 stops · about 0.9 mi · mostly walking")).toBeTruthy();
+    expect(screen.getByText("About 19 min on foot")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "2 comments on Egg coffee" })).toBeTruthy();
+  });
+
   it("maps the chosen day in plan order, and opens the full map", async () => {
     mockApi(
       base("owner", [
