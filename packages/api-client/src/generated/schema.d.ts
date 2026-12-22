@@ -752,6 +752,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trips/{tripId}/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List places saved to a trip without a day
+         * @description Newest first. Any member can read.
+         */
+        get: operations["listSavedPlaces"];
+        put?: never;
+        /**
+         * Save a place without a day
+         * @description Any member can save. A trip keeps a place once: saving it again answers
+         *     the one that is there. A trip holds up to 200.
+         */
+        post: operations["savePlace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{tripId}/saved/{savedId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                savedId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a place off the saved list
+         * @description Owners and editors any place, a viewer only what they saved. One that is already gone succeeds.
+         */
+        delete: operations["deleteSavedPlace"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/{tripId}/tasks": {
         parameters: {
             query?: never;
@@ -2809,6 +2859,21 @@ export interface components {
             /** @description Only when stops are listed, for a catalogue place that has one. */
             readonly photo?: components["schemas"]["CatalogPlacePhoto"];
         };
+        SavedPlace: {
+            id: string;
+            place: components["schemas"]["PlaceRef"];
+            note?: string;
+            savedBy: string;
+            /** Format: date-time */
+            savedAt: string;
+        };
+        SavedPlaceList: {
+            places: components["schemas"]["SavedPlace"][];
+        };
+        SavedPlaceCreate: {
+            place: components["schemas"]["PlaceRef"];
+            note?: string;
+        };
         StopFields: {
             /** @description Start time as HH:mm, in the stop's time zone. */
             startLocal?: string;
@@ -4582,6 +4647,86 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listSavedPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trip's saved places. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedPlaceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    savePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedPlaceCreate"];
+            };
+        };
+        responses: {
+            /** @description The saved place. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedPlace"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteSavedPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                savedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };

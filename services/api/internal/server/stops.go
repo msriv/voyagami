@@ -101,19 +101,10 @@ func (h *handlers) CreateStop(ctx context.Context, req api.CreateStopRequestObje
 	if msg := dateOutsideTrip(trip, b.Date); msg != "" {
 		return api.CreateStop400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, msg)}, nil
 	}
-	if !stop.Place.Custom() {
-		// Our own copy, never the caller's, so best order and the recap know where it is.
-		stop.Place = model.PlaceRef{PlaceID: stop.Place.PlaceID}
-		if h.catalog != nil {
-			p, err := h.catalog.Get(ctx, stop.Place.PlaceID)
-			if errors.Is(err, repo.ErrNotFound) {
-				return api.CreateStop400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "No such place.")}, nil
-			}
-			if err != nil {
-				return nil, err
-			}
-			stop.Place = model.PlaceRef{PlaceID: p.ID, Name: p.DisplayName("en"), Lat: p.Lat, Lng: p.Lng, Address: p.Address, Category: p.Group.StopCategory()}
-		}
+	if stop.Place, err = h.ownCopy(ctx, stop.Place); errors.Is(err, repo.ErrNotFound) {
+		return api.CreateStop400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, msgNoSuchPlace)}, nil
+	} else if err != nil {
+		return nil, err
 	}
 	if stop.Order, err = h.orderFor(ctx, trip.ID, b.Date, strOr(b.BeforeStopId), ""); err != nil {
 		return h.createStopError(ctx, err)
@@ -302,6 +293,24 @@ func placeFrom(p api.PlaceRef) model.PlaceRef {
 		Lat: floatOr0(p.Lat), Lng: floatOr0(p.Lng),
 		Address: strings.TrimSpace(strOr(p.Address)), Category: string(categoryOr(p.Category)),
 	}
+}
+
+const msgNoSuchPlace = "No such place."
+
+// ownCopy fills a catalogue place from our catalogue, never from the caller, so best order and
+// the recap know where it is. It answers repo.ErrNotFound for a place we do not have.
+func (h *handlers) ownCopy(ctx context.Context, ref model.PlaceRef) (model.PlaceRef, error) {
+	if ref.Custom() {
+		return ref, nil
+	}
+	if h.catalog == nil {
+		return model.PlaceRef{PlaceID: ref.PlaceID}, nil
+	}
+	p, err := h.catalog.Get(ctx, ref.PlaceID)
+	if err != nil {
+		return model.PlaceRef{}, err
+	}
+	return model.PlaceRef{PlaceID: p.ID, Name: p.DisplayName("en"), Lat: p.Lat, Lng: p.Lng, Address: p.Address, Category: p.Group.StopCategory()}, nil
 }
 
 func placeTo(p model.PlaceRef) api.PlaceRef {
