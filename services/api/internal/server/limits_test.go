@@ -28,6 +28,7 @@ func (l *livePlans) Trip(context.Context, string) (entitlements.Trip, error) {
 		entitlements.BestOrder:         l.usage[model.UsageBestOrderRuns],
 		entitlements.ForwardedBookings: l.usage[model.UsageForwardedBookings],
 		entitlements.JournalPhotos:     l.usage[model.UsagePhotos],
+		entitlements.Files:             l.usage[model.UsageFiles],
 	}}, nil
 }
 
