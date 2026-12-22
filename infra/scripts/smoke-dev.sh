@@ -25,6 +25,11 @@ want "destinations" 200 "$(call GET /v1/destinations)" | jq -r '"cities with a p
 want "search" 200 "$(call GET '/v1/places/search?q=pho')" | jq -r '"search pho: " + ([.results[].name] | join(", "))'
 want "search" 200 "$(call GET '/v1/places/search?q=gateway%20of%20india')" | jq -r '"search outside our places: " + ([.results[] | "\(.name) (\(.address // ""))"] | join("; "))'
 
+for q in reyk bali santorini goa indonesia "new york"; do
+  want "destination search" 200 "$(call GET "/v1/destinations/search?q=${q// /%20}")" |
+    jq -r --arg q "$q" '"trip to \($q): " + ([.destinations[:4][] | "\(.destination.name) (\(.area // "")), \(.destination.timeZone), \(.destination.localCurrency // "?")\(if .severalTimeZones then ", several zones" else "" end)"] | join("; "))'
+done
+
 want "rates" 200 "$(call GET '/v1/rates?from=INR&to=VND')" |
   jq -r '"one rupee: \(.rate.numerator / .rate.denominator * 100) dong, for \(.asOf), read \(.fetchedAt)"'
 

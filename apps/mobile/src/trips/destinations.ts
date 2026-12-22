@@ -1,12 +1,10 @@
 import type { components } from "@voyagami/api-client";
-
-import { i18n } from "@/i18n";
+import { regionName } from "@voyagami/locale";
 
 export type Destination = components["schemas"]["Destination"];
 
-// shortcut: a fixed list until place search arrives (VOY-125); then the picker uses search results
-// and this file goes away. Vietnam first because that is where we have places. The names match
-// services/api/internal/cities, which holds their photos.
+// What New trip and Explore show before anyone types. Vietnam first because that is where we have
+// places. The names match services/api/internal/cities, which holds their photos.
 export const suggestedDestinations: Destination[] = [
   { name: "Hanoi", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
   { name: "Ha Long Bay", countryCode: "VN", timeZone: "Asia/Ho_Chi_Minh", localCurrency: "VND" },
@@ -31,7 +29,9 @@ export const suggestedDestinations: Destination[] = [
   { name: "New York", countryCode: "US", timeZone: "America/New_York", localCurrency: "USD" },
 ];
 
-/** Country name for an ISO region. Hermes has no Intl.DisplayNames, so names come from i18n, else the code. */
-export function countryName(code: string): string {
-  return i18n.t(`countries.${code}`, { defaultValue: code });
-}
+/** Country name for an ISO region, in English like the names of places. */
+export const countryName = (code: string) => regionName(code, "en");
+
+/** The same place, whichever list or search it came from. */
+export const sameDestination = (a: Destination, b: Destination) =>
+  a.name === b.name && a.countryCode === b.countryCode;

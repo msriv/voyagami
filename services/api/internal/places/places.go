@@ -26,6 +26,9 @@ type Result struct {
 	Lat, Lng float64
 	Category string // one of the stop categories, or empty
 	Kind     string // what Photon calls it: house, street, city, state and so on
+	// Value is what OpenStreetMap calls it, such as cafe or island, and
+	// CountryCode is ISO 3166-1. Only Photon gives them.
+	Value, CountryCode string
 }
 
 // Near biases results to a point. Nil means no bias.
@@ -70,13 +73,21 @@ type Photon struct {
 // because its first ten can all be streets.
 const photonPool = 40
 
-// Search calls Photon.
+// Search implements Searcher.
 func (p Photon) Search(ctx context.Context, q string, near *Near) ([]Result, error) {
+	return p.get(ctx, q, near)
+}
+
+// get calls Photon. Layers such as "city" keep to that kind of place.
+func (p Photon) get(ctx context.Context, q string, near *Near, layers ...string) ([]Result, error) {
 	u := p.URL
 	if u == "" {
 		u = "https://photon.komoot.io/api/"
 	}
 	v := url.Values{"q": {q}, "limit": {strconv.Itoa(photonPool)}, "lang": {"en"}}
+	if len(layers) > 0 {
+		v["layer"] = layers
+	}
 	if near != nil {
 		v.Set("lat", strconv.FormatFloat(near.Lat, 'f', 4, 64))
 		v.Set("lon", strconv.FormatFloat(near.Lng, 'f', 4, 64))
@@ -100,8 +111,8 @@ func (p Photon) Search(ctx context.Context, q string, near *Near) ([]Result, err
 				Coordinates [2]float64 // lng, lat
 			}
 			Properties struct {
-				Name, HouseNumber, Street, District, City, State, Country, Type string
-				OSMValue                                                        string `json:"osm_value"`
+				Name, HouseNumber, Street, District, City, State, Country, CountryCode, Type string
+				OSMValue                                                                     string `json:"osm_value"`
 			}
 		}
 	}
@@ -125,7 +136,7 @@ func (p Photon) Search(ctx context.Context, q string, near *Near) ([]Result, err
 				parts = append(parts, s)
 			}
 		}
-		rs = append(rs, Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue), Kind: pr.Type})
+		rs = append(rs, Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue), Kind: pr.Type, Value: pr.OSMValue, CountryCode: strings.ToUpper(pr.CountryCode)})
 	}
 	return rs, nil
 }

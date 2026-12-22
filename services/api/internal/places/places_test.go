@@ -26,7 +26,7 @@ func TestPhotonSearch(t *testing.T) {
 	if err != nil || len(rs) != 3 {
 		t.Fatalf("got %v %v", rs, err)
 	}
-	if want := (Result{Name: "Hoan Kiem Lake", Address: "Hanoi, Vietnam", Lat: 21.0285, Lng: 105.8542, Category: "sights"}); rs[0] != want {
+	if want := (Result{Name: "Hoan Kiem Lake", Address: "Hanoi, Vietnam", Lat: 21.0285, Lng: 105.8542, Category: "sights", Value: "park"}); rs[0] != want {
 		t.Errorf("got %+v", rs[0])
 	}
 	if rs[1].Name != "10 Ly Quoc Su" || rs[1].Address != "Hanoi" {

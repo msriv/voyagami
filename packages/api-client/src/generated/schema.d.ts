@@ -1372,6 +1372,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/destinations/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search for somewhere a trip can go
+         * @description Search as the person types, for cities, regions, islands and countries
+         *     only. Each match has the time zone and currency a new trip needs.
+         *     Any signed-in person can search.
+         */
+        get: operations["searchDestinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/photos/{name}": {
         parameters: {
             query?: never;
@@ -2668,6 +2690,19 @@ export interface components {
             timeZone: string;
             /** @description ISO 4217, upper case. Optional. */
             localCurrency?: string;
+        };
+        DestinationMatchList: {
+            destinations: components["schemas"]["DestinationMatch"][];
+        };
+        DestinationMatch: {
+            destination: components["schemas"]["Destination"];
+            /** @description What it is part of, such as "Bali, Indonesia". */
+            area?: string;
+            /**
+             * @description True for a country with more than one time zone. `timeZone` is then
+             *     the one at its middle, so tell the person.
+             */
+            severalTimeZones: boolean;
         };
         /** @description Either `start` and `end`, or `flexible`, never both. */
         TripDates: {
@@ -5330,6 +5365,31 @@ export interface operations {
                     "application/json": components["schemas"]["DestinationCardList"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    searchDestinations: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 10 matches, best first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationMatchList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             503: components["responses"]["Unavailable"];
         };

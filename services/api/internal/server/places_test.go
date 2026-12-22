@@ -47,6 +47,40 @@ func TestSearchPlaces(t *testing.T) {
 	}
 }
 
+type fakeDestinations struct{ err error }
+
+func (f *fakeDestinations) SearchDestinations(_ context.Context, q string) ([]places.Destination, error) {
+	return []places.Destination{{Name: q, Area: "Iceland", CountryCode: "IS", TimeZone: "Atlantic/Reykjavik", LocalCurrency: "ISK"}, {Name: "Indonesia", CountryCode: "ID", TimeZone: "Asia/Makassar", SeveralZones: true}}, f.err
+}
+
+func TestSearchDestinations(t *testing.T) {
+	v := tokenVerifier{"owner": "u-owner"}
+	f := &fakeDestinations{}
+	h := NewHandler(slog.New(slog.DiscardHandler), v, WithDestinationSearch(f))
+
+	rec := call(h, "GET", "/v1/destinations/search?q=reyk", "owner", "")
+	var out api.DestinationMatchList
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 || len(out.Destinations) != 2 {
+		t.Fatalf("search: %d %s", rec.Code, rec.Body)
+	}
+	if d := out.Destinations[0]; d.Destination.TimeZone != "Atlantic/Reykjavik" || *d.Destination.LocalCurrency != "ISK" || *d.Area != "Iceland" || d.SeveralTimeZones {
+		t.Errorf("city: %s", rec.Body)
+	}
+	if d := out.Destinations[1]; d.Destination.LocalCurrency != nil || d.Area != nil || !d.SeveralTimeZones {
+		t.Errorf("country: %s", rec.Body)
+	}
+	if rec := call(h, "GET", "/v1/destinations/search?q=reyk", "", ""); rec.Code != 401 {
+		t.Errorf("no token: %d", rec.Code)
+	}
+	if rec := call(h, "GET", "/v1/destinations/search?q=r", "owner", ""); rec.Code != 400 {
+		t.Errorf("short q: %d", rec.Code)
+	}
+	f.err = errors.New("boom")
+	if rec := call(h, "GET", "/v1/destinations/search?q=reyk", "owner", ""); rec.Code != 503 {
+		t.Errorf("provider down: %d", rec.Code)
+	}
+}
+
 func TestResolvePlaceLink(t *testing.T) {
 	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner"})
 	post := func(tok, body string) int { return call(h, "POST", "/v1/places/resolve", tok, body).Code }

@@ -149,6 +149,19 @@ describe("regions", () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en-US")));
   });
 
+  it("names and finds a region in English without Intl.DisplayNames, as on Hermes", () => {
+    const real = Intl.DisplayNames;
+    // @ts-expect-error Hermes does not ship it
+    delete Intl.DisplayNames;
+    try {
+      expect(regionName("IS", "en-IN")).toBe("Iceland");
+      expect(regionName("ZZ", "en")).toBe("ZZ");
+      expect(searchRegions("icel", "en").map((r) => r.code)).toEqual(["IS"]);
+    } finally {
+      Object.assign(Intl, { DisplayNames: real });
+    }
+  });
+
   it("finds by part of the name or by exact code, and returns nothing for nonsense", () => {
     expect(searchRegions("viet", "en-US").map((r) => r.code)).toEqual(["VN"]);
     expect(searchRegions("in", "en-US").map((r) => r.code)).toContain("IN");
