@@ -58,7 +58,7 @@ func (p Photon) SearchDestinations(ctx context.Context, q string) ([]Destination
 		for _, n := range names {
 			seen[key(n, c.CountryCode)] = true
 		}
-		found = append(found, Destination{Name: c.Name, Area: countryName(c.CountryCode), CountryCode: c.CountryCode, TimeZone: c.TimeZone, LocalCurrency: currencyOf(c.CountryCode), Lat: c.Lat, Lng: c.Lng})
+		found = append(found, Destination{Name: c.Name, Area: CountryName(c.CountryCode), CountryCode: c.CountryCode, TimeZone: c.TimeZone, LocalCurrency: CurrencyOf(c.CountryCode), Lat: c.Lat, Lng: c.Lng})
 	}
 	rest, err := p.get(ctx, q, nil, areaLayers...)
 	if err != nil {
@@ -75,7 +75,7 @@ func (p Photon) SearchDestinations(ctx context.Context, q string) ([]Destination
 		if r.CountryCode == "" || seen[k] {
 			continue
 		}
-		zone, err := zoneAt(r)
+		zone, err := ZoneAt(r.CountryCode, r.Lat, r.Lng)
 		if err != nil {
 			return nil, err
 		}
@@ -84,7 +84,7 @@ func (p Photon) SearchDestinations(ctx context.Context, q string) ([]Destination
 		}
 		seen[k] = true
 		d := Destination{
-			Name: r.Name, Area: r.Address, CountryCode: r.CountryCode, TimeZone: zone, LocalCurrency: currencyOf(r.CountryCode),
+			Name: r.Name, Area: r.Address, CountryCode: r.CountryCode, TimeZone: zone, LocalCurrency: CurrencyOf(r.CountryCode),
 			SeveralZones: r.Kind == "country" && slices.Contains(severalZones, r.CountryCode),
 		}
 		if r.Kind != "country" {
@@ -132,7 +132,7 @@ func (p Photon) FindCity(ctx context.Context, name, country string, lat, lng flo
 		if r.Kind != "city" && r.WidthKm > tooWideKm {
 			continue
 		}
-		zone, err := zoneAt(r)
+		zone, err := ZoneAt(r.CountryCode, r.Lat, r.Lng)
 		if err != nil {
 			return cities.City{}, false, err
 		}
@@ -153,10 +153,10 @@ var severalZones = []string{"AU", "BR", "CA", "CD", "CL", "EC", "ES", "FM", "GL"
 
 var zones = sync.OnceValues(tzf.NewDefaultFinder)
 
-// zoneAt is the IANA time zone at a place, or empty when it is out at sea. The
+// ZoneAt is the IANA time zone at a place, or empty when it is out at sea. The
 // middle of an island group can be water, so it also looks around.
-func zoneAt(r Result) (string, error) {
-	if r.CountryCode == "VN" {
+func ZoneAt(country string, lat, lng float64) (string, error) {
+	if country == "VN" {
 		return "Asia/Ho_Chi_Minh", nil // the data files the north under Bangkok, which has the same time
 	}
 	f, err := zones()
@@ -165,7 +165,7 @@ func zoneAt(r Result) (string, error) {
 	}
 	for _, d := range []float64{0, 0.1, 0.3, 0.6, 1} {
 		for _, at := range [][2]float64{{0, d}, {d, 0}, {0, -d}, {-d, 0}} {
-			if z := f.GetTimezoneName(r.Lng+at[0], r.Lat+at[1]); z != "" && !strings.HasPrefix(z, "Etc/") {
+			if z := f.GetTimezoneName(lng+at[0], lat+at[1]); z != "" && !strings.HasPrefix(z, "Etc/") {
 				return z, nil
 			}
 		}
@@ -176,7 +176,8 @@ func zoneAt(r Result) (string, error) {
 // newerMoney corrects currencies that changed after the data in x/text.
 var newerMoney = map[string]string{"BG": "EUR", "HR": "EUR", "MR": "MRU", "SL": "SLE", "ST": "STN", "VE": "VES", "CW": "XCG", "SX": "XCG"}
 
-func currencyOf(country string) string {
+// CurrencyOf is the money a country uses, or empty when we are not sure.
+func CurrencyOf(country string) string {
 	if c, ok := newerMoney[country]; ok {
 		return c
 	}
@@ -191,7 +192,8 @@ func currencyOf(country string) string {
 	return u.String()
 }
 
-func countryName(code string) string {
+// CountryName is a country's English name, or empty for an unknown code.
+func CountryName(code string) string {
 	r, err := language.ParseRegion(code)
 	if err != nil {
 		return ""

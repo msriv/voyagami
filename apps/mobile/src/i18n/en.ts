@@ -120,6 +120,10 @@ export const en = {
     destinationLabel: "Stops",
     destinationHint:
       "Type any city, island or country, or tap one of these. Add as many as you like.",
+    nextHint:
+      "People often visit these on the same trip. Tap one to add it, or type any other place.",
+    nextLoading: "Finding places that go together",
+    nextCredit: "Suggestions based on Wikivoyage, CC BY-SA 4.0",
     addStop: "Add a stop…",
     searchLabel: "Add a stop",
     searching: "Searching",

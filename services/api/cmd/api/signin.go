@@ -179,10 +179,10 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	}
 	photon := places.Photon{URL: cfg.PhotonURL}
 	deps.options = append(deps.options, server.WithPlaces(places.OwnFirst{Own: firestorerepo.NewCatalog(client), Rest: photon}), server.WithDestinationSearch(photon))
-	if loader, err := newCityLoader(ctx, cfg, logger, client, photon); err != nil {
-		logger.Warn("new cities are not loaded", "reason", err)
+	if loader, suggestions, err := newCityLoader(ctx, cfg, logger, client, photon); err != nil {
+		logger.Warn("new cities are not loaded, and no next places suggested", "reason", err)
 	} else {
-		deps.options = append(deps.options, server.WithCityLoads(loader, cfg.JobsSecret))
+		deps.options = append(deps.options, server.WithCityLoads(loader, cfg.JobsSecret), suggestions)
 	}
 	if video, err := recapVideoOptions(ctx, cfg, logger, client, trips, devices); err != nil {
 		logger.Warn("recap videos are off", "reason", err)
