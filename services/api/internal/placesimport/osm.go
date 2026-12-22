@@ -93,7 +93,8 @@ func (im *Importer) fetchOSM(ctx context.Context, c cities.City) ([]osmElement, 
 }
 
 // toCandidate maps an OpenStreetMap element to one of our groups. ok is false
-// when it has no position, no name or nothing we group.
+// when it has no position, no name or nothing we group, and for restaurants and
+// cafes of a known chain.
 func toCandidate(e osmElement, c cities.City, now time.Time) (candidate, bool) {
 	t := e.Tags
 	lat, lng := e.Lat, e.Lon
@@ -103,6 +104,9 @@ func toCandidate(e osmElement, c cities.City, now time.Time) (candidate, bool) {
 	name := strings.TrimSpace(t["name"])
 	group, kind := groupOf(t)
 	if name == "" || group == "" || (lat == 0 && lng == 0) {
+		return candidate{}, false
+	}
+	if group == model.GroupEat && t["brand:wikidata"] != "" { // nobody travels for a Burger King
 		return candidate{}, false
 	}
 	p := model.CatalogPlace{
