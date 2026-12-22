@@ -267,3 +267,14 @@ func TestBasics(t *testing.T) {
 		t.Errorf("a new city without a photo is not a failure: %v", err)
 	}
 }
+
+func TestChainsAreLeftOut(t *testing.T) {
+	for want, tags := range map[bool]map[string]string{
+		true:  {"name": "Domo Domo", "amenity": "restaurant", "brand": "Domo"},
+		false: {"name": "Burger King", "amenity": "fast_food", "brand:wikidata": "Q177054"},
+	} {
+		if _, ok := toCandidate(osmElement{Type: "node", ID: 1, Lat: 1, Lon: 1, Tags: tags}, cities.City{Lang: "pt"}, time.Now()); ok != want {
+			t.Errorf("%v: %v", tags, ok)
+		}
+	}
+}
