@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
@@ -46,7 +47,7 @@ func pollView(p model.Poll, votes []model.Vote, uid string, now time.Time) api.P
 		counts = *p.Result // the frozen counts of a poll closed by hand
 	}
 	for i, o := range p.Options {
-		out.Options[i] = api.PollOption{Id: o.ID, Label: o.Label, Votes: counts.Counts[o.ID]}
+		out.Options[i] = api.PollOption{Id: o.ID, Label: o.Label, Votes: counts.Counts[o.ID], VoterUids: []string{}}
 		if o.Place != nil {
 			pl := placeTo(*o.Place)
 			out.Options[i].Place = &pl
@@ -55,6 +56,11 @@ func pollView(p model.Poll, votes []model.Vote, uid string, now time.Time) api.P
 	for _, v := range votes {
 		if v.UID == uid {
 			out.MyVote = v.OptionIDs
+		}
+		for i := range out.Options {
+			if slices.Contains(v.OptionIDs, out.Options[i].Id) {
+				out.Options[i].VoterUids = append(out.Options[i].VoterUids, v.UID)
+			}
 		}
 	}
 	if !p.ClosesAt.IsZero() {
@@ -138,6 +144,7 @@ func (h *handlers) CreatePoll(ctx context.Context, req api.CreatePollRequestObje
 		return nil, err
 	}
 	h.emit(ctx, notify.KindPollCreated, req.TripId, uid)
+	h.record(ctx, req.TripId, model.Activity{Kind: model.ActivityPollCreated, ActorUID: uid, Subject: created.Question, TargetID: created.ID})
 	return api.CreatePoll201JSONResponse(pollView(created, nil, uid, time.Now())), nil
 }
 

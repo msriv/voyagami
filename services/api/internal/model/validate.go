@@ -342,6 +342,7 @@ func (t Task) Validate() error {
 		p.addf("id is required")
 	}
 	validTaskTitle(&p, t.Title)
+	validDueOn(&p, t.DueOn)
 	return p.err()
 }
 
@@ -351,7 +352,16 @@ func (t TaskPatch) Validate() error {
 	if t.Title != nil {
 		validTaskTitle(&p, *t.Title)
 	}
+	if t.DueOn != nil {
+		validDueOn(&p, *t.DueOn)
+	}
 	return p.err()
+}
+
+func validDueOn(p *problems, s string) {
+	if s != "" && !isDate(s) {
+		p.addf("dueOn must be a date like 2026-11-19")
+	}
 }
 
 // ValidDate reports whether s is a calendar date written YYYY-MM-DD.

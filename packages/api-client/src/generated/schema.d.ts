@@ -730,6 +730,28 @@ export interface paths {
         patch: operations["updateTrip"];
         trace?: never;
     };
+    "/v1/trips/{tripId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What the crew changed lately
+         * @description The newest 50 changes, newest first. Any active member can read. Journals are never in it.
+         */
+        get: operations["listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/{tripId}/tasks": {
         parameters: {
             query?: never;
@@ -777,8 +799,9 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Tick, untick or rename a to-do
-         * @description Owners and editors only. Changes only the fields that are sent.
+         * Tick, untick, rename or hand over a to-do
+         * @description Owners and editors. A viewer can only tick or untick a to-do that is
+         *     theirs. Changes only the fields that are sent.
          */
         patch: operations["updateTask"];
         trace?: never;
@@ -3152,6 +3175,8 @@ export interface components {
             label: string;
             place?: components["schemas"]["PlaceRef"];
             votes: number;
+            /** @description Who picked it, for the faces next to it. */
+            voterUids: string[];
         };
         PollResult: {
             /** @description Absent when the poll ran out of time with no clear winner. */
@@ -3360,20 +3385,49 @@ export interface components {
         JournalList: {
             entries: components["schemas"]["JournalEntry"][];
         };
+        ActivityList: {
+            activity: components["schemas"]["Activity"][];
+        };
+        Activity: {
+            id: string;
+            /** @enum {string} */
+            kind: "memberJoined" | "stopAdded" | "stopMoved" | "commentAdded" | "pollCreated" | "expenseAdded" | "bookingAdded" | "meetPoint" | "taskAdded" | "taskDone";
+            actorUid: string;
+            /** Format: date-time */
+            at: string;
+            /** @description The name of the thing, such as a place or a poll's question. For a comment, the stop it is on; absent when it is on the trip. */
+            subject?: string;
+            /** @description The ID of the thing. For a comment, the stop or trip it is on. */
+            targetId?: string;
+            /** @description For a moved stop, the day it moved to, YYYY-MM-DD. */
+            date?: string;
+        };
         Task: {
             id: string;
             title: string;
             done: boolean;
+            /** @description Who does it. Absent when nobody has it yet. */
+            assigneeUid?: string;
+            /** @description The day to have it done by, YYYY-MM-DD. */
+            dueOn?: string;
         };
         TaskList: {
             tasks: components["schemas"]["Task"][];
         };
         TaskCreate: {
             title: string;
+            /** @description An active member of the trip. */
+            assigneeUid?: string;
+            /** @description YYYY-MM-DD. */
+            dueOn?: string;
         };
         TaskUpdate: {
             title?: string;
             done?: boolean;
+            /** @description An active member of the trip. Empty hands it back to nobody. */
+            assigneeUid?: string;
+            /** @description YYYY-MM-DD. Empty takes the day off. */
+            dueOn?: string;
         };
         TripList: {
             trips: components["schemas"]["Trip"][];
@@ -4446,6 +4500,31 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };

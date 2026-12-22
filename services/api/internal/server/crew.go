@@ -323,6 +323,7 @@ func (h *handlers) JoinTrip(ctx context.Context, req api.JoinTripRequestObject) 
 	switch err := h.trips.AddMember(ctx, inv.TripID, m); {
 	case err == nil:
 		h.emit(ctx, notify.KindMemberJoined, inv.TripID, id.UserID)
+		h.record(ctx, inv.TripID, model.Activity{Kind: model.ActivityMemberJoined, ActorUID: id.UserID})
 	case errors.Is(err, repo.ErrNotFound):
 		return invalid, nil // the trip is gone
 	case !errors.Is(err, repo.ErrAlreadyExists):

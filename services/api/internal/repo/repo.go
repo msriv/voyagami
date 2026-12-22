@@ -181,6 +181,15 @@ type Polls interface {
 	Close(ctx context.Context, tripID, pollID, chosen string, now time.Time) (model.Poll, error)
 }
 
+// Activity keeps what the crew did on a trip. The caller has already checked
+// that the person may use the trip.
+type Activity interface {
+	// Add stores one change.
+	Add(ctx context.Context, tripID string, a model.Activity) error
+	// Latest returns the newest changes, newest first, at most limit.
+	Latest(ctx context.Context, tripID string, limit int) ([]model.Activity, error)
+}
+
 // Comments stores the notes on a trip's stops. The caller has already checked
 // that the person may use the trip and may change the comment.
 type Comments interface {

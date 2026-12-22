@@ -104,6 +104,7 @@ func (h *handlers) CreateMeetPoint(ctx context.Context, req api.CreateMeetPointR
 		return nil, err
 	}
 	h.emit(ctx, notify.KindMeetPoint, req.TripId, uid)
+	h.record(ctx, req.TripId, model.Activity{Kind: model.ActivityMeetPoint, ActorUID: uid, Subject: created.Name, TargetID: created.ID})
 	return api.CreateMeetPoint201JSONResponse(meetFrom(created, uid, time.Now())), nil
 }
 

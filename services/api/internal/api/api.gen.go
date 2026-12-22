@@ -18,6 +18,48 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ActivityKind.
+const (
+	ActivityKindBookingAdded ActivityKind = "bookingAdded"
+	ActivityKindCommentAdded ActivityKind = "commentAdded"
+	ActivityKindExpenseAdded ActivityKind = "expenseAdded"
+	ActivityKindMeetPoint    ActivityKind = "meetPoint"
+	ActivityKindMemberJoined ActivityKind = "memberJoined"
+	ActivityKindPollCreated  ActivityKind = "pollCreated"
+	ActivityKindStopAdded    ActivityKind = "stopAdded"
+	ActivityKindStopMoved    ActivityKind = "stopMoved"
+	ActivityKindTaskAdded    ActivityKind = "taskAdded"
+	ActivityKindTaskDone     ActivityKind = "taskDone"
+)
+
+// Valid indicates whether the value is a known member of the ActivityKind enum.
+func (e ActivityKind) Valid() bool {
+	switch e {
+	case ActivityKindBookingAdded:
+		return true
+	case ActivityKindCommentAdded:
+		return true
+	case ActivityKindExpenseAdded:
+		return true
+	case ActivityKindMeetPoint:
+		return true
+	case ActivityKindMemberJoined:
+		return true
+	case ActivityKindPollCreated:
+		return true
+	case ActivityKindStopAdded:
+		return true
+	case ActivityKindStopMoved:
+		return true
+	case ActivityKindTaskAdded:
+		return true
+	case ActivityKindTaskDone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BookingFileStartContentType.
 const (
 	Applicationpdf BookingFileStartContentType = "application/pdf"
@@ -1144,6 +1186,31 @@ func (e ListCommentsParamsTargetType) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// Activity defines model for Activity.
+type Activity struct {
+	ActorUid string    `json:"actorUid"`
+	At       time.Time `json:"at"`
+
+	// Date For a moved stop, the day it moved to, YYYY-MM-DD.
+	Date *string      `json:"date,omitempty"`
+	Id   string       `json:"id"`
+	Kind ActivityKind `json:"kind"`
+
+	// Subject The name of the thing, such as a place or a poll's question. For a comment, the stop it is on; absent when it is on the trip.
+	Subject *string `json:"subject,omitempty"`
+
+	// TargetId The ID of the thing. For a comment, the stop or trip it is on.
+	TargetId *string `json:"targetId,omitempty"`
+}
+
+// ActivityKind defines model for Activity.Kind.
+type ActivityKind string
+
+// ActivityList defines model for ActivityList.
+type ActivityList struct {
+	Activity []Activity `json:"activity"`
 }
 
 // AskDraft defines model for AskDraft.
@@ -2281,7 +2348,10 @@ type PollOption struct {
 	// `lat`, `lng`). When stops are listed, a catalogue place also carries its
 	// name, position, address and category.
 	Place *PlaceRef `json:"place,omitempty"`
-	Votes int       `json:"votes"`
+
+	// VoterUids Who picked it, for the faces next to it.
+	VoterUids []string `json:"voterUids"`
+	Votes     int      `json:"votes"`
 }
 
 // PollOptionInput defines model for PollOptionInput.
@@ -2779,14 +2849,24 @@ type SupportReceipt struct {
 
 // Task defines model for Task.
 type Task struct {
-	Done  bool   `json:"done"`
-	Id    string `json:"id"`
-	Title string `json:"title"`
+	// AssigneeUid Who does it. Absent when nobody has it yet.
+	AssigneeUid *string `json:"assigneeUid,omitempty"`
+	Done        bool    `json:"done"`
+
+	// DueOn The day to have it done by, YYYY-MM-DD.
+	DueOn *string `json:"dueOn,omitempty"`
+	Id    string  `json:"id"`
+	Title string  `json:"title"`
 }
 
 // TaskCreate defines model for TaskCreate.
 type TaskCreate struct {
-	Title string `json:"title"`
+	// AssigneeUid An active member of the trip.
+	AssigneeUid *string `json:"assigneeUid,omitempty"`
+
+	// DueOn YYYY-MM-DD.
+	DueOn *string `json:"dueOn,omitempty"`
+	Title string  `json:"title"`
 }
 
 // TaskList defines model for TaskList.
@@ -2796,7 +2876,12 @@ type TaskList struct {
 
 // TaskUpdate defines model for TaskUpdate.
 type TaskUpdate struct {
-	Done  *bool   `json:"done,omitempty"`
+	// AssigneeUid An active member of the trip. Empty hands it back to nobody.
+	AssigneeUid *string `json:"assigneeUid,omitempty"`
+	Done        *bool   `json:"done,omitempty"`
+
+	// DueOn YYYY-MM-DD. Empty takes the day off.
+	DueOn *string `json:"dueOn,omitempty"`
 	Title *string `json:"title,omitempty"`
 }
 
@@ -3336,6 +3421,9 @@ type ServerInterface interface {
 	// UpdateTrip Change or archive a trip
 	// (PATCH /v1/trips/{tripId})
 	UpdateTrip(w http.ResponseWriter, r *http.Request, tripId string)
+	// ListActivity What the crew changed lately
+	// (GET /v1/trips/{tripId}/activity)
+	ListActivity(w http.ResponseWriter, r *http.Request, tripId string)
 	// CreateAskDraft Ask for a day-by-day draft
 	// (POST /v1/trips/{tripId}/ask/drafts)
 	CreateAskDraft(w http.ResponseWriter, r *http.Request, tripId string)
@@ -3537,7 +3625,7 @@ type ServerInterface interface {
 	// DeleteTask Delete a to-do
 	// (DELETE /v1/trips/{tripId}/tasks/{taskId})
 	DeleteTask(w http.ResponseWriter, r *http.Request, tripId string, taskId string)
-	// UpdateTask Tick, untick or rename a to-do
+	// UpdateTask Tick, untick, rename or hand over a to-do
 	// (PATCH /v1/trips/{tripId}/tasks/{taskId})
 	UpdateTask(w http.ResponseWriter, r *http.Request, tripId string, taskId string)
 }
@@ -4583,6 +4671,32 @@ func (siw *ServerInterfaceWrapper) UpdateTrip(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateTrip(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListActivity operation middleware
+func (siw *ServerInterfaceWrapper) ListActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListActivity(w, r, tripId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6972,6 +7086,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips", wrapper.CreateTrip)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}", wrapper.GetTrip)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/trips/{tripId}", wrapper.UpdateTrip)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/activity", wrapper.ListActivity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/tasks", wrapper.ListTasks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/tasks", wrapper.CreateTask)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/tasks/{taskId}", wrapper.DeleteTask)
@@ -9688,6 +9803,70 @@ func (response UpdateTrip404JSONResponse) VisitUpdateTripResponse(w http.Respons
 type UpdateTrip503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response UpdateTrip503JSONResponse) VisitUpdateTripResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivityRequestObject struct {
+	TripId string `json:"tripId"`
+}
+
+type ListActivityResponseObject interface {
+	VisitListActivityResponse(w http.ResponseWriter) error
+}
+
+type ListActivity200JSONResponse ActivityList
+
+func (response ListActivity200JSONResponse) VisitListActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivity401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListActivity401JSONResponse) VisitListActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivity404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListActivity404JSONResponse) VisitListActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivity503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ListActivity503JSONResponse) VisitListActivityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15235,6 +15414,9 @@ type StrictServerInterface interface {
 	// UpdateTrip Change or archive a trip
 	// (PATCH /v1/trips/{tripId})
 	UpdateTrip(ctx context.Context, request UpdateTripRequestObject) (UpdateTripResponseObject, error)
+	// ListActivity What the crew changed lately
+	// (GET /v1/trips/{tripId}/activity)
+	ListActivity(ctx context.Context, request ListActivityRequestObject) (ListActivityResponseObject, error)
 	// CreateAskDraft Ask for a day-by-day draft
 	// (POST /v1/trips/{tripId}/ask/drafts)
 	CreateAskDraft(ctx context.Context, request CreateAskDraftRequestObject) (CreateAskDraftResponseObject, error)
@@ -15436,7 +15618,7 @@ type StrictServerInterface interface {
 	// DeleteTask Delete a to-do
 	// (DELETE /v1/trips/{tripId}/tasks/{taskId})
 	DeleteTask(ctx context.Context, request DeleteTaskRequestObject) (DeleteTaskResponseObject, error)
-	// UpdateTask Tick, untick or rename a to-do
+	// UpdateTask Tick, untick, rename or hand over a to-do
 	// (PATCH /v1/trips/{tripId}/tasks/{taskId})
 	UpdateTask(ctx context.Context, request UpdateTaskRequestObject) (UpdateTaskResponseObject, error)
 }
@@ -16667,6 +16849,32 @@ func (sh *strictHandler) UpdateTrip(w http.ResponseWriter, r *http.Request, trip
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateTripResponseObject); ok {
 		if err := validResponse.VisitUpdateTripResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListActivity operation middleware
+func (sh *strictHandler) ListActivity(w http.ResponseWriter, r *http.Request, tripId string) {
+	var request ListActivityRequestObject
+
+	request.TripId = tripId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListActivity(ctx, request.(ListActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListActivityResponseObject); ok {
+		if err := validResponse.VisitListActivityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

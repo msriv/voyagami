@@ -243,12 +243,17 @@ type Task struct {
 	DoneBy    string // uid of whoever ticked it
 	DoneAt    time.Time
 	CreatedAt time.Time
+	Assignee  string // uid; empty when nobody has it yet
+	DueOn     string // YYYY-MM-DD; empty when it has no day
 }
 
 // TaskPatch changes only the fields that are set.
 type TaskPatch struct {
 	Title *string
 	Done  *bool
+	// Assignee and DueOn clear the field when they point at an empty string.
+	Assignee *string
+	DueOn    *string
 	// By is who made the change; it is recorded when Done is set to true.
 	By string
 }

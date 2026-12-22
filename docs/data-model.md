@@ -77,6 +77,7 @@ trips/{tripId}
   polls/{pollId}
     votes/{uid}
   tasks/{taskId}
+  activity/{activityId}
   comments/{commentId}
   meetPoints/{meetPointId}
   presence/{uid}
@@ -374,7 +375,7 @@ Write: **server** (it issues the upload URL, which is where the 3-file free limi
 
 Vote document (`votes/{uid}`, ID is the voter, so voting twice updates): `{ optionIds: string[], votedAt }`. Members write only their own vote while the poll is open.
 
-API (VOY-142): `GET/POST /v1/trips/{id}/polls`, `POST .../polls/{pollId}/vote` and `.../close`. Any active member can vote (viewers too); owners and editors create and close. A vote after the poll is closed (by hand, or past `closesAt`) is refused with 409 rather than stored. Counts are live and who voted for what is not shown. The server alone closes a poll, counting the votes in one transaction: the most votes wins, and with no votes or a tie the closer must pick an option (recorded as `decidedBy: owner`). A poll past `closesAt` reads as closed with no stored result until someone closes it. `addToDate` on close puts a winning place on the itinerary as a stop, once.
+API (VOY-142): `GET/POST /v1/trips/{id}/polls`, `POST .../polls/{pollId}/vote` and `.../close`. Any active member can vote (viewers too); owners and editors create and close. A vote after the poll is closed (by hand, or past `closesAt`) is refused with 409 rather than stored. Counts are live, and each option carries `voterUids` so the crew sees who picked it, as on the Poll board. The server alone closes a poll, counting the votes in one transaction: the most votes wins, and with no votes or a tie the closer must pick an option (recorded as `decidedBy: owner`). A poll past `closesAt` reads as closed with no stored result until someone closes it. `addToDate` on close puts a winning place on the itinerary as a stop, once.
 
 Write poll: editors and owners. Close and `result`: **server**.
 
@@ -384,11 +385,18 @@ Write poll: editors and owners. Close and `result`: **server**.
 | ------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `title`            | string                                                    |                                                                                                                                        |
 | `kind`             | `"custom"` / `"visa"` / `"forex"` / `"sim"` / `"adapter"` | Worked-out to-dos for international trips come from passport country, destination and home plug type. They are not stored on the user. |
-| `assigneeUid`      | string?                                                   |                                                                                                                                        |
+| `assigneeUid`      | string?                                                   | An active member. Absent when nobody has it yet.                                                                                       |
+| `dueOn`            | string?                                                   | The day to have it done by, `YYYY-MM-DD`.                                                                                              |
 | `done`             | boolean                                                   | Last writer wins.                                                                                                                      |
 | `doneBy`, `doneAt` | string?, instant?                                         |                                                                                                                                        |
 
-Write: editors; any member may tick a task assigned to them. Until the rules open this collection to the app (D2), the API reads and writes tasks (`/v1/trips/{tripId}/tasks`): owners and editors add, tick and delete; every member reads. Assignees and the worked-out kinds come in D2.
+Write: editors; any member may tick a task assigned to them. Until the rules open this collection to the app (D2), the API reads and writes tasks (`/v1/trips/{tripId}/tasks`): owners and editors add, tick, hand over and delete; a viewer ticks only their own; every member reads. The worked-out kinds come in D2.
+
+### `trips/{tripId}/activity/{activityId}`
+
+What the crew sees under "What changed": `{ kind, actorUid, subject?, targetId?, date?, at }`. The API writes one after a member joins, a stop is added or moved to another day, a comment, poll, expense, booking, meet point or to-do is added, and a to-do is ticked. `subject` is the thing's name as it was then. Nothing about a journal is ever written here. `GET /v1/trips/{tripId}/activity` gives any member the newest 50.
+
+Write: **server**.
 
 ### `trips/{tripId}/comments/{commentId}`
 

@@ -125,6 +125,7 @@ func (h *handlers) CreateStop(ctx context.Context, req api.CreateStopRequestObje
 	if id, err := identity(ctx, "CreateStop"); err == nil {
 		h.countPlace(ctx, id.UserID)
 		h.emit(ctx, notify.KindStopAdded, trip.ID, id.UserID)
+		h.record(ctx, trip.ID, model.Activity{Kind: model.ActivityStopAdded, ActorUID: id.UserID, Subject: created.Place.Name, TargetID: created.ID})
 	}
 	return api.CreateStop201JSONResponse(h.savedStops(ctx, created)[0]), nil
 }
@@ -181,6 +182,11 @@ func (h *handlers) UpdateStop(ctx context.Context, req api.UpdateStopRequestObje
 	updated, err := h.stops.Update(ctx, req.TripId, req.StopId, patch)
 	if err != nil {
 		return h.updateStopError(ctx, err)
+	}
+	if updated.Date != cur.Date {
+		if id, err := identity(ctx, "UpdateStop"); err == nil {
+			h.record(ctx, req.TripId, model.Activity{Kind: model.ActivityStopMoved, ActorUID: id.UserID, Subject: updated.Place.Name, TargetID: updated.ID, Date: updated.Date})
+		}
 	}
 	return api.UpdateStop200JSONResponse(h.savedStops(ctx, updated)[0]), nil
 }
