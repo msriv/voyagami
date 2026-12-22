@@ -6,7 +6,7 @@ Fills `places` and `destinations` in Firestore, and the photos in the media buck
 
 GitHub, Actions, **Import places (dev)**, Run workflow. Leave the box empty for every city, or type city IDs such as `hanoi hoi-an`. It is safe to run again: places keep their IDs and each photo is downloaded once.
 
-The workflow runs `infra/scripts/import-places-dev.sh`: it builds the API image, points the `places-import` Cloud Run job at it, waits, and prints the job's log. The job runs as the API's own service account and is not in Terraform.
+The workflow runs `infra/scripts/import-places-dev.sh`: it builds the API image, points the `places-import` Cloud Run job at it, waits, and prints the job's log. **Import places log (dev)** prints it while the job is still running. The job runs as the API's own service account and is not in Terraform.
 
 ## Where the data comes from
 

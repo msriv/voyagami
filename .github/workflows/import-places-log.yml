@@ -1,0 +1,29 @@
+name: Import places log (dev)
+
+# Prints what the places import has logged in the last three hours, also while
+# it is still running.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  log:
+    name: Log
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: >-
+          gcloud logging read 'resource.type=cloud_run_job AND resource.labels.job_name=places-import'
+          --project voyagami-dev-512208 --freshness 3h --order asc --limit 1000
+          --format 'value(timestamp,labels."run.googleapis.com/execution_name",jsonPayload,textPayload)'
