@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/i18n";
@@ -8,8 +8,7 @@ import { PhotoCredit, PlacePhoto } from "@/photos/PlacePhoto";
 import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
 import { countryName, suggestedDestinations } from "@/trips/destinations";
-import { Scene, type SceneName, Text, useLargeText } from "@/ui";
-import { Icon } from "@/ui/icons";
+import { Scene, type SceneName, SearchField, Text, useLargeText } from "@/ui";
 
 const CARD_PHOTO = 132;
 /** Drawn for a city that has no photo yet. */
@@ -17,7 +16,7 @@ const LANDSCAPES: SceneName[] = ["bay", "train", "balloon", "road", "camp"];
 
 export default function ExploreScreen() {
   const { t } = useTranslation();
-  const { colors, radius, hitArea } = useTheme();
+  const { colors, radius } = useTheme();
   const router = useRouter();
   const cityPhoto = useCityPhotos();
   const large = useLargeText();
@@ -40,31 +39,12 @@ export default function ExploreScreen() {
         <Text variant="display" heading>
           {t("explore.title")}
         </Text>
-        <View style={{ justifyContent: "center" }}>
-          <TextInput
-            accessibilityLabel={t("explore.searchLabel")}
-            placeholder={t("explore.searchPlaceholder")}
-            placeholderTextColor={colors.muted}
-            value={query}
-            onChangeText={setQuery}
-            returnKeyType="search"
-            autoCorrect={false}
-            style={{
-              minHeight: hitArea.min,
-              paddingLeft: 46,
-              paddingRight: 16,
-              borderRadius: radius.pill,
-              borderWidth: 1,
-              borderColor: colors.line,
-              backgroundColor: colors.white,
-              color: colors.ink,
-              fontSize: 16,
-            }}
-          />
-          <View pointerEvents="none" style={{ position: "absolute", left: 16 }}>
-            <Icon name="search" size={20} color={colors.muted} />
-          </View>
-        </View>
+        <SearchField
+          label={t("explore.searchLabel")}
+          placeholder={t("explore.searchPlaceholder")}
+          value={query}
+          onChangeText={setQuery}
+        />
         <View style={{ gap: 2 }}>
           <Text variant="title" heading>
             {t("explore.sectionTitle")}

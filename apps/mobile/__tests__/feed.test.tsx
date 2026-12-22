@@ -108,6 +108,30 @@ describe("Feed", () => {
     await waitFor(() => expect(screen.queryByText("Words of p3")).toBeNull());
   });
 
+  it("shows a dot for each photo when a post has more than one", async () => {
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/posts": () =>
+        json(200, {
+          posts: [
+            post("p1", { photos: ["https://x.test/1.jpg", "https://x.test/2.jpg"] }),
+            post("p2", { photos: ["https://x.test/3.jpg"] }),
+          ],
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/feed" });
+    const more = await screen.findAllByRole("button", { name: "More about the post by Asha" });
+    for (const b of more)
+      await act(async () =>
+        fireEvent(b, "layout", { nativeEvent: { layout: { width: 320, height: 60 } } }),
+      );
+    const dots = screen.getAllByTestId("photo-dots", { includeHiddenElements: true });
+    expect(dots.map((d) => d.children.length)).toEqual([2]);
+    // The count and position are for screen readers too, on the photos themselves.
+    expect(screen.getByLabelText("Photo 2 of 2 by Asha")).toBeTruthy();
+    expect(screen.queryByTestId("photo-dots")).toBeNull();
+  });
+
   it("says so when the feed is empty or cannot load", async () => {
     let answer = () => json(503, { code: "unavailable", message: "off" });
     mockApi({ "GET /v1/me": () => json(200, { id: "u1" }), "GET /v1/posts": () => answer() });
@@ -198,5 +222,67 @@ describe("Share", () => {
     // The server deleted that draft, so the next try starts a new one.
     await press("Share with everyone");
     await waitFor(() => expect(calls.filter((c) => c.key === "POST /v1/posts")).toHaveLength(2));
+  });
+
+  it("finds the location by search, keeps the words, and takes it off again", async () => {
+    await localStore().put("feedRules", 1);
+    let search = () =>
+      json(200, {
+        results: [
+          { name: "Hanoi", address: "Vietnam", lat: 21, lng: 105.8 },
+          {
+            name: "Hanoi 100% Café & Co",
+            address: "9 Trang Tien, Hoan Kiem, Hanoi",
+            lat: 21,
+            lng: 105.8,
+            category: "food",
+          },
+        ],
+      });
+    const calls = mockApi({
+      "GET /v1/me": () => json(200, { id: "u1", displayName: "Asha" }),
+      "GET /v1/places/search": () => search(),
+      "POST /v1/posts": () => json(503, { code: "unavailable", message: "x" }),
+    });
+    const view = await renderRouter(routes, { initialUrl: "/share?text=Egg%20coffee" });
+    const type = async (query: string) => {
+      await act(async () =>
+        fireEvent.changeText(screen.getByLabelText("Search for a location"), query),
+      );
+    };
+    const places = () => calls.filter((c) => c.key === "POST /v1/posts").map((c) => c.body);
+
+    await press("Add a location, Optional. A city is enough.");
+    expect(view.getPathname()).toBe("/share-place");
+    await type("hanoi");
+    await screen.findByText("Hanoi 100% Café & Co");
+    // The street is there to tell places apart. It does not go on the post.
+    await press("Hanoi 100% Café & Co, 9 Trang Tien, Hoan Kiem, Hanoi");
+    expect(view.getPathname()).toBe("/share");
+    expect(screen.getByDisplayValue("Egg coffee")).toBeTruthy();
+    await press("Share with everyone");
+    await waitFor(() => expect(places()).toHaveLength(1));
+    expect(places()[0]).toMatchObject({
+      text: "Egg coffee",
+      place: "Hanoi 100% Café & Co, Hanoi",
+    });
+
+    // A city of ours shows once, also when the search finds it too.
+    await press("Location, Hanoi 100% Café & Co, Hanoi");
+    await type("hanoi");
+    await screen.findByText("Hanoi 100% Café & Co");
+    await press("Hanoi, Vietnam");
+    expect(await screen.findByText("Hanoi, Vietnam")).toBeTruthy();
+
+    // What was typed can always be used, also when search is down.
+    await press("Location, Hanoi, Vietnam");
+    search = () => json(503, { code: "unavailable", message: "x" });
+    await type("Grandma's farm");
+    expect(await screen.findByText(/Search isn't available/)).toBeTruthy();
+    await press("Use “Grandma's farm”");
+    expect(await screen.findByText("Grandma's farm")).toBeTruthy();
+
+    await press("Remove the location");
+    expect(await screen.findByText("Add a location")).toBeTruthy();
   });
 });

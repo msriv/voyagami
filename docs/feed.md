@@ -6,6 +6,8 @@ The Feed tab shows travel logs that people chose to share with everyone who uses
 
 `posts/{postId}` holds the words, a place name, up to 4 photos, and a copy of the author's name. It has **no link to a trip**: no trip ID, title, dates, crew, stops, bookings, money or location. The app can fill the form from a journal entry, but the author sees and edits everything before sharing. The feed never returns the author's user ID, only whether the post is the caller's own. It does return `avatarSeed`, a short one-way code made from that ID, so the author's avatar looks the same here as in their crews. Two posts with the same avatar are therefore by the same person, also when they have no name. The name on a post is the one the author had when sharing, because the check covered that name; a later change does not reach it.
 
+The place comes from a location search (`app/share-place.tsx`): the cities the app suggests, then `GET /v1/places/search`, the same search as Add a place. Only the name and its city or country go on the post. The street is shown to tell results apart and is not sent, and neither is the pin. What the person typed can always be used as it is.
+
 ## How sharing works
 
 1. `POST /v1/posts` stores a draft and answers one signed upload link per photo. The author must have accepted the current posting rules (`rulesVersion`). A new draft drops the person's unfinished one.

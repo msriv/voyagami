@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -7,6 +7,7 @@ import { NetworkError } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { type PlaceResult, usePlaceSearch } from "@/places/usePlaceSearch";
 import { useTheme } from "@/theme";
 import { parsePin } from "@/trips/stops";
 import { Button, Chip, Input, ScreenHeader, Text } from "@/ui";
@@ -22,14 +23,6 @@ const categories = [
   "other",
 ] as const;
 type Category = (typeof categories)[number];
-type SearchResult = {
-  placeId?: string;
-  name: string;
-  address?: string;
-  lat: number;
-  lng: number;
-  category?: Category;
-};
 
 /** Add a place by hand. Search and pasted links join this screen as more tabs later. */
 export default function AddPlaceScreen() {
@@ -45,44 +38,15 @@ export default function AddPlaceScreen() {
   const [lng, setLng] = useState("");
   const [note, setNote] = useState("");
   // The place of ours that was picked. Changing its name or pin makes it a place of the person's own.
-  const [picked, setPicked] = useState<SearchResult | undefined>();
+  const [picked, setPicked] = useState<PlaceResult | undefined>();
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<SearchResult[]>([]);
+  const { found, status } = usePlaceSearch(query);
   const [link, setLink] = useState("");
   const [linkNote, setLinkNote] = useState<string | undefined>();
-  const [searchNote, setSearchNote] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setFound([]);
-      setSearchNote(undefined);
-      return;
-    }
-    let live = true;
-    const timer = setTimeout(() => {
-      api
-        .unwrap(api.GET("/v1/places/search", { params: { query: { q } } }))
-        .then((r) => {
-          if (!live) return;
-          setFound(r.results);
-          setSearchNote(r.results.length ? undefined : t("addPlace.search.none"));
-        })
-        .catch(() => {
-          if (!live) return;
-          setFound([]);
-          setSearchNote(t("addPlace.search.failed"));
-        });
-    }, 350);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [query, api, t]);
-
-  function pick(r: SearchResult) {
+  function pick(r: PlaceResult) {
     setName(r.name);
     setAddress(r.address ?? "");
     setCategory(r.category);
@@ -90,7 +54,6 @@ export default function AddPlaceScreen() {
     setLng(String(r.lng));
     setPicked(r.placeId ? r : undefined);
     setQuery("");
-    setFound([]);
   }
 
   async function readLink() {
@@ -169,7 +132,11 @@ export default function AddPlaceScreen() {
           maxLength={100}
           autoCorrect={false}
         />
-        {searchNote ? <Text color="muted">{searchNote}</Text> : null}
+        {status === "failed" ? (
+          <Text color="muted">{t("addPlace.search.failed")}</Text>
+        ) : status === "done" && found.length === 0 ? (
+          <Text color="muted">{t("addPlace.search.none")}</Text>
+        ) : null}
         {found.map((r, i) => (
           <Pressable
             key={`${r.name}-${i}`}
