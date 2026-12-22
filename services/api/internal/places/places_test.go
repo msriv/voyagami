@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 )
 
@@ -16,12 +17,13 @@ func TestPhotonSearch(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"features":[
 			{"geometry":{"coordinates":[105.8542,21.0285]},"properties":{"name":"Hoan Kiem Lake","city":"Hanoi","state":"Hanoi","country":"Vietnam","osm_value":"park"}},
-			{"geometry":{"coordinates":[105.85,21.03]},"properties":{"housenumber":"10","street":"Ly Quoc Su","city":"Hanoi","osm_value":"house"}},
+			{"geometry":{"coordinates":[105.85,21.03]},"properties":{"housenumber":"10","street":"Ly Quoc Su","city":"Hanoi","osm_value":"house","type":"house"}},
+			{"geometry":{"coordinates":[2,2]},"properties":{"name":"Lake Street","country":"United States","osm_value":"residential","type":"street"}},
 			{"geometry":{"coordinates":[1,1]},"properties":{"country":"Nowhere"}}]}`))
 	}))
 	defer srv.Close()
 	rs, err := Photon{URL: srv.URL}.Search(context.Background(), "lake", &Near{Lat: 21, Lng: 105})
-	if err != nil || len(rs) != 2 {
+	if err != nil || len(rs) != 3 {
 		t.Fatalf("got %v %v", rs, err)
 	}
 	if want := (Result{Name: "Hoan Kiem Lake", Address: "Hanoi, Vietnam", Lat: 21.0285, Lng: 105.8542, Category: "sights"}); rs[0] != want {
@@ -29,6 +31,9 @@ func TestPhotonSearch(t *testing.T) {
 	}
 	if rs[1].Name != "10 Ly Quoc Su" || rs[1].Address != "Hanoi" {
 		t.Errorf("address only: %+v", rs[1])
+	}
+	if rs[1].Street || !rs[2].Street {
+		t.Errorf("only the last is a street: %+v", rs)
 	}
 	if _, err := (Photon{URL: srv.URL}).Search(context.Background(), "other", nil); err == nil {
 		t.Error("want an error when the server refuses")
@@ -68,5 +73,23 @@ func TestOwnFirst(t *testing.T) {
 	}
 	if rs, err := (OwnFirst{&stub{}, &stub{}}).Search(ctx, "x", nil); err != nil || len(rs) != 0 {
 		t.Errorf("no match: %v %v", rs, err)
+	}
+}
+
+func TestOwnFirstPutsTheBestMatchFirst(t *testing.T) {
+	own := &stub{rs: []Result{{Name: "Can Tho Noodles", Lat: 21}}}
+	rest := &stub{rs: []Result{
+		{Name: "Can Tho", Street: true, Lat: 1}, {Name: "Tho Hotel", Lat: 2}, {Name: "Can Tho Bridge", Lat: 3}, {Name: "Cần Thơ", Lat: 4},
+	}}
+	rs, err := OwnFirst{own, rest}.Search(context.Background(), "can tho", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, r := range rs {
+		names = append(names, r.Name)
+	}
+	if want := []string{"Cần Thơ", "Can Tho Noodles", "Can Tho Bridge", "Tho Hotel", "Can Tho"}; !slices.Equal(names, want) {
+		t.Errorf("got %q, want %q", names, want)
 	}
 }
