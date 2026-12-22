@@ -9,12 +9,14 @@ package together
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"crypto/sha256"
 	_ "embed" // for the data
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -82,6 +84,7 @@ type Guide struct {
 	places  []Node
 	byName  map[string][]int // country and folded name to places
 	byPlain map[string][]int // the same for titles with brackets, such as "New York (state)"
+	named   []int            // how many places go with each
 	photos  map[string]Photo // by Name
 }
 
@@ -89,13 +92,13 @@ type Guide struct {
 // first asked, which takes a moment that a starting program should not wait for.
 type Shipped struct{}
 
-// With is Guide.With.
-func (Shipped) With(name, country string, lat, lng float64) []Place {
+// Suggest is Guide.Suggest.
+func (Shipped) Suggest(picked []Pick, gaps []Gap) []Place {
 	g, err := Load()
 	if err != nil {
 		return nil // a test reads the data, so this cannot happen in a build that passed
 	}
-	return g.With(name, country, lat, lng)
+	return g.Suggest(picked, gaps)
 }
 
 // Photo is Guide.Photo.
@@ -121,8 +124,11 @@ var Load = sync.OnceValues(func() (*Guide, error) {
 })
 
 func newGuide(d Data) *Guide {
-	g := &Guide{places: d.Places, byName: map[string][]int{}, byPlain: map[string][]int{}, photos: map[string]Photo{}}
+	g := &Guide{places: d.Places, byName: map[string][]int{}, byPlain: map[string][]int{}, photos: map[string]Photo{}, named: make([]int, len(d.Places))}
 	for i, p := range d.Places {
+		for _, j := range p.With {
+			g.named[j]++
+		}
 		if short := plain(p.Title); short != p.Title {
 			k := key(short, p.Country)
 			g.byPlain[k] = append(g.byPlain[k], i)
@@ -164,33 +170,138 @@ type Place struct {
 const (
 	sameKm = 400 // a region's middle can be this far from where a map puts it
 	nearKm = 60  // a village without an article is visited like the town near it
+
+	suggested = 15
+	fillers   = 6    // places for empty days, before the others
+	legKm     = 1500 // nobody stops on the way of a longer leg, which is a flight
+	detourKm  = 80   // a place this far off is still near, or on the way
+	detourOf  = 0.25 // of the leg, for a long one
+	hereKm    = 15   // closer than this is the place itself
+	wellKnown = 40   // a place that this many others go with is as good as half the best
 )
 
-// With lists places that go well with a destination, best first. Without a
-// position it is taken for a country, unless it is one of our own cities.
-func (g *Guide) With(name, country string, lat, lng float64) []Place {
-	names := []string{name}
-	if c, ok := cities.Named(name, country); ok {
-		names = append([]string{name, c.Name}, c.Aliases...)
-		lat, lng = c.Lat, c.Lng
+// Pick is a place on the trip. A country has no position.
+type Pick struct {
+	Name, Country string
+	Lat, Lng      float64
+}
+
+// Gap is where the plan is before and after days that have nothing planned.
+type Gap struct{ From, To bestorder.Point }
+
+// Suggest lists places for a trip that has these already, best first. With one,
+// it is what people visit on the same trip. With more, the near ones and the
+// ones on the way move up, most of all where the plan has empty days.
+func (g *Guide) Suggest(picked []Pick, gaps []Gap) []Place {
+	scores := map[int]float64{}
+	taken := map[int]bool{}
+	countries := map[string]bool{}
+	var at []bestorder.Point
+	for _, p := range picked {
+		names := []string{p.Name}
+		if c, ok := cities.Named(p.Name, p.Country); ok {
+			names = append([]string{p.Name, c.Name}, c.Aliases...)
+			p.Lat, p.Lng = c.Lat, c.Lng
+		}
+		i := g.find(names, p.Country, bestorder.Point{Lat: p.Lat, Lng: p.Lng})
+		countries[p.Country] = true
+		if p.Lat != 0 || p.Lng != 0 {
+			at = append(at, bestorder.Point{Lat: p.Lat, Lng: p.Lng})
+		}
+		if i < 0 {
+			continue
+		}
+		if sameName(names, g.places[i]) {
+			taken[i] = true
+		}
+		for rank, j := range g.places[i].With {
+			scores[j] += 1 / float64(rank+2)
+		}
 	}
-	i := g.find(names, country, bestorder.Point{Lat: lat, Lng: lng})
-	if i < 0 {
-		return nil
+	legs := make([]Gap, 0, len(at))
+	for i := 1; i < len(at); i++ {
+		legs = append(legs, Gap{at[i-1], at[i]})
 	}
+	if len(legs)+len(gaps) > 0 {
+		for j := range scores {
+			scores[j] *= 0.5 + g.along(j, append(slices.Clone(legs), gaps...))
+		}
+		for j, p := range g.places {
+			if g.named[j] == 0 || !countries[p.Country] {
+				continue
+			}
+			known := float64(g.named[j]) / float64(g.named[j]+wellKnown)
+			scores[j] += known * (0.5*g.along(j, legs) + g.along(j, gaps))
+		}
+	}
+	order := slices.Collect(maps.Keys(scores))
+	slices.SortFunc(order, func(a, b int) int { return cmp.Or(cmp.Compare(scores[b], scores[a]), cmp.Compare(a, b)) })
+	order = g.fair(order, countries, gaps)
 	var out []Place
-	for _, j := range g.places[i].With {
+	for _, j := range order {
 		n := g.places[j]
+		if taken[j] || scores[j] == 0 || len(out) == suggested {
+			continue
+		}
 		p := Place{Name: plain(n.Title), Country: n.Country, Lat: n.Lat, Lng: n.Lng, Photo: n.Photo}
 		if c, ok := cities.Named(p.Name, p.Country); ok {
 			p = Place{Name: c.Name, Country: c.CountryCode, Lat: c.Lat, Lng: c.Lng}
 		}
-		same := func(o Place) bool { return o.Country == p.Country && o.Name == p.Name }
-		if !same(Place{Name: names[min(1, len(names)-1)], Country: country}) && !slices.ContainsFunc(out, same) {
+		known := slices.ContainsFunc(picked, func(o Pick) bool { return o.Country == p.Country && fold.Same(o.Name, p.Name) }) ||
+			slices.ContainsFunc(out, func(o Place) bool { return o.Country == p.Country && o.Name == p.Name })
+		if !known {
 			out = append(out, p)
 		}
 	}
 	return out
+}
+
+// fair puts what fills empty days first, then the best of every country of the
+// trip in turn, so that no country counts as the main one.
+func (g *Guide) fair(order []int, countries map[string]bool, gaps []Gap) []int {
+	var first, rest []int
+	turn, turns := map[string]int{}, map[int]int{}
+	for _, i := range order {
+		if len(first) < fillers && g.along(i, gaps) >= 0.5 {
+			first = append(first, i)
+			continue
+		}
+		c := g.places[i].Country
+		if !countries[c] {
+			c = "" // across the border of a small country
+		}
+		turns[i] = turn[c]
+		turn[c]++
+		rest = append(rest, i)
+	}
+	slices.SortStableFunc(rest, func(a, b int) int { return turns[a] - turns[b] })
+	return append(first, rest...)
+}
+
+// along says how well a place fits into the best of some legs: 1 on the way,
+// 0 too far off it or where the leg begins or ends anyway.
+func (g *Guide) along(i int, legs []Gap) float64 {
+	x := bestorder.Point{Lat: g.places[i].Lat, Lng: g.places[i].Lng}
+	best := 0.0
+	for _, l := range legs {
+		leg, a, b := bestorder.DistanceKm(l.From, l.To), bestorder.DistanceKm(l.From, x), bestorder.DistanceKm(x, l.To)
+		if min(a, b) < hereKm {
+			continue
+		}
+		off := a + b - leg
+		if leg > legKm {
+			off = 2 * min(a, b) // near one of its ends
+			leg = 0
+		}
+		best = max(best, 1-off/max(2*detourKm, detourOf*leg))
+	}
+	return best
+}
+
+func sameName(names []string, n Node) bool {
+	return slices.ContainsFunc(names, func(s string) bool {
+		return fold.Same(s, plain(n.Title)) || slices.ContainsFunc(n.Aliases, func(a string) bool { return fold.Same(s, a) })
+	})
 }
 
 // find is the place meant, or -1.

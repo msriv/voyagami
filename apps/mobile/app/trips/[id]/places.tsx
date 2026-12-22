@@ -9,6 +9,7 @@ import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { announceAdded, undoPlaces } from "@/trips/added";
 import { sameDestination } from "@/trips/destinations";
+import { emptyDays, type Gap } from "@/trips/gaps";
 import { StopsField, toDestination, type PickedStop } from "@/trips/StopsField";
 import type { Trip } from "@/trips/summary";
 import { Button, Card, ScreenHeader, Text } from "@/ui";
@@ -23,6 +24,7 @@ export default function TripPlacesScreen() {
   const [trip, setTrip] = useState<Trip | undefined>();
   const [failed, setFailed] = useState(false);
   const [stops, setStops] = useState<PickedStop[]>([]);
+  const [gaps, setGaps] = useState<Gap[] | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -31,9 +33,13 @@ export default function TripPlacesScreen() {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const got = await api.unwrap(
-        api.GET("/v1/trips/{tripId}", { params: { path: { tripId: id } } }),
-      );
+      const params = { path: { tripId: id } };
+      const [got, plan] = await Promise.all([
+        api.unwrap(api.GET("/v1/trips/{tripId}", { params })),
+        // Only the suggestions use it, so the screen works without.
+        api.unwrap(api.GET("/v1/trips/{tripId}/stops", { params })).catch(() => ({ stops: [] })),
+      ]);
+      setGaps(emptyDays(got.dates, plan.stops));
       setTrip(got);
       setStops(got.destinations);
     } catch {
@@ -116,6 +122,7 @@ export default function TripPlacesScreen() {
               <View style={{ gap: 12 }} onLayout={(e) => (fieldY.current = e.nativeEvent.layout.y)}>
                 <StopsField
                   stops={stops}
+                  gaps={gaps}
                   onChange={(next) => {
                     setStops(next);
                     setError(undefined);

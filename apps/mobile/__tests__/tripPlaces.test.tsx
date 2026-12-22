@@ -74,24 +74,77 @@ const suggested = () =>
 
 describe("Trip places", () => {
   it("suggests what goes with the places picked, and nothing from other countries", async () => {
-    const lists: Record<string, object[]> = {
-      Tokyo: [suggest("Kyoto"), suggest("Hokkaido"), suggest("Osaka")],
-      Hokkaido: [suggest("Hakodate"), suggest("Kyoto"), suggest("Tokyo")],
-    };
-    api("owner", {
-      "GET /v1/destinations/suggestions": (r) =>
-        json(200, { suggestions: lists[new URL(r.url).searchParams.get("name") ?? ""] ?? [] }),
+    const calls = api("owner", {
+      "GET /v1/trips/t1/stops": () => json(200, { stops: [] }),
+      "POST /v1/destinations/suggestions": async (r) => {
+        const { destinations } = (await r.clone().json()) as { destinations: { name: string }[] };
+        const names = destinations.map((d) => d.name).join("+");
+        const lists: Record<string, object[]> = {
+          Tokyo: [suggest("Kyoto"), suggest("Hokkaido"), suggest("Osaka")],
+          "Tokyo+Hokkaido": [suggest("Hakodate"), suggest("Kyoto")],
+        };
+        return json(200, { suggestions: lists[names] ?? [] });
+      },
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/places" });
+    expect(await screen.findByText(/on the same trip/)).toBeTruthy();
     await press("Hokkaido");
     await screen.findByRole("button", { name: "Hakodate" });
-    expect(suggested()).toEqual(["Kyoto", "Hakodate", "Osaka"]);
+    expect(suggested()).toEqual(["Hakodate", "Kyoto"]);
+    expect(screen.getByText(/on the way between them/)).toBeTruthy();
     expect(screen.getByText(/Wikivoyage/)).toBeTruthy();
+    expect(calls.find((c) => c.key === "POST /v1/destinations/suggestions")?.body).toEqual({
+      destinations: [tokyo],
+      gaps: [],
+    });
 
-    await press("Remove Tokyo");
-    await waitFor(() => expect(suggested()).toEqual(["Hakodate", "Kyoto"]));
     await press("Remove Hokkaido");
+    await waitFor(() => expect(suggested()).toEqual(["Kyoto", "Osaka"]));
+    await press("Remove Tokyo");
     expect(suggested()).toContain("Hanoi"); // nothing picked, so the start list is back
+  });
+
+  it("tells the server which days are empty, and where the plan is around them", async () => {
+    const calls = api("owner", {
+      "GET /v1/trips/t1": () =>
+        json(200, {
+          id: "t1",
+          title: "Japan ride",
+          destinations: [tokyo],
+          dates: { start: "2027-03-01", end: "2027-03-06" },
+          timeZone: "Asia/Tokyo",
+          role: "owner",
+        }),
+      "GET /v1/trips/t1/stops": () =>
+        json(200, {
+          stops: [
+            {
+              id: "b",
+              date: "2027-03-04",
+              order: "a",
+              place: { name: "Kinkaku-ji", lat: 35, lng: 135.7 },
+            },
+            {
+              id: "a",
+              date: "2027-03-01",
+              order: "a",
+              place: { name: "Sensō-ji", lat: 35.7, lng: 139.8 },
+            },
+          ],
+        }),
+      "POST /v1/destinations/suggestions": () => json(200, { suggestions: [suggest("Osaka")] }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/places" });
+    expect(await screen.findByText(/empty days in your plan/)).toBeTruthy();
+    const kyoto = { lat: 35, lng: 135.7 };
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "POST /v1/destinations/suggestions")?.body).toMatchObject({
+        gaps: [
+          { from: { lat: 35.7, lng: 139.8 }, to: kyoto },
+          { from: kyoto, to: kyoto },
+        ],
+      }),
+    );
   });
 
   it("falls back to places in the same country when there is no answer", async () => {

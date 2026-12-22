@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/msriv/voyagami/services/api/internal/bestorder"
 )
 
 func dumpOf(pages ...[2]string) string {
@@ -73,6 +75,11 @@ func build(t *testing.T) *Guide {
 	return newGuide(back)
 }
 
+// with is what goes with one place.
+func (g *Guide) with(name, country string, lat, lng float64) []Place {
+	return g.Suggest([]Pick{{name, country, lat, lng}}, nil)
+}
+
 func names(ps []Place) []string {
 	var out []string
 	for _, p := range ps {
@@ -83,7 +90,7 @@ func names(ps []Place) []string {
 
 func TestWith(t *testing.T) {
 	g := build(t)
-	tokyo := names(g.With("Tokyo", "JP", 0, 0)) // one of our cities, so its position is known
+	tokyo := names(g.with("Tokyo", "JP", 0, 0)) // one of our cities, so its position is known
 	if len(tokyo) < 3 || !slices.Contains(tokyo[:2], "Hakone") || !slices.Contains(tokyo[:2], "Kyoto") {
 		t.Errorf("Tokyo goes with %v, want Kyoto and Hakone before places only its trains pass", tokyo)
 	}
@@ -92,36 +99,76 @@ func TestWith(t *testing.T) {
 			t.Errorf("Tokyo goes with %s: %v", not, tokyo)
 		}
 	}
-	japan := names(g.With("Japan", "JP", 0, 0))
+	japan := names(g.with("Japan", "JP", 0, 0))
 	if len(japan) == 0 || !slices.Contains(japan, "Kyoto") || !slices.Contains(japan, "Hokkaido") || slices.Contains(japan, "Kansai") {
 		t.Errorf("Japan holds %v", japan)
 	}
-	if got := names(g.With("Hokkaidō", "JP", 43.4, 142.9)); len(got) == 0 || got[0] != "Sapporo" {
+	if got := names(g.with("Hokkaidō", "JP", 43.4, 142.9)); len(got) == 0 || got[0] != "Sapporo" {
 		t.Errorf("Hokkaido: %v, want its own city first", got)
 	}
-	if got := names(g.With("Kyoto", "JP", 0, 0)); !slices.Contains(got, "Nara") {
+	if got := names(g.with("Kyoto", "JP", 0, 0)); !slices.Contains(got, "Nara") {
 		t.Errorf("Kyoto: %v, want Nara without its brackets", got)
 	}
-	if got := g.With("Singapore", "SG", 1.3, 103.8); len(got) != 1 || got[0].Name != "Malacca" || got[0].Country != "MY" {
+	if got := g.with("Singapore", "SG", 1.3, 103.8); len(got) != 1 || got[0].Name != "Malacca" || got[0].Country != "MY" {
 		t.Errorf("Singapore: %v, want the place across the border", got)
 	}
-	if got := names(g.With("Ōwakudani", "JP", 35.24, 139.02)); !slices.Contains(got, "Tokyo") {
+	if got := names(g.with("Ōwakudani", "JP", 35.24, 139.02)); !slices.Contains(got, "Tokyo") {
 		t.Errorf("a place without an article: %v, want what goes with the town near it", got)
 	}
-	if got := names(g.With("Tokyo", "JP", 35.68, 139.69)); !slices.Equal(got, tokyo) {
+	if got := names(g.with("Tokyo", "JP", 35.68, 139.69)); !slices.Equal(got, tokyo) {
 		t.Errorf("with a position: %v", got)
 	}
-	if got := names(g.With("Nowhere", "JP", 26, 128)); !slices.Equal(got, japan) {
+	if got := names(g.with("Nowhere", "JP", 26, 128)); !slices.Equal(got, japan) {
 		t.Errorf("nothing near: %v, want the country's", got)
 	}
-	if got := g.With("Atlantis", "XX", 0, 0); got != nil {
+	if got := g.with("Atlantis", "XX", 0, 0); got != nil {
 		t.Errorf("no such country: %v", got)
+	}
+}
+
+func TestSuggestForAWholeTrip(t *testing.T) {
+	g, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokyo, hokkaido, hanoi := Pick{"Tokyo", "JP", 35.68, 139.69}, Pick{"Hokkaido", "JP", 43.4, 142.9}, Pick{Name: "Hanoi", Country: "VN"}
+	at := func(lat, lng float64) bestorder.Point { return bestorder.Point{Lat: lat, Lng: lng} }
+
+	way := names(g.Suggest([]Pick{tokyo, hokkaido}, nil))
+	if !slices.Contains(way, "Sendai") || slices.Contains(way, "Hiroshima") {
+		t.Errorf("Tokyo and Hokkaido: %v, want what is on the way and not the other end of Japan", way)
+	}
+	both := g.Suggest([]Pick{tokyo, hokkaido, hanoi}, nil)
+	seen := map[string]int{}
+	for _, p := range both[:6] {
+		seen[p.Country]++
+	}
+	if seen["JP"] != 3 || seen["VN"] != 3 {
+		t.Errorf("Japan and Vietnam: %v, want both countries alike", names(both))
+	}
+	for _, p := range both {
+		if p.Name == "Tokyo" || p.Name == "Hokkaido" || p.Name == "Hanoi" || (p.Country != "JP" && p.Country != "VN") {
+			t.Errorf("suggests %s, %s", p.Name, p.Country)
+		}
+	}
+	// Two empty days between Hanoi and Hue come before everything else.
+	empty := names(g.Suggest([]Pick{tokyo, hanoi}, []Gap{{at(21.03, 105.85), at(16.46, 107.59)}}))
+	if len(empty) < 3 || !slices.Contains(empty[:3], "Ninh Binh") {
+		t.Errorf("empty days in the north of Vietnam: %v", empty)
+	}
+	// Empty days at the end are filled near the last place.
+	end := names(g.Suggest([]Pick{tokyo}, []Gap{{at(43.06, 141.35), at(43.06, 141.35)}}))
+	if len(end) < 3 || !slices.Contains(end[:3], "Otaru") {
+		t.Errorf("empty days in Sapporo: %v", end)
+	}
+	if got := g.Suggest(nil, nil); len(got) != 0 {
+		t.Errorf("nothing picked: %v", names(got))
 	}
 }
 
 func TestPhoto(t *testing.T) {
 	g := build(t)
-	for _, p := range g.With("Tokyo", "JP", 0, 0) {
+	for _, p := range g.with("Tokyo", "JP", 0, 0) {
 		if p.Name != "Hakone" {
 			continue
 		}
@@ -143,7 +190,7 @@ func TestShippedData(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ name, country, want string }{{"Japan", "JP", "Kyoto"}, {"Tokyo", "JP", "Kyoto"}, {"Bengaluru", "IN", "Mysore"}, {"New York", "US", "Boston"}, {"Sapa", "VN", "Hanoi"}, {"Coorg", "IN", "Mysore"}} {
-		if got := names(g.With(c.name, c.country, 0, 0)); !slices.Contains(got, c.want) {
+		if got := names(g.with(c.name, c.country, 0, 0)); !slices.Contains(got, c.want) {
 			t.Errorf("%s goes with %v, want %s among them", c.name, got, c.want)
 		}
 	}

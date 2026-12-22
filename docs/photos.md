@@ -17,7 +17,7 @@ A photo always has this shape (`CatalogPlacePhoto`):
 | --------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- |
 | A city or a trip      | `GET /v1/destinations`, once per screen  | `photo` of the entry whose `name` equals the trip's `destinations[].name`           |
 | A stop in the plan    | `GET /v1/trips/{tripId}/stops`           | `place.photo`                                                                       |
-| A place to visit next | `GET /v1/destinations/suggestions`       | `suggestions[].photo`, or for one of our own cities the one from `/v1/destinations` |
+| A place to visit next | `POST /v1/destinations/suggestions`      | `suggestions[].photo`, or for one of our own cities the one from `/v1/destinations` |
 | A place Ask suggests  | `POST /v1/trips/{tripId}/ask/drafts`     | `items[].photo`                                                                     |
 | Picks                 | `GET /v1/trips/{tripId}/recommendations` | `place.photos[0]`                                                                   |
 | Things to do          | `GET /v1/trips/{tripId}/experiences`     | `items[].photo`                                                                     |

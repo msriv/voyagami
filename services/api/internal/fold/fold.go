@@ -19,3 +19,6 @@ func Words(s string) []string {
 	}, norm.NFD.String(s))
 	return strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 }
+
+// Same reports whether two names are written alike apart from accents, case and punctuation.
+func Same(a, b string) bool { return strings.Join(Words(a), " ") == strings.Join(Words(b), " ") }

@@ -1584,19 +1584,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Places people visit on the same trip as a destination
-         * @description Where to go next from a city, the known places in its region, and the
-         *     best known ones in its country, from Wikivoyage. For a country, which has
-         *     no `lat` and `lng`, its cities and other destinations. Places in the
-         *     same country come first; neighbouring countries fill up only when it has
-         *     few. The app must credit Wikivoyage (CC BY-SA 4.0). Any signed-in person
-         *     can ask. The first answer for a destination takes a few seconds, and
-         *     later ones are kept.
-         */
-        get: operations["suggestDestinations"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Places that go with the ones a trip already has
+         * @description For one destination, the places people visit on the same trip, from
+         *     Wikivoyage; for a country, its own best known places. For several, those
+         *     near them or on the way from one to the next come first, above all where
+         *     the plan has empty days (`gaps`). Every place is in one of the trip's
+         *     countries, unless a country is too small to have six places of its own;
+         *     no country counts more than another. The app must credit Wikivoyage
+         *     (CC BY-SA 4.0). Any signed-in person can ask, and nothing is saved.
+         */
+        post: operations["suggestDestinations"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2937,6 +2937,12 @@ export interface components {
              *     the one at its middle, so tell the person.
              */
             severalTimeZones: boolean;
+        };
+        LatLng: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
         };
         DestinationSuggestionList: {
             suggestions: components["schemas"]["DestinationSuggestion"][];
@@ -5993,19 +5999,29 @@ export interface operations {
     };
     suggestDestinations: {
         parameters: {
-            query: {
-                name: string;
-                countryCode: string;
-                lat?: number;
-                lng?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    destinations: components["schemas"]["Destination"][];
+                    /**
+                     * @description For each run of days with nothing planned, where the plan is
+                     *     before it and after it. Both are the same place at the start
+                     *     or the end of the trip.
+                     */
+                    gaps?: {
+                        from: components["schemas"]["LatLng"];
+                        to: components["schemas"]["LatLng"];
+                    }[];
+                };
+            };
+        };
         responses: {
-            /** @description Up to 12 places, best first. Empty when nothing is written about it. */
+            /** @description Up to 15 places, best first. Empty when nothing is written about them. */
             200: {
                 headers: {
                     [name: string]: unknown;
