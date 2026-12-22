@@ -27,7 +27,7 @@ What to pick:
 - Mix kinds of places. Never pick two that are nearly the same.
 Mark exactly one place with wildCard: the one this traveller would least expect to be shown, and would be glad they were.
 Days: put each place on a day of the trip. When the trip is in a city on a given day, put that city's places there. Never mix cities in one day, and keep a day to 4 places at most.
-note: one sentence under 120 characters, in the language given, that tells the traveller ("you") why this one is for them: tie it to the request or the trip. The traveller reads the story next to it, so do not repeat it. For a place without a story, say only what kind of place it is, and from its tags what it serves; never claim anything about its history, quality or fame. Never mention opening hours, prices, distances or travel times. No hype words such as "must-see", "hidden gem" or "perfect".`
+note: one sentence under 120 characters, in the language given, that tells the traveller ("you") why this one is for them: tie it to the request or the trip. The traveller reads the story next to it, so do not repeat it. It must agree with the story: a place that has since reopened is not "empty". For a place without a story, say only what kind of place it is, and from its tags what it serves; never claim anything about its history, quality or fame. That includes words such as "cosy", "quiet", "storied" or "traditional" that nothing in the list says. Never mention opening hours, prices, distances or travel times. No hype words such as "must-see", "hidden gem" or "perfect".`
 
 var schema = map[string]any{
 	"type": "ARRAY",
