@@ -1,6 +1,7 @@
 import { Linking } from "react-native";
 import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
+import { localStore } from "../src/local/store";
 import { json, mockApi, routes } from "../test-utils/api";
 
 const mockStore = new Map<string, string>();
@@ -22,6 +23,12 @@ beforeEach(() => {
   mockStore.set("voyagami.onboarded", "1");
 });
 
+const mockSaved = jest.fn((): unknown[] => []);
+jest.mock("@/maps/offline", () => ({
+  ...jest.requireActual("@/maps/offline"),
+  savedMaps: () => mockSaved(),
+}));
+
 const stop = (id: string, date: string, order: string, name: string, extra = {}) => ({
   ...extra,
   id,
@@ -36,6 +43,7 @@ describe("Trip map", () => {
   it("lists numbered places and filters by day", async () => {
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/trips/t1": () => json(200, { id: "t1" }),
       "GET /v1/trips/t1/stops": () =>
         json(200, {
           stops: [
@@ -61,6 +69,7 @@ describe("Trip map", () => {
     const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/trips/t1": () => json(200, { id: "t1" }),
       "GET /v1/trips/t1/stops": () =>
         json(200, {
           stops: [
@@ -80,9 +89,33 @@ describe("Trip map", () => {
   it("explains an empty plan", async () => {
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/trips/t1": () => json(200, { id: "t1" }),
       "GET /v1/trips/t1/stops": () => json(200, { stops: [] }),
     });
     await renderRouter(routes, { initialUrl: "/trips/t1/map" });
     expect(await screen.findByText(/Add places to your itinerary/)).toBeTruthy();
+  });
+
+  it("draws the saved map when the server cannot be reached, and credits it", async () => {
+    mockSaved.mockReturnValue([
+      {
+        cityId: "hanoi",
+        name: "Hanoi",
+        size: 9_000_000,
+        minZoom: 10,
+        maxZoom: 16,
+        bounds: [104, 20, 106, 22],
+        path: "/doc/maps/hanoi/{z}/{x}/{y}.png",
+      },
+    ]);
+    const stops = [stop("a", "2099-11-19", "a", "Pho Thin")];
+    await localStore().put("stops:t1", { trip: { id: "t1" }, stops });
+    mockApi({ "GET /v1/me": () => json(200, { id: "u1" }) });
+    await renderRouter(routes, { initialUrl: "/trips/t1/map" });
+    expect(await screen.findByText(/You're offline/)).toBeTruthy();
+    expect(screen.getByText(/OpenStreetMap contributors/)).toBeTruthy();
+    expect(
+      screen.getByTestId("tiles /doc/maps/hanoi/{z}/{x}/{y}.png", { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 });
