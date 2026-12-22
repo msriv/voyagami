@@ -3240,6 +3240,8 @@ export interface components {
         PlaceSearchResult: {
             /** @description Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo. */
             placeId?: string;
+            /** @description Only for a place in our catalogue that has one. */
+            photo?: components["schemas"]["CatalogPlacePhoto"];
             name: string;
             address?: string;
             /** Format: double */

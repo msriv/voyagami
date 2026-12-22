@@ -42,6 +42,10 @@ func (h *handlers) SearchPlaces(ctx context.Context, req api.SearchPlacesRequest
 			id := r.PlaceID
 			item.PlaceId = &id
 		}
+		if r.Photo != nil {
+			ph := photoTo(*r.Photo)
+			item.Photo = &ph
+		}
 		if r.Address != "" {
 			a := r.Address
 			item.Address = &a

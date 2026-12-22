@@ -5331,6 +5331,10 @@ components:
         placeId:
           type: string
           description: Set when the match is in our catalogue. Add the stop with it, so the stop keeps its photo.
+        photo:
+          allOf:
+            - $ref: "#/components/schemas/CatalogPlacePhoto"
+          description: Only for a place in our catalogue that has one.
         name:
           type: string
         address:
