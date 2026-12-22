@@ -96,7 +96,13 @@ func (h *handlers) CreateAskDraft(ctx context.Context, req api.CreateAskDraftReq
 		return nil, err
 	}
 	if len(candidates) == 0 {
-		return h.withRemaining(ctx, id.UserID, api.CreateAskDraft200JSONResponse(api.AskDraft{Days: []api.AskDraftDay{}, Covered: &covered}), 0), nil
+		var loading *bool
+		if !covered {
+			if loading, err = h.placesLoading(ctx, req.TripId, id.UserID); err != nil {
+				return nil, err
+			}
+		}
+		return h.withRemaining(ctx, id.UserID, api.CreateAskDraft200JSONResponse(api.AskDraft{Days: []api.AskDraftDay{}, Covered: &covered, Loading: loading}), 0), nil
 	}
 	in := ask.Input{Prompt: prompt, Lang: lang, Days: days, Cities: where, Places: make([]ask.Place, len(candidates))}
 	byID := make(map[string]model.CatalogPlace, len(candidates))
@@ -193,14 +199,21 @@ func (h *handlers) askTrip(ctx context.Context, tripID string) (days int, where 
 					nearest, where[n] = km, c.Name
 				}
 			}
+			for _, d := range trip.Destinations {
+				if km := bestorder.DistanceKm(at, bestorder.Point{Lat: d.Lat, Lng: d.Lng}); (d.Lat != 0 || d.Lng != 0) && km <= nearest {
+					nearest, where[n] = km, d.Name
+				}
+			}
 		}
 	}
 	return days, where, stopped, nil
 }
 
 func cityName(p model.CatalogPlace) string {
-	c, _ := cities.ByID(p.CityID)
-	return c.Name
+	if c, ok := cities.ByID(p.CityID); ok {
+		return c.Name
+	}
+	return p.CityName
 }
 
 // askPlaces picks the places the model may use: around the cities the text

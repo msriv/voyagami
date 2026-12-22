@@ -83,6 +83,9 @@ func (h *handlers) SearchDestinations(ctx context.Context, req api.SearchDestina
 		if d.LocalCurrency != "" {
 			m.Destination.LocalCurrency = &d.LocalCurrency
 		}
+		if d.Lat != 0 || d.Lng != 0 {
+			m.Destination.Lat, m.Destination.Lng = &d.Lat, &d.Lng
+		}
 		if d.Area != "" {
 			m.Area = &d.Area
 		}

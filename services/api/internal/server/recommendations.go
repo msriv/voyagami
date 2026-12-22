@@ -112,6 +112,11 @@ func (h *handlers) ListRecommendations(ctx context.Context, req api.ListRecommen
 		}
 		out.Items = append(out.Items, item)
 	}
+	if len(ranked) == 0 && p.Lat == nil {
+		if out.Loading, err = h.placesLoading(ctx, req.TripId, id.UserID); err != nil {
+			return nil, err
+		}
+	}
 	return api.ListRecommendations200JSONResponse(out), nil
 }
 

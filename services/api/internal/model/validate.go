@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -225,6 +226,9 @@ func validateDestinations(p *problems, ds []Destination) {
 		}
 		if d.LocalCurrency != "" && !isUpper(d.LocalCurrency, 3) {
 			p.addf("destinations[%d].localCurrency must be a 3-letter ISO 4217 code", i)
+		}
+		if math.IsNaN(d.Lat) || math.IsNaN(d.Lng) || math.Abs(d.Lat) > 90 || math.Abs(d.Lng) > 180 {
+			p.addf("destinations[%d] must have a real position", i)
 		}
 	}
 }

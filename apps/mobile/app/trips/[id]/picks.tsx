@@ -44,6 +44,7 @@ interface Pick {
 
 type State =
   | { kind: "loading" }
+  | { kind: "gathering" }
   | { kind: "ready"; items: Pick[]; hasMore: boolean }
   | { kind: "noPosition" }
   | { kind: "error" };
@@ -66,7 +67,7 @@ export default function PicksScreen() {
   const [note, setNote] = useState<string | undefined>();
 
   const load = useCallback(async () => {
-    setState({ kind: "loading" });
+    setState((s) => (s.kind === "gathering" ? s : { kind: "loading" }));
     try {
       const r = await api.unwrap(
         api.GET("/v1/trips/{tripId}/recommendations", {
@@ -76,7 +77,9 @@ export default function PicksScreen() {
           },
         }),
       );
-      setState({ kind: "ready", items: r.items, hasMore: r.hasMore });
+      setState(
+        r.loading ? { kind: "gathering" } : { kind: "ready", items: r.items, hasMore: r.hasMore },
+      );
     } catch (e) {
       setState(
         e instanceof ApiError && e.code === "bad_request"
@@ -89,6 +92,13 @@ export default function PicksScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A new city's first places take a minute to arrive, so look again by itself.
+  useEffect(() => {
+    if (state.kind !== "gathering") return;
+    const timer = setTimeout(() => void load(), 15_000);
+    return () => clearTimeout(timer);
+  }, [state, load]);
 
   async function add(p: Pick) {
     setNote(undefined);
@@ -131,6 +141,9 @@ export default function PicksScreen() {
         {state.kind === "loading" ? <Text color="muted">{t("picks.loading")}</Text> : null}
         {state.kind === "noPosition" ? (
           <Text accessibilityLiveRegion="polite">{t("picks.noPosition")}</Text>
+        ) : null}
+        {state.kind === "gathering" ? (
+          <Text accessibilityLiveRegion="polite">{t("picks.gathering")}</Text>
         ) : null}
         {state.kind === "error" ? (
           <Card>

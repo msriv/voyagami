@@ -173,7 +173,7 @@ func TestCityFallsBackToAPlacePhoto(t *testing.T) {
 	if err := im.destination(context.Background(), cities.City{ID: "x"}, model.PlacePhoto{URL: "u"}); err != nil || len(st.dests) != 1 || st.dests[0].Photo.URL != "u" {
 		t.Errorf("%v %+v", err, st.dests)
 	}
-	if err := im.destination(context.Background(), cities.City{ID: "x"}, model.PlacePhoto{}); err == nil {
+	if err := im.destination(context.Background(), cities.City{ID: "x", PhotoOf: "Nowhere"}, model.PlacePhoto{}); err == nil {
 		t.Error("no photo at all must be an error")
 	}
 }
@@ -236,5 +236,27 @@ func TestTitleNames(t *testing.T) {
 		if got := titleNames(c.title, map[string]string{"vi": c.name}); got != c.want {
 			t.Errorf("%q for %q: %v", c.title, c.name, got)
 		}
+	}
+}
+
+func TestBasics(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, osmAnswer) }))
+	defer srv.Close()
+	st := &memStore{places: map[string]model.CatalogPlace{}}
+	im := New(st, memFiles{}, "", slog.New(slog.DiscardHandler)) // no Wikimedia server answers here, and none is needed
+	im.Overpass, im.Wikidata, im.Wikipedia, im.Commons = []string{srv.URL}, "", "", ""
+	if err := im.Basics(context.Background(), cities.City{ID: "osm-r1", Name: "Somewhere", Lang: "pt", Radius: 8000}); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.places) == 0 {
+		t.Fatal("no places")
+	}
+	for _, p := range st.places {
+		if p.CityID != "osm-r1" || p.CityName != "Somewhere" || p.Name["pt"] == "" || len(p.Photos) > 0 {
+			t.Errorf("%+v", p)
+		}
+	}
+	if err := im.destination(context.Background(), cities.City{ID: "osm-r1"}, model.PlacePhoto{}); err != nil {
+		t.Errorf("a new city without a photo is not a failure: %v", err)
 	}
 }

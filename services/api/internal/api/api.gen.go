@@ -1152,6 +1152,10 @@ type AskDraft struct {
 	Covered *bool         `json:"covered,omitempty"`
 	Days    []AskDraftDay `json:"days"`
 
+	// Loading True when the list is empty because we are fetching the places around
+	// this trip right now. Asking again after a minute or two helps.
+	Loading *PlacesLoading `json:"loading,omitempty"`
+
 	// Remaining Drafts left this month, or -1 for no cap.
 	Remaining *int `json:"remaining,omitempty"`
 }
@@ -1556,6 +1560,12 @@ type Destination struct {
 	// CountryCode ISO 3166-1 alpha-2, upper case.
 	CountryCode string `json:"countryCode"`
 
+	// Lat Its middle, with `lng`, as the destination search gave it. Left out
+	// for a country. A city whose places we do not hold yet is loaded when
+	// a trip goes there.
+	Lat *float64 `json:"lat,omitempty"`
+	Lng *float64 `json:"lng,omitempty"`
+
 	// LocalCurrency ISO 4217, upper case. Optional.
 	LocalCurrency *string `json:"localCurrency,omitempty"`
 	Name          string  `json:"name"`
@@ -1813,6 +1823,10 @@ type ExperienceLink struct {
 // ExperienceList defines model for ExperienceList.
 type ExperienceList struct {
 	Items []Experience `json:"items"`
+
+	// Loading True when the list is empty because we are fetching the places around
+	// this trip right now. Asking again after a minute or two helps.
+	Loading *PlacesLoading `json:"loading,omitempty"`
 }
 
 // FieldError defines model for FieldError.
@@ -2201,6 +2215,10 @@ type PlaceStory struct {
 	Url     string `json:"url"`
 }
 
+// PlacesLoading True when the list is empty because we are fetching the places around
+// this trip right now. Asking again after a minute or two helps.
+type PlacesLoading = bool
+
 // Poll defines model for Poll.
 type Poll struct {
 	ClosedAt  *time.Time `json:"closedAt,omitempty"`
@@ -2488,6 +2506,10 @@ type RecommendationList struct {
 	// HasMore True when more picks exist than were returned.
 	HasMore bool             `json:"hasMore"`
 	Items   []Recommendation `json:"items"`
+
+	// Loading True when the list is empty because we are fetching the places around
+	// this trip right now. Asking again after a minute or two helps.
+	Loading *PlacesLoading `json:"loading,omitempty"`
 }
 
 // RecommendationReason Why a pick scored well: fits the crew's style, well rated, close to the

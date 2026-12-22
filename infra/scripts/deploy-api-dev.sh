@@ -25,7 +25,7 @@ docker push "$image"
 echo "Deploying to ${SERVICE}"
 gcloud run deploy "$SERVICE" \
   --project "$PROJECT_ID" --region "$REGION" \
-  --image "$image" --quiet
+  --image "$image" --timeout 3600 --memory 1Gi --quiet # the same as infra/modules/cloud-run
 
 url="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format 'value(status.url)')"
 echo "Checking ${url}/health"

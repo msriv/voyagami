@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/msriv/voyagami/services/api/internal/bestorder"
 	"github.com/msriv/voyagami/services/api/internal/fold"
 )
 
@@ -29,6 +30,10 @@ type Result struct {
 	// Value is what OpenStreetMap calls it, such as cafe or island, and
 	// CountryCode is ISO 3166-1. Only Photon gives them.
 	Value, CountryCode string
+	// OSMID is its OpenStreetMap ID, such as r1543125, and WidthKm how far it
+	// stretches, corner to corner. Only Photon gives them.
+	OSMID   string
+	WidthKm float64
 }
 
 // Near biases results to a point. Nil means no bias.
@@ -112,7 +117,10 @@ func (p Photon) get(ctx context.Context, q string, near *Near, layers ...string)
 			}
 			Properties struct {
 				Name, HouseNumber, Street, District, City, State, Country, CountryCode, Type string
-				OSMValue                                                                     string `json:"osm_value"`
+				OSMValue                                                                     string    `json:"osm_value"`
+				OSMType                                                                      string    `json:"osm_type"`
+				OSMID                                                                        int64     `json:"osm_id"`
+				Extent                                                                       []float64 // west, north, east, south
 			}
 		}
 	}
@@ -136,7 +144,14 @@ func (p Photon) get(ctx context.Context, q string, near *Near, layers ...string)
 				parts = append(parts, s)
 			}
 		}
-		rs = append(rs, Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue), Kind: pr.Type, Value: pr.OSMValue, CountryCode: strings.ToUpper(pr.CountryCode)})
+		r := Result{Name: name, Address: strings.Join(parts, ", "), Lat: f.Geometry.Coordinates[1], Lng: f.Geometry.Coordinates[0], Category: category(pr.OSMValue), Kind: pr.Type, Value: pr.OSMValue, CountryCode: strings.ToUpper(pr.CountryCode)}
+		if pr.OSMID != 0 {
+			r.OSMID = strings.ToLower(pr.OSMType) + strconv.FormatInt(pr.OSMID, 10)
+		}
+		if e := pr.Extent; len(e) == 4 {
+			r.WidthKm = bestorder.DistanceKm(bestorder.Point{Lat: e[1], Lng: e[0]}, bestorder.Point{Lat: e[3], Lng: e[2]})
+		}
+		rs = append(rs, r)
 	}
 	return rs, nil
 }
