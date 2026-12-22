@@ -1,192 +1,175 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { components } from "@voyagami/api-client";
-
+import { track } from "@/analytics/track";
+import { CardFan } from "@/ask/CardFan";
+import { Deck } from "@/ask/Deck";
+import type { Find } from "@/ask/FindCard";
+import { Finds } from "@/ask/Finds";
+import { IdeaPicker } from "@/ask/IdeaPicker";
+import { isIdea } from "@/ask/ideas";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
-import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
-import { Button, Card, Input, ScreenHeader, Text } from "@/ui";
-import { Icon } from "@/ui/icons";
-import { track } from "@/analytics/track";
+import { ScreenHeader, Text } from "@/ui";
 
-type Draft = components["schemas"]["AskDraft"];
+type Step = "ideas" | "dealing" | "deck" | "finds";
 
 /**
- * Ask: describe a trip in plain words and get a day-by-day draft from places we already know.
- * It is a preview. Nothing is added until the person picks places and adds them.
+ * Ask: tap an idea or say what you want, and get a deck of places most people miss, each with its photo,
+ * its true story and why it suits you. Swipe to keep or skip. Nothing is added until the person says so.
  */
 export default function AskScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, idea } = useLocalSearchParams<{ id: string; idea?: string }>();
+  const [step, setStep] = useState<Step>("ideas");
   const [prompt, setPrompt] = useState("");
-  const [draft, setDraft] = useState<Draft | undefined>();
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [finds, setFinds] = useState<Find[]>([]);
+  const [kept, setKept] = useState<Find[]>([]);
+  const [added, setAdded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [remaining, setRemaining] = useState<number | undefined>();
   const [note, setNote] = useState<string | undefined>();
+  const seen = useRef(new Set<string>());
 
-  const key = (day: number, placeId: string) => `${day}:${placeId}`;
-
-  async function ask() {
-    if (!prompt.trim()) return setNote(t("ask.empty"));
-    setBusy(true);
+  async function ask(words: string) {
+    setPrompt(words);
     setNote(undefined);
+    setAdded(false);
+    setStep("dealing");
     try {
       const d = await api.unwrap(
         api.POST("/v1/trips/{tripId}/ask/drafts", {
           params: { path: { tripId: id } },
-          body: { prompt: prompt.trim() },
+          // The server takes 200 at most.
+          body: { prompt: words, exclude: [...seen.current].slice(-200) },
         }),
       );
-      setDraft(d);
-      setPicked(new Set(d.days.flatMap((day) => day.items.map((i) => key(day.day, i.placeId)))));
-      if (d.covered === false) setNote(t("ask.notCovered"));
-      else if (d.days.every((day) => day.items.length === 0)) setNote(t("ask.nothing"));
+      const all = d.days.flatMap((day) => day.items.map((item) => ({ ...item, day: day.day })));
+      setRemaining(d.remaining);
+      if (all.length === 0) {
+        setNote(t(d.covered === false ? "ask.notCovered" : "ask.nothing"));
+        return setStep("ideas");
+      }
+      all.forEach((f) => seen.current.add(f.placeId));
+      setFinds([...all.filter((f) => !f.wildCard), ...all.filter((f) => f.wildCard)]);
+      setStep("deck");
     } catch (e) {
       // A used-up limit opens the paywall by itself; only other problems need words here.
       const limit = e instanceof Error && "code" in e && e.code === "limit_reached";
       setNote(limit ? t("ask.limit") : t("ask.error"));
-    } finally {
-      setBusy(false);
+      setStep("ideas");
     }
   }
 
+  // An idea tapped on Home or the trip page starts at once, and only once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !isIdea(idea)) return;
+    started.current = true;
+    void ask(t(`ask.ideas.${idea}.prompt`));
+  });
+
   async function add() {
-    if (!draft) return;
     setBusy(true);
     setNote(undefined);
+    let count = 0;
     try {
       const trip = await api.unwrap(
         api.GET("/v1/trips/{tripId}", { params: { path: { tripId: id } } }),
       );
       const start = trip.dates?.start;
       if (!start) return setNote(t("ask.noDates"));
-      const last = trip.dates?.end ?? start;
-      const dates = daysInRange(start, last, 366);
-      let added = 0;
-      for (const day of draft.days) {
+      const dates = daysInRange(start, trip.dates?.end ?? start, 366);
+      for (const find of kept) {
         // Days past the end of the trip land on its last day.
-        const date = dates[Math.min(day.day, dates.length) - 1] ?? start;
-        for (const item of day.items) {
-          if (!picked.has(key(day.day, item.placeId))) continue;
-          await api.unwrap(
-            api.POST("/v1/trips/{tripId}/stops", {
-              params: { path: { tripId: id } },
-              body: { date, place: { placeId: item.placeId } },
-            }),
-          );
-          added += 1;
-        }
+        const date = dates[Math.min(find.day, dates.length) - 1] ?? start;
+        await api.unwrap(
+          api.POST("/v1/trips/{tripId}/stops", {
+            params: { path: { tripId: id } },
+            body: { date, place: { placeId: find.placeId } },
+          }),
+        );
+        count += 1;
       }
-      track("ask_draft_accepted", { tripId: id, kept: added });
-      setNote(t("ask.added", { count: added }));
-      setPicked(new Set());
+      track("ask_draft_accepted", { tripId: id, kept: count });
+      setAdded(true);
+      setNote(t("ask.added", { count }));
     } catch {
+      setKept((k) => k.slice(count)); // trying again must not add the first ones twice
       setNote(t("ask.addError"));
     } finally {
       setBusy(false);
     }
   }
 
-  const toggle = (k: string) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      if (!n.delete(k)) n.add(k);
-      return n;
-    });
-
+  const header = (
+    <ScreenHeader title={t("ask.title")} backLabel={t("ask.back")} onBack={() => router.back()} />
+  );
+  if (step === "deck") {
+    return (
+      <SafeAreaView
+        edges={["top", "left", "right"]}
+        style={{ flex: 1, backgroundColor: colors.washi }}
+      >
+        <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>{header}</View>
+        <Deck
+          finds={finds}
+          onDone={(k) => {
+            setKept(k);
+            setStep("finds");
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView
-        contentContainerStyle={{ padding: 20, gap: 16 }}
+        contentContainerStyle={{ flexGrow: 1, padding: 20, gap: 18 }}
         keyboardShouldPersistTaps="handled"
       >
-        <ScreenHeader
-          title={t("ask.title")}
-          backLabel={t("ask.back")}
-          onBack={() => router.back()}
-          scene="balloon"
-        />
-        <Text>{t("ask.intro")}</Text>
-        <Input
-          label={t("ask.label")}
-          hint={t("ask.hint")}
-          value={prompt}
-          onChangeText={setPrompt}
-          multiline
-          maxLength={1000}
-        />
-        <Button
-          label={busy && !draft ? t("ask.working") : t("ask.go")}
-          icon="sparkle"
-          fullWidth
-          disabled={busy}
-          onPress={() => void ask()}
-        />
-        {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
-        {draft && draft.remaining !== undefined && draft.remaining >= 0 ? (
-          <Text variant="caption">{t("ask.remaining", { count: draft.remaining })}</Text>
-        ) : null}
-
-        {draft?.days.map((day) =>
-          day.items.length === 0 ? null : (
-            <Card key={day.day} style={{ gap: 8 }}>
-              <Text variant="bodyStrong" heading>
-                {t("ask.day", { number: day.day })}
-              </Text>
-              {day.items.map((item) => {
-                const k = key(day.day, item.placeId);
-                const on = picked.has(k);
-                return (
-                  <Pressable
-                    key={k}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={item.name}
-                    accessibilityState={{ checked: on }}
-                    hitSlop={8}
-                    onPress={() => toggle(k)}
-                    style={{
-                      flexDirection: "row",
-                      gap: 12,
-                      alignItems: "center",
-                      minHeight: 44,
-                    }}
-                  >
-                    <PhotoStamp photo={item.photo} icon="pin" size={64} tilt={-3} />
-                    <View style={{ flex: 1 }}>
-                      <Text variant="bodyStrong">{item.name}</Text>
-                      {item.note ? <Text variant="caption">{item.note}</Text> : null}
-                    </View>
-                    <Icon name={on ? "check" : "plus"} color={colors.indigo} />
-                  </Pressable>
-                );
-              })}
-            </Card>
-          ),
+        {header}
+        {step === "dealing" ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 22 }}
+          >
+            <CardFan size={170} />
+            <Text variant="display" style={{ textAlign: "center" }}>
+              {t("ask.working")}
+            </Text>
+            <Text color="muted" style={{ textAlign: "center" }}>
+              {t("ask.workingBody")}
+            </Text>
+          </View>
+        ) : step === "finds" ? (
+          <Finds
+            kept={kept}
+            added={added}
+            busy={busy}
+            note={note}
+            remaining={remaining}
+            onAdd={() => void add()}
+            onPlan={() => router.replace(`/trips/${id}/itinerary`)}
+            onMore={() => void ask(prompt)}
+            onRestart={() => {
+              setNote(undefined);
+              setStep("ideas");
+            }}
+          />
+        ) : (
+          <>
+            {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
+            <IdeaPicker onAsk={(words) => void ask(words)} />
+          </>
         )}
-        {draft && picked.size > 0 ? (
-          <Button
-            label={t("ask.add", { count: picked.size })}
-            fullWidth
-            disabled={busy}
-            onPress={() => void add()}
-          />
-        ) : null}
-        {draft ? (
-          <PhotoCredits
-            photos={draft.days.flatMap((d) =>
-              d.items.map((x) => ({ name: x.name, photo: x.photo })),
-            )}
-          />
-        ) : null}
-        {draft && draft.days.length > 0 ? <Text variant="caption">{t("ask.preview")}</Text> : null}
       </ScrollView>
     </SafeAreaView>
   );

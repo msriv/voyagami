@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { components } from "@voyagami/api-client";
 import { ApiError, NetworkError } from "@voyagami/api-client";
 
+import { AskBanner } from "@/ask/AskBanner";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
@@ -46,7 +47,6 @@ const SECTIONS = [
   ["crew", "people"],
   ["stays", "bed"],
   ["picks", "star"],
-  ["ask", "sparkle"],
   ["experiences", "compass"],
   ["recap", "film"],
 ] as const satisfies readonly (readonly [string, IconName])[];
@@ -329,6 +329,12 @@ export default function TripScreen() {
             </View>
           </View>
         </View>
+
+        {canEdit && !archived ? (
+          <View style={{ paddingHorizontal: 20, paddingTop: 18 }}>
+            <AskBanner tripId={trip.id} tripTitle={trip.title} />
+          </View>
+        ) : null}
 
         <View style={{ paddingHorizontal: 12, paddingTop: 18 }}>
           <Tiles

@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { localFirst } from "@/local/localFirst";
+import { AskBanner } from "@/ask/AskBanner";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTrialEndedOnce } from "@/plans/trialEnded";
@@ -174,6 +175,11 @@ export default function HomeScreen() {
               photo={cityPhoto(next.destinations)}
               featured
             />
+          </RiseIn>
+        ) : null}
+        {next && next.role !== "viewer" ? (
+          <RiseIn delay={200}>
+            <AskBanner tripId={next.id} tripTitle={next.title} />
           </RiseIn>
         ) : null}
         {next ? (
