@@ -1958,7 +1958,9 @@ paths:
         Creates or replaces the caller's own entry for that day. There is one
         entry per person per day, so repeating the request is safe, which
         suits saving drafts from a phone. Owners and editors only; nobody can
-        write for someone else.
+        write for someone else. A photo left out of `photoIds` is deleted. Free
+        trips hold 30 journal photos; past that a new photo answers 403 with
+        `limit_reached`.
       requestBody:
         required: true
         content:
@@ -1990,6 +1992,51 @@ paths:
       responses:
         "204":
           description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/journal/{date}/photos:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: date
+        in: path
+        required: true
+        description: The day, YYYY-MM-DD.
+        schema:
+          type: string
+    post:
+      operationId: createJournalPhotos
+      tags: [journal]
+      summary: Get links to upload journal photos to
+      description: |
+        Answers one signed upload link per photo, for JPEGs up to 8 MB. A photo
+        belongs to the entry, and can be seen, once its ID is in `photoIds` of
+        `PUT /v1/trips/{tripId}/journal/{date}`. That call removes the camera's
+        own data, such as where the photo was taken. Owners and editors only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalPhotosCreate"
+      responses:
+        "201":
+          description: Where to upload each photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalUploads"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -5589,9 +5636,19 @@ components:
       type: object
       required: [text]
       properties:
+        title:
+          type: string
+          maxLength: 80
+          description: A name for the day. Absent keeps the one it has, empty takes it off.
         text:
           type: string
           maxLength: 10000
+        photoIds:
+          type: array
+          maxItems: 6
+          description: The entry's photos in order, from `POST .../photos`. Absent keeps the photos it has.
+          items:
+            type: string
         mood:
           type: string
           enum: [happy, excited, calm, grateful, tired, meh]
@@ -5605,10 +5662,58 @@ components:
           description: Stops this day's note is about.
           items:
             type: string
+    JournalPhotosCreate:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 6
+    JournalUploads:
+      type: object
+      required: [uploads]
+      properties:
+        uploads:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalUpload"
+    JournalUpload:
+      type: object
+      required: [photoId, url, headers, expiresAt]
+      properties:
+        photoId:
+          type: string
+        url:
+          type: string
+          description: Signed URL to PUT the photo to. Works until expiresAt.
+        headers:
+          type: object
+          description: Send every one of these headers with the upload, exactly.
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+    JournalPhoto:
+      type: object
+      required: [id, url]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          description: Signed link to the picture. Works for at least an hour.
     JournalEntry:
       type: object
-      required: [date, authorUid, visibility, text, stopIds]
+      required: [date, authorUid, visibility, text, stopIds, photos]
       properties:
+        title:
+          type: string
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalPhoto"
         date:
           type: string
         authorUid:

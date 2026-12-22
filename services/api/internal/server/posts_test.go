@@ -125,6 +125,10 @@ func (b *postBucket) Put(_ context.Context, object, _ string, data []byte) error
 	b.bytes[object] = data
 	return nil
 }
+func (b *postBucket) Delete(_ context.Context, object string) error {
+	delete(b.bytes, object)
+	return nil
+}
 func (b *postBucket) DeletePrefix(_ context.Context, prefix string) error {
 	for k := range b.bytes {
 		if strings.HasPrefix(k, prefix) {
@@ -184,13 +188,17 @@ func (f *feedTest) draft(who string, photos int) api.PostDraft {
 	if rec.Code != 201 || len(d.Uploads) != photos {
 		f.t.Fatalf("draft: %d %s", rec.Code, rec.Body)
 	}
-	var b bytes.Buffer
-	_ = jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 8, 8)), nil)
-	exif := append([]byte{0xFF, 0xD8, 0xFF, 0xE1, 0, 10}, "Exif GPS"...)
 	for _, u := range d.Uploads {
-		f.bucket.bytes[strings.TrimPrefix(u.Url, "https://upload.test/")] = append(exif, b.Bytes()[2:]...)
+		f.bucket.bytes[strings.TrimPrefix(u.Url, "https://upload.test/")] = withExif()
 	}
 	return d
+}
+
+// withExif is a small JPEG that carries camera data.
+func withExif() []byte {
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 8, 8)), nil)
+	return append(append([]byte{0xFF, 0xD8, 0xFF, 0xE1, 0, 10}, "Exif GPS"...), b.Bytes()[2:]...)
 }
 
 func (f *feedTest) publish(who, id string) (int, api.PostResult) {

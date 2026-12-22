@@ -27,7 +27,8 @@ var _ repo.Deletions = (*Deletions)(nil)
 func NewDeletions(client *firestore.Client) *Deletions { return &Deletions{client: client} }
 
 // WithMedia makes a purge that deletes a whole trip also delete the trip's
-// files in the media bucket (trips/{tripId}/...).
+// files in the media bucket (trips/{tripId}/...), and a purge that only leaves
+// a trip delete the person's journal photos there.
 func (s *Deletions) WithMedia(removePrefix func(ctx context.Context, prefix string) error) *Deletions {
 	s.removeMedia = removePrefix
 	return s
@@ -215,6 +216,11 @@ func (s *Deletions) leaveTrip(ctx context.Context, bw *firestore.BulkWriter, tri
 			}
 		}
 		return s.deleteTree(ctx, bw, trip)
+	}
+	if s.removeMedia != nil {
+		if err := s.removeMedia(ctx, model.JournalMediaPrefix(trip.ID, uid)); err != nil {
+			return err
+		}
 	}
 	if err := s.deleteQuery(ctx, bw, trip.Collection(journalCollection).Where("authorUid", "==", uid)); err != nil {
 		return err

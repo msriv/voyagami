@@ -123,7 +123,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 			_ = client.Close()
 			return signInDeps{}, err
 		}
-		deps.options = append(deps.options, server.WithBookingFiles(firestorerepo.NewBookingFiles(client), bucket), server.WithPhotos(bucket))
+		deps.options = append(deps.options, server.WithBookingFiles(firestorerepo.NewBookingFiles(client), bucket), server.WithPhotos(bucket), server.WithJournalPhotos(bucket))
 		deletions.WithMedia(bucket.DeletePrefix)
 		if cfg.VertexLocation != "" && cfg.GCPProject != "" {
 			checker := moderation.Gemini{Client: &vertex.Client{Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel}}
@@ -133,7 +133,7 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 		}
 		deps.close = func() { _ = bucket.Close(); _ = client.Close() }
 	} else {
-		logger.Warn("MEDIA_BUCKET is not set, so booking files and the feed are off")
+		logger.Warn("MEDIA_BUCKET is not set, so booking files, journal photos and the feed are off")
 	}
 	if cfg.RevenueCatWebhookSecret != "" {
 		deps.options = append(deps.options, server.WithBilling(bill, cfg.RevenueCatWebhookSecret))

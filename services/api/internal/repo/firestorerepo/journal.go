@@ -29,9 +29,11 @@ type journalDoc struct {
 	Date       string    `firestore:"date"`
 	AuthorUID  string    `firestore:"authorUid"`
 	Visibility string    `firestore:"visibility"`
+	Title      string    `firestore:"title,omitempty"`
 	Text       string    `firestore:"text"`
 	Mood       string    `firestore:"mood,omitempty"`
 	StopIDs    []string  `firestore:"stopIds,omitempty"`
+	PhotoIDs   []string  `firestore:"photoIds,omitempty"`
 	CreatedAt  time.Time `firestore:"createdAt"`
 	UpdatedAt  time.Time `firestore:"updatedAt"`
 }
@@ -42,8 +44,8 @@ func (s *Journal) ref(tripID, id string) *firestore.DocumentRef {
 
 func journalFromDoc(d journalDoc) model.JournalEntry {
 	return model.JournalEntry{
-		Date: d.Date, AuthorUID: d.AuthorUID, Visibility: d.Visibility, Text: d.Text, Mood: d.Mood,
-		StopIDs: d.StopIDs, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		Date: d.Date, AuthorUID: d.AuthorUID, Visibility: d.Visibility, Title: d.Title, Text: d.Text, Mood: d.Mood,
+		StopIDs: d.StopIDs, PhotoIDs: d.PhotoIDs, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
 }
 
@@ -55,8 +57,8 @@ func (s *Journal) Put(ctx context.Context, tripID string, e model.JournalEntry) 
 	ref := s.ref(tripID, e.ID())
 	now := time.Now().UTC().Truncate(time.Microsecond) // Firestore keeps microseconds
 	d := journalDoc{
-		Date: e.Date, AuthorUID: e.AuthorUID, Visibility: e.Visibility, Text: e.Text, Mood: e.Mood,
-		StopIDs: e.StopIDs, CreatedAt: now, UpdatedAt: now,
+		Date: e.Date, AuthorUID: e.AuthorUID, Visibility: e.Visibility, Title: e.Title, Text: e.Text, Mood: e.Mood,
+		StopIDs: e.StopIDs, PhotoIDs: e.PhotoIDs, CreatedAt: now, UpdatedAt: now,
 	}
 	err := s.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)

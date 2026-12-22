@@ -1308,7 +1308,9 @@ export interface paths {
          * @description Creates or replaces the caller's own entry for that day. There is one
          *     entry per person per day, so repeating the request is safe, which
          *     suits saving drafts from a phone. Owners and editors only; nobody can
-         *     write for someone else.
+         *     write for someone else. A photo left out of `photoIds` is deleted. Free
+         *     trips hold 30 journal photos; past that a new photo answers 403 with
+         *     `limit_reached`.
          */
         put: operations["putJournalEntry"];
         post?: never;
@@ -1317,6 +1319,33 @@ export interface paths {
          * @description Deletes only the caller's own entry. Deleting one that is already gone succeeds.
          */
         delete: operations["deleteJournalEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{tripId}/journal/{date}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                /** @description The day, YYYY-MM-DD. */
+                date: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get links to upload journal photos to
+         * @description Answers one signed upload link per photo, for JPEGs up to 8 MB. A photo
+         *     belongs to the entry, and can be seen, once its ID is in `photoIds` of
+         *     `PUT /v1/trips/{tripId}/journal/{date}`. That call removes the camera's
+         *     own data, such as where the photo was taken. Owners and editors only.
+         */
+        post: operations["createJournalPhotos"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3362,7 +3391,11 @@ export interface components {
             token: string;
         };
         JournalWrite: {
+            /** @description A name for the day. Absent keeps the one it has, empty takes it off. */
+            title?: string;
             text: string;
+            /** @description The entry's photos in order, from `POST .../photos`. Absent keeps the photos it has. */
+            photoIds?: string[];
             /** @enum {string} */
             mood?: "happy" | "excited" | "calm" | "grateful" | "tired" | "meh";
             /**
@@ -3373,7 +3406,31 @@ export interface components {
             /** @description Stops this day's note is about. */
             stopIds?: string[];
         };
+        JournalPhotosCreate: {
+            count: number;
+        };
+        JournalUploads: {
+            uploads: components["schemas"]["JournalUpload"][];
+        };
+        JournalUpload: {
+            photoId: string;
+            /** @description Signed URL to PUT the photo to. Works until expiresAt. */
+            url: string;
+            /** @description Send every one of these headers with the upload, exactly. */
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        JournalPhoto: {
+            id: string;
+            /** @description Signed link to the picture. Works for at least an hour. */
+            url: string;
+        };
         JournalEntry: {
+            title?: string;
+            photos: components["schemas"]["JournalPhoto"][];
             date: string;
             authorUid: string;
             /** @enum {string} */
@@ -5381,6 +5438,39 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createJournalPhotos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+                /** @description The day, YYYY-MM-DD. */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalPhotosCreate"];
+            };
+        };
+        responses: {
+            /** @description Where to upload each photo. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalUploads"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

@@ -109,33 +109,43 @@ func (c *linkCache) get(object string, now time.Time, sign func(expires time.Tim
 	return url, nil
 }
 
-// postsFrom turns posts into what uid sees, signing every photo link at once.
-func (p *posts) postsFrom(list []model.Post, uid string) ([]api.Post, error) {
+// signPhotos answers a link for each object, in order, signing them all at once.
+func signPhotos(m FileStore, links *linkCache, objects []string) ([]string, error) {
 	now := time.Now()
-	out := make([]api.Post, len(list))
+	out := make([]string, len(objects))
+	errs := make([]error, len(objects))
 	var wg sync.WaitGroup
-	var mu sync.Mutex
-	var firstErr error
-	for i, m := range list {
-		out[i] = api.Post{
-			Id: m.ID, AuthorName: m.AuthorName, AvatarSeed: model.AvatarSeed(m.AuthorUID), Text: m.Text, Place: strPtr(m.Place), PublishedAt: m.PublishedAt,
-			Mine: m.AuthorUID == uid, Photos: make([]string, len(m.PhotoIDs)),
-		}
-		for j, id := range m.PhotoIDs {
-			object := m.Photo(id)
-			wg.Go(func() {
-				url, err := p.links.get(object, now, func(exp time.Time) (string, error) { return p.media.DownloadURL(object, "photo.jpg", exp) })
-				if err != nil {
-					mu.Lock()
-					firstErr = err
-					mu.Unlock()
-				}
-				out[i].Photos[j] = url
-			})
-		}
+	for i, object := range objects {
+		wg.Go(func() {
+			out[i], errs[i] = links.get(object, now, func(exp time.Time) (string, error) { return m.DownloadURL(object, "photo.jpg", exp) })
+		})
 	}
 	wg.Wait()
-	return out, firstErr
+	return out, errors.Join(errs...)
+}
+
+// postsFrom turns posts into what uid sees, signing every photo link at once.
+func (p *posts) postsFrom(list []model.Post, uid string) ([]api.Post, error) {
+	out := make([]api.Post, len(list))
+	var objects []string
+	for _, m := range list {
+		for _, id := range m.PhotoIDs {
+			objects = append(objects, m.Photo(id))
+		}
+	}
+	urls, err := signPhotos(p.media, &p.links, objects)
+	if err != nil {
+		return nil, err
+	}
+	for i, m := range list {
+		n := len(m.PhotoIDs)
+		out[i] = api.Post{
+			Id: m.ID, AuthorName: m.AuthorName, AvatarSeed: model.AvatarSeed(m.AuthorUID), Text: m.Text, Place: strPtr(m.Place), PublishedAt: m.PublishedAt,
+			Mine: m.AuthorUID == uid, Photos: append([]string{}, urls[:n]...),
+		}
+		urls = urls[n:]
+	}
+	return out, nil
 }
 
 // A cursor is the time and ID of the last post looked at, opaque to the app.

@@ -12,7 +12,7 @@ func TestJournal(t *testing.T) {
 	ctx := testCtx(t)
 	trip, _ := newOwnedTrip(t, trips, "2026-11-21", "2026-11-29")
 
-	e := model.JournalEntry{Date: "2026-11-22", AuthorUID: "u1", Visibility: "crew", Text: "Day one.", Mood: "happy", StopIDs: []string{"s1"}}
+	e := model.JournalEntry{Date: "2026-11-22", AuthorUID: "u1", Visibility: "crew", Text: "Day one.", Mood: "happy", StopIDs: []string{"s1"}, Title: "Fog", PhotoIDs: []string{"p1", "p2"}}
 	first, err := journal.Put(ctx, trip.ID, e)
 	if err != nil || first.CreatedAt.IsZero() {
 		t.Fatalf("Put: %+v, %v", first, err)
@@ -33,7 +33,8 @@ func TestJournal(t *testing.T) {
 		}
 	}
 	list, err := journal.List(ctx, trip.ID)
-	if err != nil || len(list) != 3 || list[0].Date != "2026-11-23" || list[1].AuthorUID != "u0" || list[2].Visibility != "private" || list[2].Mood != "" {
+	if err != nil || len(list) != 3 || list[0].Date != "2026-11-23" || list[1].AuthorUID != "u0" || list[2].Visibility != "private" || list[2].Mood != "" ||
+		list[2].Title != "Fog" || len(list[2].PhotoIDs) != 2 {
 		t.Fatalf("List: %+v, %v", list, err)
 	}
 	if err := journal.Delete(ctx, trip.ID, "2026-11-22", "u1"); err != nil {
