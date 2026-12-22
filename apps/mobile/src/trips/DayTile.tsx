@@ -17,6 +17,7 @@ export function DayTile({
   n,
   locale,
   selected = false,
+  starts = [],
   onPress,
 }: {
   date: string;
@@ -27,6 +28,8 @@ export function DayTile({
   n?: number | undefined;
   locale: string;
   selected?: boolean;
+  /** Names of the countries the plan enters on this day. */
+  starts?: string[] | undefined;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
@@ -37,14 +40,17 @@ export function DayTile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={
+      accessibilityLabel={[
         n
           ? t("itinerary.dayTab", { n, date: formatDate(at, locale, UTC) })
-          : t("itinerary.outsideTab", { date: formatDate(at, locale, UTC) })
-      }
+          : t("itinerary.outsideTab", { date: formatDate(at, locale, UTC) }),
+        ...(starts.length > 0 ? [t("itinerary.starts", { countries: starts.join(", ") })] : []),
+      ].join(". ")}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => ({
+        // As tall as the tallest tile in the row, which is one that names a country.
+        flexGrow: 1,
         minWidth: 58,
         minHeight: 60,
         paddingHorizontal: 10,
@@ -63,6 +69,16 @@ export function DayTile({
       <Text variant="title" color={selected ? "white" : "ink"} style={{ fontSize: 19 }}>
         {first}
       </Text>
+      {starts.map((name, i) => (
+        <Text
+          key={`${name}-${i}`}
+          variant="caption"
+          color={selected ? "white" : "link"}
+          style={{ fontSize: 11, lineHeight: 15, fontWeight: "800" }}
+        >
+          {name}
+        </Text>
+      ))}
     </Pressable>
   );
 }

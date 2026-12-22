@@ -14,11 +14,16 @@ import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { isoToDate, shownDays } from "@/trips/dates";
+import { dismissAdded } from "@/trips/added";
+import { AddedNote } from "@/trips/AddedNote";
 import { BestOrder } from "@/trips/BestOrder";
+import { countryStarts, tripCountries } from "@/trips/countries";
 import { DayTile } from "@/trips/DayTile";
 import { DayMap, PLAN_OVERLAP } from "@/trips/DayMap";
 import { EditStop } from "@/trips/EditStop";
 import { DraggableStop } from "@/trips/DraggableStop";
+import { countryName } from "@/trips/destinations";
+import { FarApart } from "@/trips/FarApart";
 import { kindIcon } from "@/trips/kindIcons";
 import { loadPlan } from "@/trips/plan";
 import { StopNumber } from "@/trips/PlanMap";
@@ -157,6 +162,8 @@ export default function ItineraryScreen() {
   const { trip, stops } = state;
   const canEdit = trip.role !== "viewer";
   const travel = dayTravel(todays);
+  // With one country there is nothing to tell apart.
+  const starts = tripCountries(trip.destinations, stops).length > 1 ? countryStarts(stops) : {};
   function fail(e: unknown) {
     setError(
       t(e instanceof NetworkError ? "itinerary.errors.offline" : "itinerary.errors.generic"),
@@ -231,6 +238,7 @@ export default function ItineraryScreen() {
                     n={days.includes(d) ? days.indexOf(d) + 1 : undefined}
                     locale={locale}
                     selected={d === current}
+                    starts={starts[d]?.map(countryName)}
                     onPress={() => setDay(d)}
                   />
                 ))}
@@ -268,6 +276,12 @@ export default function ItineraryScreen() {
                         .join(" · ")}
                     </Text>
                   ) : null}
+                  <FarApart
+                    trip={trip}
+                    date={current}
+                    n={inTrip ? days.indexOf(current) + 1 : undefined}
+                    stops={todays}
+                  />
                   {usual !== undefined ? (
                     <View
                       style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}
@@ -318,9 +332,13 @@ export default function ItineraryScreen() {
                           <RouteLine />
                           {leg ? (
                             <Text variant="caption" style={{ flex: 1 }}>
-                              {t(leg.walk ? "itinerary.walk" : "itinerary.ride", {
-                                minutes: lengthText(leg.minutes),
-                              })}
+                              {leg.far
+                                ? t("itinerary.apart", {
+                                    distance: formatDistance(leg.meters, units.distance, locale),
+                                  })
+                                : t(leg.walk ? "itinerary.walk" : "itinerary.ride", {
+                                    minutes: lengthText(leg.minutes),
+                                  })}
                             </Text>
                           ) : null}
                         </View>
@@ -452,6 +470,7 @@ export default function ItineraryScreen() {
           onPress={() => router.push(`/trips/${id}/add-place?date=${current}`)}
         />
       ) : null}
+      <AddedNote tripId={id} onUndone={() => void load()} lift={canEdit && inTrip ? 74 : 0} />
 
       <Sheet
         visible={editing !== undefined}
@@ -469,12 +488,14 @@ export default function ItineraryScreen() {
             days={days.length > 0 ? days : outside}
             numbered={days.length > 0}
             onSaved={(saved) => {
+              dismissAdded(); // undoing the adding would lose what was just saved
               setState({ kind: "ready", trip, stops: withSaved(stops, saved) });
               // Follow it, so a stop that moved to another day does not seem to vanish.
               setDay(saved.date);
               setEditing(undefined);
             }}
             onRemoved={() => {
+              dismissAdded();
               setState({ kind: "ready", trip, stops: stops.filter((s) => s.id !== editing.id) });
               setEditing(undefined);
             }}
