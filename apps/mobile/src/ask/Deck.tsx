@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   PanResponder,
@@ -50,11 +50,15 @@ export function Deck({
   const name = hidden ? t("ask.wildCard") : (find?.name ?? "");
   const photoHeight = Math.round(Math.min(Math.max(height * 0.34, 200), 340));
 
+  // The place of the card goes back to the middle only once the next card is in it, or the old one would flash by.
+  useLayoutEffect(() => {
+    x.setValue(0);
+    leaving.current = false;
+  }, [at, x]);
+
   function decide(keep: boolean) {
     if (leaving.current || hidden || !find) return;
     const settle = () => {
-      leaving.current = false;
-      x.setValue(0);
       const all = [...answers, keep];
       if (all.length === finds.length) onDone(finds.filter((_, i) => all[i]));
       else setAnswers(all);
