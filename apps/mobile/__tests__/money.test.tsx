@@ -614,9 +614,7 @@ describe("Scan a receipt", () => {
     await waitFor(() => expect(calls.some((c) => c.key.endsWith("/receipt"))).toBe(true), {
       timeout: 5000,
     });
-    expect(
-      await screen.findByText("Try Plus free for 7 days", {}, { timeout: 5000 }),
-    ).toBeTruthy();
+    expect(await screen.findByText("Try Plus free for 7 days", {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.queryByText("Something went wrong. Try again.")).toBeNull();
   });
 });
