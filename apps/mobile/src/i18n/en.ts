@@ -1945,8 +1945,7 @@ export const en = {
     section: "Testing",
     title: "View as",
     close: "Close",
-    note:
-      "Test people share three sample trips in Hanoi: one without Plus, one with Plus and one with a Trip Pass. Anyone who knows their numbers can open them, so keep them off your real trips.",
+    note: "Test people share three sample trips in Hanoi: one without Plus, one with Plus and one with a Trip Pass. Anyone who knows their numbers can open them, so keep them off your real trips.",
     unsent:
       "Some of your changes haven't been sent yet. Get back online and send them, then switch.",
     people: {
