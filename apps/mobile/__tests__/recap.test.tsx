@@ -46,6 +46,31 @@ const api = (r: object) => ({
   "GET /v1/trips/t1/members": () =>
     json(200, { members: [{ uid: "u2", role: "editor", status: "active", displayName: "Ben" }] }),
   "GET /v1/trips/t1/recap": () => json(200, r),
+  "GET /v1/trips/t1/journal": () =>
+    json(200, {
+      entries: [
+        {
+          date: "2026-11-21",
+          authorUid: "u2",
+          visibility: "crew",
+          title: "Lost in the fog",
+          text: "Fog on the bay.",
+          stopIds: [],
+          photos: [
+            { id: "a", url: "https://x.test/a.jpg" },
+            { id: "b", url: "https://x.test/b.jpg" },
+          ],
+        },
+        {
+          date: "2026-11-20",
+          authorUid: "u1",
+          visibility: "private",
+          text: "Mine.",
+          stopIds: [],
+          photos: [{ id: "c", url: "https://x.test/c.jpg" }],
+        },
+      ],
+    }),
 });
 
 describe("Trip recap", () => {
@@ -53,9 +78,10 @@ describe("Trip recap", () => {
     mockApi(api(recap));
     await renderRouter(routes, { initialUrl: "/trips/t1/recap" });
     expect(await screen.findByText("Vietnam")).toBeTruthy();
-    expect(screen.getByText("9 days")).toBeTruthy();
-    expect(screen.getByText("34 stops")).toBeTruthy();
-    expect(screen.getByText("4 travellers")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Trip numbers: 9 days, 34 stops, 2 photos, 4 travellers"),
+    ).toBeTruthy();
+    expect(screen.getByText("Lost in the fog")).toBeTruthy();
     expect(screen.getByText("Everyone settled up")).toBeTruthy();
     expect(screen.getByText("Fog on the bay.")).toBeTruthy();
     expect(screen.getByText(/Ben/)).toBeTruthy();
