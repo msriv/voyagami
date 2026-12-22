@@ -30,13 +30,15 @@ allowed() { # trip feature true|false
   check "  $1: $2 is $3" ".features.$2.allowed == $3" "$(want "  plan on $1" 200 "$(call GET "/v1/trips/dev-test-$1/entitlements")")"
 }
 
-stop='{"date":"2027-02-01","place":{"name":"Smoke test stop","lat":21.03,"lng":105.85}}'
-dollars() { jq -nc --arg me "$ME" '{description: "Smoke test", paidByUid: $me, date: "2027-02-01", original: {amountMinor: 100, currency: "USD"}, rate: {numerator: 250, denominator: 1}, split: {method: "equal", parts: [{uid: $me}]}}'; }
+# The trips move on when they end, so the day comes from the trip itself.
+day_of() { jq -r --arg id "dev-test-$1" '.trips[] | select(.id == $id) | .dates.start' <<<"$trips"; }
+stop() { jq -nc --arg day "$(day_of "$1")" '{date: $day, place: {name: "Smoke test stop", lat: 21.03, lng: 105.85}}'; }
+dollars() { jq -nc --arg me "$ME" --arg day "$(day_of "$1")" '{description: "Smoke test", paidByUid: $me, date: $day, original: {amountMinor: 100, currency: "USD"}, rate: {numerator: 250, denominator: 1}, split: {method: "equal", parts: [{uid: $me}]}}'; }
 
 sign_in "the crew viewer" +15555550105
 trips="$(want "the viewer's trips" 200 "$(call GET /v1/trips)")"
 check "the viewer views all three test trips" '[.trips[] | select(.id | startswith("dev-test-")) | .role] == ["viewer", "viewer", "viewer"]' "$trips"
-for plan in free plus pass; do want "the viewer cannot add a stop on $plan" 403 "$(call POST "/v1/trips/dev-test-$plan/stops" "$stop")" >/dev/null; done
+for plan in free plus pass; do want "the viewer cannot add a stop on $plan" 403 "$(call POST "/v1/trips/dev-test-$plan/stops" "$(stop "$plan")")" >/dev/null; done
 want "the viewer reads the plan" 200 "$(call GET /v1/trips/dev-test-free/stops)" >/dev/null
 allowed free multiCurrency false
 allowed plus multiCurrency true
@@ -45,14 +47,14 @@ allowed plus darkMode false
 
 sign_in "the crew editor" +15555550104
 for plan in free plus pass; do
-  id="$(want "the editor adds a stop on $plan" 201 "$(call POST "/v1/trips/dev-test-$plan/stops" "$stop")" | jq -r .id)"
+  id="$(want "the editor adds a stop on $plan" 201 "$(call POST "/v1/trips/dev-test-$plan/stops" "$(stop "$plan")")" | jq -r .id)"
   want "and takes it off" 204 "$(call DELETE "/v1/trips/dev-test-$plan/stops/$id")" >/dev/null
 done
 want "the editor cannot make an invite" 403 "$(call POST /v1/trips/dev-test-free/invites '{}')" >/dev/null
 check "dollars need Plus on the Free trip" '.code == "limit_reached" and .feature == "multiCurrency"' \
-  "$(want "the editor cannot add dollars on free" 403 "$(call POST /v1/trips/dev-test-free/expenses "$(dollars)")")"
+  "$(want "the editor cannot add dollars on free" 403 "$(call POST /v1/trips/dev-test-free/expenses "$(dollars free)")")"
 for plan in plus pass; do
-  id="$(want "the editor adds dollars on $plan" 201 "$(call POST "/v1/trips/dev-test-$plan/expenses" "$(dollars)")" | jq -r .id)"
+  id="$(want "the editor adds dollars on $plan" 201 "$(call POST "/v1/trips/dev-test-$plan/expenses" "$(dollars "$plan")")" | jq -r .id)"
   want "and takes them off" 204 "$(call DELETE "/v1/trips/dev-test-$plan/expenses/$id")" >/dev/null
 done
 
