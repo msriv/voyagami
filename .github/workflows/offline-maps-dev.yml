@@ -2,7 +2,8 @@ name: Offline maps (dev)
 
 # Draws the offline map of each city from OpenStreetMap data and keeps it in the
 # dev bucket (VOY-64). Run by hand; streets change slowly. Drawing runs without
-# any access to our cloud, because it uses other people's images.
+# any access to our cloud, because it uses other people's images,
+# so it can be tried from a branch.
 
 on:
   workflow_dispatch:
@@ -22,7 +23,6 @@ permissions:
 jobs:
   draw:
     name: Draw
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -48,6 +48,7 @@ jobs:
   store:
     name: Store
     needs: draw
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
