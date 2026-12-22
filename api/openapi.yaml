@@ -3844,6 +3844,31 @@ components:
         lang:
           type: string
           description: BCP 47 language for the notes. Defaults to the person's language.
+        exclude:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+          description: Catalogue place ids the person has seen already. Places in the trip are always left out.
+    PlaceStory:
+      type: object
+      description: |
+        A short true story about a place, adapted from one open source. Show the
+        source and link to it wherever the story is shown.
+      required: [hook, text, source, url, licence]
+      properties:
+        hook:
+          type: string
+          description: The most surprising detail in one line.
+        text:
+          type: string
+        source:
+          type: string
+        url:
+          type: string
+          format: uri
+        licence:
+          type: string
     AskDraftItem:
       type: object
       required: [placeId, name]
@@ -3855,9 +3880,18 @@ components:
           type: string
         note:
           type: string
-          description: Why it fits, one short line.
+          description: Why it suits this person's request and trip, one short line.
         photo:
           $ref: "#/components/schemas/CatalogPlacePhoto"
+        city:
+          type: string
+        group:
+          $ref: "#/components/schemas/PlaceGroup"
+        story:
+          $ref: "#/components/schemas/PlaceStory"
+        wildCard:
+          type: boolean
+          description: True on the one place the person would least expect.
     AskDraftDay:
       type: object
       required: [day, items]

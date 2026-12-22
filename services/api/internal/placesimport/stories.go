@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/msriv/voyagami/services/api/internal/cities"
+	"github.com/msriv/voyagami/services/api/internal/facts"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/vertex"
 )
@@ -294,11 +295,6 @@ func (im *Importer) tell(ctx context.Context, city string, ids []string, arts ma
 
 func tidy(s string) string { return strings.TrimRight(strings.Join(strings.Fields(s), " "), "!") }
 
-var number = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
-
-// romans are the centuries as Vietnamese and French write them; the index is the number.
-var romans = strings.Fields("- I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI")
-
 // holdsUp refuses a story that is too long, carries a link, or holds a number
 // its article does not, which is how made-up history gives itself away.
 func holdsUp(v verdict, source string) error {
@@ -311,20 +307,8 @@ func holdsUp(v verdict, source string) error {
 	case strings.Contains(both, "://") || strings.Contains(both, "www."):
 		return errors.New("link")
 	}
-	bare := strings.NewReplacer(".", "", ",", "")
-	known := map[string]bool{}
-	for _, n := range number.FindAllString(source, -1) {
-		known[bare.Replace(n)] = true
-	}
-	for i, r := range romans {
-		if slices.Contains(strings.FieldsFunc(source, func(c rune) bool { return !strings.ContainsRune("IVX", c) }), r) {
-			known[fmt.Sprint(i)] = true
-		}
-	}
-	for _, n := range number.FindAllString(both, -1) {
-		if !known[bare.Replace(n)] {
-			return fmt.Errorf("the article has no %s", n)
-		}
+	if n := facts.UnknownNumber(both, source); n != "" {
+		return fmt.Errorf("the article has no %s", n)
 	}
 	return nil
 }

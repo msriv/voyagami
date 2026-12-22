@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"time"
 
 	"cloud.google.com/go/firestore"
 
@@ -164,9 +166,9 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 		logger.Warn("VERTEX_LOCATION or GCP_PROJECT is not set, so reading bookings from text and PDFs is off")
 	}
 	if cfg.VertexLocation != "" && cfg.GCPProject != "" {
-		deps.options = append(deps.options, server.WithAsk(&ask.Vertex{
-			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel,
-		}, firestorerepo.NewEntitlements(client)))
+		deps.options = append(deps.options, server.WithAsk(ask.Vertex{Client: &vertex.Client{
+			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel, HTTP: &http.Client{Timeout: 40 * time.Second},
+		}}, firestorerepo.NewEntitlements(client)))
 	}
 	deps.options = append(deps.options, server.WithPlaces(places.OwnFirst{Own: firestorerepo.NewCatalog(client), Rest: places.Photon{URL: cfg.PhotonURL}}))
 	if cfg.Env != "dev" {
