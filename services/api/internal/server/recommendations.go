@@ -100,7 +100,7 @@ func (h *handlers) ListRecommendations(ctx context.Context, req api.ListRecommen
 	} else if maxPicks != entitlements.Unlimited && maxPicks < limit {
 		limit = maxPicks
 	}
-	out := api.RecommendationList{Category: p.Category, Items: []api.Recommendation{}, HasMore: len(ranked) > limit}
+	out := api.RecommendationList{Category: p.Category, Items: []api.Recommendation{}, HasMore: len(ranked) > limit, Style: styleTo(style)}
 	for _, r := range ranked {
 		if len(out.Items) == limit {
 			break
@@ -179,6 +179,25 @@ func (h *handlers) crewStyle(ctx context.Context, tripID string) (ranking.Style,
 		st.Spend = int(math.Round(float64(spendSum) / float64(spendN)))
 	}
 	return st, nil
+}
+
+// styleTo is the crew's style as the app shows it, nil when nobody has picked any.
+func styleTo(s ranking.Style) *api.TravelStyle {
+	if len(s.Interests) == 0 && s.Spend == 0 {
+		return nil
+	}
+	interests := make([]api.TravelStyleInterests, len(s.Interests))
+	for i, v := range s.Interests {
+		interests[i] = api.TravelStyleInterests(v)
+	}
+	out := &api.TravelStyle{Interests: &interests}
+	for name, level := range spendLevel {
+		if level == s.Spend {
+			spend := api.TravelStyleSpend(name)
+			out.Spend = &spend
+		}
+	}
+	return out
 }
 
 // rankingPlace turns a catalogue place into ranking input. Crew saves, opening

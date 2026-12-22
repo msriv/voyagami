@@ -42,7 +42,7 @@ var All = []City{
 	{ID: "bengaluru", Name: "Bengaluru", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 12.9763, Lng: 77.5929, PhotoOf: "Vidhana Soudha"},
 	{ID: "goa", Name: "Goa", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 15.4989, Lng: 73.8278, PhotoOf: "Palolem Beach"},
 	{ID: "coorg", Name: "Coorg", Aliases: []string{"Kodagu", "Madikeri"}, CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 12.4244, Lng: 75.7382, PhotoOf: "Abbey Falls"},
-	{ID: "gokarna", Name: "Gokarna", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 14.5479, Lng: 74.3188, PhotoOf: "Om Beach"},
+	{ID: "gokarna", Name: "Gokarna", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 14.5479, Lng: 74.3188, PhotoOf: "Gokarna, Karnataka"},
 	{ID: "wayanad", Name: "Wayanad", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 11.6854, Lng: 76.1320, PhotoOf: "Chembra Peak"},
 	{ID: "pondicherry", Name: "Pondicherry", Aliases: []string{"Puducherry"}, CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 11.9340, Lng: 79.8306, PhotoOf: "Promenade Beach"},
 	{ID: "hampi", Name: "Hampi", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 15.3350, Lng: 76.4600, PhotoOf: "Virupaksha Temple, Hampi"},

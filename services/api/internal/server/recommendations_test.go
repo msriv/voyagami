@@ -15,7 +15,8 @@ import (
 func TestRecommendations(t *testing.T) {
 	// Two places in the same spot: one suits food lovers, one does not.
 	noodles := model.CatalogPlace{ID: "noodles", Name: map[string]string{"en": "Bun cha"}, Lat: 21.03, Lng: 105.85, Group: model.GroupEat,
-		Categories: []string{"noodles"}, Tags: []string{"foodTrails"}, Rating: 4.6, Reviews: 800}
+		Categories: []string{"noodles"}, Tags: []string{"foodTrails"}, Rating: 4.6, Reviews: 800,
+		Story: &model.PlaceStory{Hook: "A president ate here", Source: "Wikipedia"}}
 	chain := model.CatalogPlace{ID: "chain", Name: map[string]string{"en": "Chain cafe"}, Lat: 21.03, Lng: 105.85, Group: model.GroupEat,
 		Categories: []string{"cafe"}, Rating: 3.9, Reviews: 30}
 	cat := &fakeCatalog{places: []model.NearbyPlace{{CatalogPlace: chain, Distance: 10}, {CatalogPlace: noodles, Distance: 10}}}
@@ -48,6 +49,12 @@ func TestRecommendations(t *testing.T) {
 		reasons := list.Items[0].Reasons
 		if len(reasons) == 0 || len(reasons) > 2 {
 			t.Errorf("reasons %v", reasons)
+		}
+		if st := list.Style; st == nil || len(*st.Interests) != 1 || (*st.Interests)[0] != "foodTrails" || *st.Spend != "comfort" {
+			t.Errorf("style %+v", st)
+		}
+		if st := list.Items[0].Place.Story; st == nil || st.Hook != "A president ate here" || st.Source != "Wikipedia" {
+			t.Errorf("story %+v", st)
 		}
 		if cat.gotQ.Group != model.GroupEat || cat.gotQ.Radius != defaultPickRadius {
 			t.Errorf("query %+v", cat.gotQ)

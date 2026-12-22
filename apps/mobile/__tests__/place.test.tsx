@@ -88,4 +88,37 @@ describe("Place detail", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/place?placeId=p1" });
     expect(await screen.findByText("We couldn't find this place.")).toBeTruthy();
   });
+
+  it("tells its story and why it was picked, warns when closed, and asks the crew", async () => {
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/places/p1": () =>
+        json(200, {
+          ...place,
+          openingHours: [{ day: "mon", open: "09:00", close: "17:30" }],
+          story: {
+            hook: "A turtle took back a sword",
+            text: "The king gave it back here.",
+            source: "Wikipedia",
+            url: "https://en.wikipedia.org/wiki/x",
+            licence: "CC BY-SA 4.0",
+          },
+        }),
+      "GET /v1/trips/t1": () => json(200, { id: "t1", title: "Hanoi", role: "owner", dates: {} }),
+      "GET /v1/trips/t1/polls": () => json(200, { polls: [] }),
+      "GET /v1/trips/t1/members": () => json(200, { members: [] }),
+    });
+    await renderRouter(routes, {
+      initialUrl: "/trips/t1/place?placeId=p1&date=2027-01-24&reasons=style,distance",
+    });
+    expect(await screen.findByText("A turtle took back a sword")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Wikipedia/ })).toBeTruthy();
+    expect(screen.getByText("Close to your stops")).toBeTruthy();
+    expect(screen.queryByText("Well rated")).toBeNull();
+    expect(screen.getByText(/^Closed on .*24/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Ask the crew" }));
+    expect(await screen.findByDisplayValue("Shall we go to Hoan Kiem Lake?")).toBeTruthy();
+    expect(screen.getByDisplayValue("Yes")).toBeTruthy();
+  });
 });

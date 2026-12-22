@@ -60,6 +60,12 @@ export default function ProfileScreen() {
             icon="home"
             onPress={() => router.push("/onboarding/region")}
           />
+          <ListRow
+            label={t("profile.style")}
+            detail={t("profile.styleNote")}
+            icon="heart"
+            onPress={() => router.push("/onboarding/style?edit=1")}
+          />
           <ListRow label={t("profile.units")} detail={unitLine} icon="compass" tint={colors.gold} />
         </ListGroup>
 

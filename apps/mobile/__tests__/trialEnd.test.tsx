@@ -70,6 +70,7 @@ describe("Trial end", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/Ask drafts a month: you have/)).toBeNull();
+    expect(screen.getByText("answer from Ask")).toBeTruthy();
     expect(screen.getByText("Offline maps: Plus only")).toBeTruthy();
     expect(screen.getByText(/Nothing you made is deleted/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Go back to Free" })).toBeTruthy();

@@ -19,14 +19,18 @@ import {
   type QueueEntry,
 } from "@/local/queue";
 import { onQueueChange } from "@/local/changes";
+import { SavedOnPhone } from "@/local/SavedOnPhone";
 import { SyncStatus } from "@/local/SyncStatus";
+import { useSyncStatus } from "@/local/syncStatus";
 import { useTheme } from "@/theme";
-import { Button, Card, ScreenHeader, Text } from "@/ui";
+import { Button, Card, IconButton, ListGroup, ListRow, ScreenHeader, Text } from "@/ui";
+import { Icon } from "@/ui/icons";
 
 /** The changes this trip has not sent yet, and the ones the server refused, each with what to do about it. */
 export default function SyncScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
+  const { state } = useSyncStatus();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -63,7 +67,15 @@ export default function SyncScreen() {
           onBack={() => router.back()}
           scene="vault"
         />
-        <SyncStatus />
+        <View
+          style={{
+            padding: 18,
+            borderRadius: radius.card,
+            backgroundColor: state === "offline" ? colors.ink : colors.white,
+          }}
+        >
+          <SyncStatus onDark={state === "offline"} />
+        </View>
 
         {waiting.length === 0 && refused.length === 0 ? <Text>{t("sync.nothing")}</Text> : null}
 
@@ -100,26 +112,37 @@ export default function SyncScreen() {
             <Text variant="bodyStrong" heading>
               {t("sync.waitingHeading")}
             </Text>
-            {waiting.map((e) => (
-              <Card key={e.id} style={{ gap: 8 }}>
-                <Text variant="bodyStrong">{describe(e)}</Text>
-                <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-                  <Button
-                    label={t("sync.sendNow")}
-                    accessibilityLabel={t("sync.sendNowFor", { what: describe(e) })}
-                    onPress={() => sendNow(e.id)}
-                  />
-                  <Button
-                    label={t("sync.discard")}
-                    accessibilityLabel={t("sync.discardFor", { what: describe(e) })}
-                    variant="secondary"
-                    onPress={() => void discardPending(e.id)}
-                  />
-                </View>
-              </Card>
-            ))}
+            <ListGroup>
+              {waiting.map((e) => (
+                <ListRow
+                  key={e.id}
+                  label={describe(e)}
+                  icon="wallet"
+                  tint={colors.gold}
+                  end={
+                    <View style={{ flexDirection: "row" }}>
+                      <IconButton
+                        accessibilityLabel={t("sync.sendNowFor", { what: describe(e) })}
+                        onPress={() => sendNow(e.id)}
+                      >
+                        <Icon name="send" size={20} color={colors.ink} />
+                      </IconButton>
+                      <IconButton
+                        accessibilityLabel={t("sync.discardFor", { what: describe(e) })}
+                        onPress={() => void discardPending(e.id)}
+                      >
+                        <Icon name="trash" size={20} color={colors.ink} />
+                      </IconButton>
+                    </View>
+                  }
+                />
+              ))}
+            </ListGroup>
           </View>
         ) : null}
+        <ListGroup title={t("sync.onPhone")}>
+          <SavedOnPhone />
+        </ListGroup>
       </ScrollView>
     </SafeAreaView>
   );

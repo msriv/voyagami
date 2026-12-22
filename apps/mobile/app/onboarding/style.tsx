@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -8,7 +8,7 @@ import { NetworkError } from "@voyagami/api-client";
 import { useAuth, withDetail } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
-import { Button, Chip, Scene, Text, useLargeText } from "@/ui";
+import { Button, Chip, Scene, ScreenHeader, Text, useLargeText } from "@/ui";
 import { trackOnceOn } from "@/analytics/track";
 
 const interests = [
@@ -24,6 +24,7 @@ const interests = [
 const paces = ["slow", "balanced", "packed"] as const;
 const spends = ["shoestring", "comfort", "splurge"] as const;
 
+/** What the person enjoys, asked once at sign-up. With `edit` it changes what they said, and goes back. */
 export default function StyleScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -34,6 +35,24 @@ export default function StyleScreen() {
   const [spend, setSpend] = useState<(typeof spends)[number] | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const editing = useLocalSearchParams<{ edit?: string }>().edit !== undefined;
+  // Saving replaces the whole style, so wait for what is there.
+  const [ready, setReady] = useState(!editing);
+
+  useEffect(() => {
+    if (!editing) return;
+    api
+      .unwrap(api.GET("/v1/me"))
+      .then(({ travelStyle: s }) => {
+        setPicked(s?.interests ?? []);
+        setPace(s?.pace);
+        setSpend(s?.spend);
+        setReady(true);
+      })
+      .catch((e) =>
+        setError(t(e instanceof NetworkError ? "signIn.errors.offline" : "signIn.errors.generic")),
+      );
+  }, [api, editing, t]);
 
   const toggle = (key: string) =>
     setPicked((list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]));
@@ -53,6 +72,7 @@ export default function StyleScreen() {
           },
         }),
       );
+      if (editing) return router.back();
       trackOnceOn("onboarding_step_completed", { step: "style", skipped: picked.length === 0 });
       router.replace("/onboarding/connect");
     } catch (e) {
@@ -71,38 +91,48 @@ export default function StyleScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 24 }}>
-        <View
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-        >
+        {editing ? (
+          <ScreenHeader
+            title={t("onboarding.style.edit")}
+            backLabel={t("onboarding.style.back")}
+            onBack={() => router.back()}
+          />
+        ) : (
           <View
-            accessible
-            accessibilityLabel={t("onboarding.step", { n: 1, total: 2 })}
-            style={{ flexDirection: "row", gap: 6 }}
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
           >
-            {[colors.ink, colors.chipOff].map((c, i) => (
-              <View
-                key={i}
-                style={{ width: 32, height: 6, borderRadius: 99, backgroundColor: c }}
-              />
-            ))}
+            <View
+              accessible
+              accessibilityLabel={t("onboarding.step", { n: 1, total: 2 })}
+              style={{ flexDirection: "row", gap: 6 }}
+            >
+              {[colors.ink, colors.chipOff].map((c, i) => (
+                <View
+                  key={i}
+                  style={{ width: 32, height: 6, borderRadius: 99, backgroundColor: c }}
+                />
+              ))}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("onboarding.style.skip")}
+              disabled={busy}
+              onPress={() => router.replace("/onboarding/connect")}
+              style={{ minHeight: 44, justifyContent: "center" }}
+            >
+              <Text variant="bodyStrong">{t("onboarding.style.skipShort")}</Text>
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("onboarding.style.skip")}
-            disabled={busy}
-            onPress={() => router.replace("/onboarding/connect")}
-            style={{ minHeight: 44, justifyContent: "center" }}
-          >
-            <Text variant="bodyStrong">{t("onboarding.style.skipShort")}</Text>
-          </Pressable>
-        </View>
+        )}
         <View style={{ gap: 8 }}>
           <View style={{ marginHorizontal: -24 }}>
             <Scene name="market" />
           </View>
-          <Text variant="display" heading>
-            {t("onboarding.style.title")}
-          </Text>
+          {editing ? null : (
+            <Text variant="display" heading>
+              {t("onboarding.style.title")}
+            </Text>
+          )}
           <Text color="muted">{t("onboarding.style.intro")}</Text>
         </View>
         <Group title={t("onboarding.style.interests")}>
@@ -132,7 +162,13 @@ export default function StyleScreen() {
             {error}
           </Text>
         ) : null}
-        <Button label={t("onboarding.style.continue")} onPress={save} loading={busy} fullWidth />
+        <Button
+          label={t(editing ? "onboarding.style.save" : "onboarding.style.continue")}
+          onPress={save}
+          loading={busy}
+          disabled={!ready}
+          fullWidth
+        />
       </ScrollView>
     </SafeAreaView>
   );

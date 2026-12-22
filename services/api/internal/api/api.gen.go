@@ -1495,7 +1495,7 @@ type CatalogPlace struct {
 	Categories  []string `json:"categories"`
 	CountryCode *string  `json:"countryCode,omitempty"`
 
-	// DistanceMeters From the search point. Only in the nearby list.
+	// DistanceMeters From the search point. Only in the nearby list and in picks.
 	DistanceMeters *float64   `json:"distanceMeters,omitempty"`
 	Group          PlaceGroup `json:"group"`
 	Id             string     `json:"id"`
@@ -1510,7 +1510,11 @@ type CatalogPlace struct {
 	OpeningHours *[]OpeningPeriod     `json:"openingHours,omitempty"`
 	Photos       []CatalogPlacePhoto  `json:"photos"`
 	Sources      []CatalogPlaceSource `json:"sources"`
-	TimeZone     *string              `json:"timeZone,omitempty"`
+
+	// Story A short true story about a place, adapted from one open source. Show the
+	// source and link to it wherever the story is shown.
+	Story    *PlaceStory `json:"story,omitempty"`
+	TimeZone *string     `json:"timeZone,omitempty"`
 }
 
 // CatalogPlaceList defines model for CatalogPlaceList.
@@ -2630,6 +2634,9 @@ type RecommendationList struct {
 	// Loading True when the list is empty because we are fetching the places around
 	// this trip right now. Asking again after a minute or two helps.
 	Loading *PlacesLoading `json:"loading,omitempty"`
+
+	// Style The chips picked in onboarding. Any part may be left empty.
+	Style *TravelStyle `json:"style,omitempty"`
 }
 
 // RecommendationReason Why a pick scored well: fits the crew's style, well rated, close to the

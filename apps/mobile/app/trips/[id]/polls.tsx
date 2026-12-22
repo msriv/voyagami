@@ -48,13 +48,14 @@ export default function PollsScreen() {
   const { colors, radius } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  /** `ask` is a question to start a poll with, from a place's page. */
+  const { id, ask } = useLocalSearchParams<{ id: string; ask?: string }>();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [question, setQuestion] = useState("");
-  const [labels, setLabels] = useState(["", ""]);
+  const [creating, setCreating] = useState(ask !== undefined);
+  const [question, setQuestion] = useState(ask ?? "");
+  const [labels, setLabels] = useState(ask ? [t("polls.yes"), t("polls.no")] : ["", ""]);
   const [multi, setMulti] = useState(false);
   const [closes, setCloses] = useState<(typeof CLOSES)[number]>("none");
   const [picking, setPicking] = useState<string | undefined>();
@@ -355,7 +356,7 @@ export default function PollsScreen() {
       ) : null}
 
       <Sheet
-        visible={creating}
+        visible={creating && canEdit}
         onClose={() => setCreating(false)}
         title={t("polls.new")}
         closeLabel={t("polls.cancel")}
