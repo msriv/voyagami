@@ -1,18 +1,31 @@
 import { useEffect, useState } from "react";
 
-import { NetworkError, type components } from "@voyagami/api-client";
+import { NetworkError, type ApiClient, type components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 
 export type PlaceResult = components["schemas"]["PlaceSearchResult"];
+export type DestinationMatch = components["schemas"]["DestinationMatch"];
+
+/** Searches for places by name as the person types. */
+export const usePlaceSearch = (query: string) => useSearch(query, findPlaces);
+
+/** Searches for cities, regions, islands and countries a trip can go to, as the person types. */
+export const useDestinationSearch = (query: string) => useSearch(query, findDestinations);
+
+const findPlaces = async (api: ApiClient, q: string) =>
+  (await api.unwrap(api.GET("/v1/places/search", { params: { query: { q } } }))).results;
+
+const findDestinations = async (api: ApiClient, q: string) =>
+  (await api.unwrap(api.GET("/v1/destinations/search", { params: { query: { q } } }))).destinations;
 
 /**
- * Searches for places by name as the person types. Too little to search for is `idle`. `offline` says
- * that `failed` was for want of a connection.
+ * Too little to search for is `idle`. `offline` says that `failed` was for want of a connection.
+ * `find` must be the same function on every render.
  */
-export function usePlaceSearch(query: string) {
+function useSearch<T>(query: string, find: (api: ApiClient, q: string) => Promise<T[]>) {
   const { api } = useAuth();
-  const [found, setFound] = useState<PlaceResult[]>([]);
+  const [found, setFound] = useState<T[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "failed">("idle");
   const [offline, setOffline] = useState(false);
 
@@ -26,16 +39,15 @@ export function usePlaceSearch(query: string) {
     }
     let live = true;
     setStatus("loading");
-    const show = (results: PlaceResult[], next: "done" | "failed") => {
+    const show = (results: T[], next: "done" | "failed") => {
       if (!live) return;
       setFound(results);
       setStatus(next);
       setOffline(false);
     };
     const timer = setTimeout(() => {
-      api
-        .unwrap(api.GET("/v1/places/search", { params: { query: { q } } }))
-        .then((r) => show(r.results, "done"))
+      find(api, q)
+        .then((r) => show(r, "done"))
         .catch((e) => {
           show([], "failed");
           if (live) setOffline(e instanceof NetworkError);
@@ -45,7 +57,7 @@ export function usePlaceSearch(query: string) {
       live = false;
       clearTimeout(timer);
     };
-  }, [query, api]);
+  }, [query, api, find]);
 
   return { found, status, offline };
 }

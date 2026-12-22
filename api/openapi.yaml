@@ -2077,6 +2077,36 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/destinations/search:
+    get:
+      operationId: searchDestinations
+      tags: [places]
+      summary: Search for somewhere a trip can go
+      description: |
+        Search as the person types, for cities, regions, islands and countries
+        only. Each match has the time zone and currency a new trip needs.
+        Any signed-in person can search.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        "200":
+          description: Up to 10 matches, best first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestinationMatchList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/photos/{name}:
     get:
       operationId: getPhoto
@@ -4357,6 +4387,29 @@ components:
         localCurrency:
           type: string
           description: ISO 4217, upper case. Optional.
+    DestinationMatchList:
+      type: object
+      required: [destinations]
+      properties:
+        destinations:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/DestinationMatch"
+    DestinationMatch:
+      type: object
+      required: [destination, severalTimeZones]
+      properties:
+        destination:
+          $ref: "#/components/schemas/Destination"
+        area:
+          type: string
+          description: What it is part of, such as "Bali, Indonesia".
+        severalTimeZones:
+          type: boolean
+          description: |
+            True for a country with more than one time zone. `timeZone` is then
+            the one at its middle, so tell the person.
     TripDates:
       type: object
       description: Either `start` and `end`, or `flexible`, never both.

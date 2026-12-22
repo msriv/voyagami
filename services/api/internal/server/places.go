@@ -55,6 +55,42 @@ func (h *handlers) SearchPlaces(ctx context.Context, req api.SearchPlacesRequest
 	return api.SearchPlaces200JSONResponse(out), nil
 }
 
+// WithDestinationSearch turns on the search for where a trip goes. Without it the route answers 503.
+func WithDestinationSearch(d places.DestinationSearcher) Option {
+	return func(h *handlers) { h.destinations = d }
+}
+
+// SearchDestinations finds cities, regions, islands and countries by name.
+func (h *handlers) SearchDestinations(ctx context.Context, req api.SearchDestinationsRequestObject) (api.SearchDestinationsResponseObject, error) {
+	if _, err := identity(ctx, "SearchDestinations"); err != nil {
+		return nil, err
+	}
+	down := api.SearchDestinations503JSONResponse{UnavailableJSONResponse: api.UnavailableJSONResponse(errBody(ctx, codeUnavailable, "Destination search is not available right now."))}
+	if h.destinations == nil {
+		return down, nil
+	}
+	q := strings.TrimSpace(req.Params.Q)
+	if n := utf8.RuneCountInString(q); n < 2 || n > 100 {
+		return api.SearchDestinations400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "q must be 2 to 100 characters.")}, nil
+	}
+	found, err := h.destinations.SearchDestinations(ctx, q)
+	if err != nil {
+		return down, nil
+	}
+	out := api.DestinationMatchList{Destinations: []api.DestinationMatch{}}
+	for _, d := range found[:min(len(found), places.MaxResults)] {
+		m := api.DestinationMatch{Destination: api.Destination{Name: d.Name, CountryCode: d.CountryCode, TimeZone: d.TimeZone}, SeveralTimeZones: d.SeveralZones}
+		if d.LocalCurrency != "" {
+			m.Destination.LocalCurrency = &d.LocalCurrency
+		}
+		if d.Area != "" {
+			m.Area = &d.Area
+		}
+		out.Destinations = append(out.Destinations, m)
+	}
+	return api.SearchDestinations200JSONResponse(out), nil
+}
+
 // ResolvePlaceLink reads a pin out of a pasted maps link.
 func (h *handlers) ResolvePlaceLink(ctx context.Context, req api.ResolvePlaceLinkRequestObject) (api.ResolvePlaceLinkResponseObject, error) {
 	if _, err := identity(ctx, "ResolvePlaceLink"); err != nil {

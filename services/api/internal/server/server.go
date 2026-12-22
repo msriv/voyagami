@@ -118,6 +118,7 @@ type handlers struct {
 	presence      repo.Presence
 	rates         rates.Provider
 	places        places.Searcher
+	destinations  places.DestinationSearcher
 
 	plans      *entitlements.Service
 	planSource PlanSource

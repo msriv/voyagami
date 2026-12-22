@@ -29,6 +29,10 @@ export function DateRangePicker({ value, onChange, locale, initialMonth }: DateR
       return { y: d.getUTCFullYear(), m: d.getUTCMonth() };
     });
   const cells = monthCells(cursor.y, cursor.m, firstWeekday(locale));
+  // A row per week, not one wrapping row: a rounded seventh of the width can push Saturday down.
+  const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) =>
+    Array.from({ length: 7 }, (_, i) => cells[w * 7 + i]),
+  );
   const summary = value.start
     ? value.end
       ? t("newTrip.rangeSummary", {
@@ -69,43 +73,45 @@ export function DateRangePicker({ value, onChange, locale, initialMonth }: DateR
           </Text>
         ))}
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-        {cells.map((iso, i) => {
-          if (!iso) return <View key={`b${i}`} style={{ width: `${100 / 7}%` }} />;
-          const isStart = iso === value.start;
-          const isEnd = iso === value.end;
-          const inside = value.start && value.end && iso > value.start && iso < value.end;
-          const selected = isStart || isEnd;
-          return (
-            <View key={iso} style={{ width: `${100 / 7}%`, alignItems: "center" }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={formatDate(isoToDate(iso), locale, {
-                  timeZone: "UTC",
-                  withYear: true,
-                })}
-                accessibilityState={{ selected: Boolean(selected) }}
-                hitSlop={2}
-                onPress={() => onChange(pickDay(value, iso))}
-                style={{
-                  width: "100%",
-                  minHeight: 44,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: selected
-                    ? colors.vermilion
-                    : inside
-                      ? `${colors.vermilion}26`
-                      : "transparent",
-                  borderRadius: selected ? 12 : 0,
-                }}
-              >
-                <Text variant="bodyStrong">{Number(iso.slice(8))}</Text>
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
+      {weeks.map((week, w) => (
+        <View key={w} style={{ flexDirection: "row" }}>
+          {week.map((iso, i) => {
+            if (!iso) return <View key={`b${i}`} style={{ flex: 1 }} />;
+            const isStart = iso === value.start;
+            const isEnd = iso === value.end;
+            const inside = value.start && value.end && iso > value.start && iso < value.end;
+            const selected = isStart || isEnd;
+            return (
+              <View key={iso} style={{ flex: 1, alignItems: "center" }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={formatDate(isoToDate(iso), locale, {
+                    timeZone: "UTC",
+                    withYear: true,
+                  })}
+                  accessibilityState={{ selected: Boolean(selected) }}
+                  hitSlop={2}
+                  onPress={() => onChange(pickDay(value, iso))}
+                  style={{
+                    width: "100%",
+                    minHeight: 44,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: selected
+                      ? colors.vermilion
+                      : inside
+                        ? `${colors.vermilion}26`
+                        : "transparent",
+                    borderRadius: selected ? 12 : 0,
+                  }}
+                >
+                  <Text variant="bodyStrong">{Number(iso.slice(8))}</Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }

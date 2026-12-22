@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { track } from "@/analytics/track";
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -8,16 +8,20 @@ import { signInErrorKey, useAuth, withDetail } from "@/auth";
 import { reportError } from "@/logging/remoteLog";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
-import { PhotoCredits, PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
+import { PlacePhoto } from "@/photos/PlacePhoto";
 import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useTheme } from "@/theme";
-import { countryName, suggestedDestinations, type Destination } from "@/trips/destinations";
+import { countryName, suggestedDestinations } from "@/trips/destinations";
 import { DateRangePicker } from "@/trips/DateRangePicker";
+import { StopsField, toDestination, type PickedStop } from "@/trips/StopsField";
 import type { DateRange } from "@/trips/dates";
 import { Button, IconButton, Input, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
 
 type Mode = "dates" | "flexible";
+
+/** "Asia/Makassar" as people say it: Makassar. */
+const zoneCity = (d: PickedStop) => d.timeZone.split("/").at(-1)?.replace(/_/g, " ") ?? "";
 
 export default function NewTripScreen() {
   const { t } = useTranslation();
@@ -27,7 +31,7 @@ export default function NewTripScreen() {
   const { locale: tag, currency: homeCurrency } = useProfile();
 
   const { destination } = useLocalSearchParams<{ destination?: string }>();
-  const [stops, setStops] = useState<Destination[]>(() =>
+  const [stops, setStops] = useState<PickedStop[]>(() =>
     suggestedDestinations.filter((d) => d.name === destination),
   );
   const [mode, setMode] = useState<Mode>("dates");
@@ -43,6 +47,11 @@ export default function NewTripScreen() {
   const cityPhoto = useCityPhotos();
   const first = stops[0];
   const { region } = useProfile();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const titleY = useRef(0);
+  // The trip runs on one clock: the first stop's, unless that is a country with several.
+  const clock = stops.find((d) => !d.severalTimeZones) ?? first;
+  const several = clock?.severalTimeZones ? clock : undefined;
   const abroad = stops.find((d) => region && d.countryCode !== region);
   const foreign = abroad ? countryName(abroad.countryCode) : undefined;
 
@@ -69,9 +78,9 @@ export default function NewTripScreen() {
         api.POST("/v1/trips", {
           body: {
             title: name.trim() || t("newTrip.defaultName", { place: first.name }),
-            destinations: stops,
+            destinations: stops.map(toDestination),
             dates,
-            timeZone: first.timeZone,
+            timeZone: (clock ?? first).timeZone,
             settlementCurrency: code,
           },
         }),
@@ -100,6 +109,7 @@ export default function NewTripScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
+          ref={scroll}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 20, gap: 20 }}
         >
@@ -126,50 +136,18 @@ export default function NewTripScreen() {
             />
           </View>
 
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 12 }} onLayout={(e) => (titleY.current = e.nativeEvent.layout.y)}>
             <Text variant="display" heading style={{ fontSize: 32 }}>
               {t("newTrip.title")}
             </Text>
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: 8,
-                minHeight: 56,
-                padding: 8,
-                borderRadius: 20,
-                borderWidth: 2,
-                borderColor: colors.ink,
-                backgroundColor: colors.white,
+            <StopsField
+              stops={stops}
+              onChange={(next) => {
+                setStops(next);
+                setError(undefined);
               }}
-            >
-              {stops.map((d) => (
-                <Pressable
-                  key={d.name}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("newTrip.remove", { place: d.name })}
-                  hitSlop={6}
-                  onPress={() => setStops((s) => s.filter((x) => x.name !== d.name))}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8,
-                    backgroundColor: colors.indigo,
-                    borderRadius: 14,
-                    paddingVertical: 8,
-                    paddingLeft: 14,
-                    paddingRight: 8,
-                  }}
-                >
-                  <Text variant="bodyStrong" color="white">
-                    {d.name}
-                  </Text>
-                  <Icon name="close" size={14} color={colors.white} />
-                </Pressable>
-              ))}
-              {stops.length === 0 ? <Text color="muted">{t("newTrip.addStop")}</Text> : null}
-            </View>
+              onFocus={() => scroll.current?.scrollTo({ y: titleY.current - 12 })}
+            />
             {foreign ? (
               <View
                 style={{
@@ -183,45 +161,13 @@ export default function NewTripScreen() {
                 </Text>
               </View>
             ) : null}
-            <Text color="muted">{t("newTrip.destinationHint")}</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={{ marginHorizontal: -20 }}
-              contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4, gap: 4 }}
-            >
-              {suggestedDestinations
-                .filter((d) => !stops.some((s) => s.name === d.name))
-                .map((d, i) => (
-                  <Pressable
-                    key={d.name}
-                    accessibilityRole="button"
-                    accessibilityLabel={d.name}
-                    onPress={() => setStops((s) => [...s, d])}
-                    style={({ pressed }) => ({
-                      width: 96,
-                      alignItems: "center",
-                      gap: 8,
-                      opacity: pressed ? 0.85 : 1,
-                    })}
-                  >
-                    <PhotoStamp
-                      photo={cityPhoto([d])}
-                      icon="pin"
-                      tint={i % 2 ? colors.gold : colors.matcha}
-                      size={92}
-                      tilt={i % 2 ? 3 : -3}
-                    />
-                    <Text variant="caption" color="ink" style={{ textAlign: "center" }}>
-                      {d.name}
-                    </Text>
-                  </Pressable>
-                ))}
-            </ScrollView>
-            <PhotoCredits
-              photos={suggestedDestinations.map((d) => ({ name: d.name, photo: cityPhoto([d]) }))}
-            />
+            {several ? (
+              <Text color="muted" accessibilityLiveRegion="polite">
+                {t("newTrip.clockSeveral", { place: several.name, zone: zoneCity(several) })}
+              </Text>
+            ) : clock && stops.some((d) => d.timeZone !== clock.timeZone) ? (
+              <Text color="muted">{t("newTrip.clock", { place: clock.name })}</Text>
+            ) : null}
           </View>
 
           <View style={{ gap: 12 }}>

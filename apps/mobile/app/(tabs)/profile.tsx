@@ -8,7 +8,6 @@ import { SavedOnPhone } from "@/local/SavedOnPhone";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { countryName } from "@/trips/destinations";
 import { useTour } from "@/tour/Tour";
 import { Avatar, IconButton, ListGroup, ListRow, Scene, Text } from "@/ui";
 import { Icon } from "@/ui/icons";
@@ -24,13 +23,7 @@ export default function ProfileScreen() {
     tour.restart();
     router.replace("/");
   };
-  // Hermes cannot name countries, so regionName gives back the code there.
-  const named = region ? regionName(region, locale) : "";
-  const home = !region
-    ? t("onboarding.region.notSet")
-    : named === region
-      ? countryName(region)
-      : named;
+  const home = region ? regionName(region, locale) : t("onboarding.region.notSet");
   const name = displayName || t("profile.traveller");
   const unitLine = [
     t(`profile.unit_${units.distance}`),
