@@ -76,9 +76,11 @@ func (h *handlers) ImportBookings(ctx context.Context, req api.ImportBookingsReq
 		}
 		in.Text = text
 	case pdf != "":
-		if in.PDF = importedFile(pdf, "%PDF"); in.PDF == nil {
+		b := importedFile(pdf, "%PDF")
+		if b == nil {
 			return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "That is not a PDF we can read, or it is too big.")}, nil
 		}
+		in.PDFs = [][]byte{b}
 	default:
 		if in.JPEG = importedFile(jpeg, "\xff\xd8\xff"); in.JPEG == nil {
 			return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "That is not a JPEG we can read, or it is too big.")}, nil
@@ -99,14 +101,18 @@ func (h *handlers) ImportBookings(ctx context.Context, req api.ImportBookingsReq
 		return nil, err
 	}
 	for _, c := range cands {
-		bk := bookingFrom(c.Booking)
-		out.Candidates = append(out.Candidates, api.BookingCandidate{
-			Confidence: c.Confidence,
-			Booking: api.BookingCreate{
-				Kind: bk.Kind, Title: bk.Title, Provider: bk.Provider, StartsAt: bk.StartsAt, EndsAt: bk.EndsAt,
-				StartTimeZone: bk.StartTimeZone, EndTimeZone: bk.EndTimeZone, From: bk.From, To: bk.To, Price: bk.Price,
-			},
-		})
+		out.Candidates = append(out.Candidates, candidateOut(c.Booking, c.Confidence))
 	}
 	return api.ImportBookings200JSONResponse(out), nil
+}
+
+func candidateOut(b model.Booking, confidence float64) api.BookingCandidate {
+	bk := bookingFrom(b)
+	return api.BookingCandidate{
+		Confidence: confidence,
+		Booking: api.BookingCreate{
+			Kind: bk.Kind, Title: bk.Title, Provider: bk.Provider, StartsAt: bk.StartsAt, EndsAt: bk.EndsAt,
+			StartTimeZone: bk.StartTimeZone, EndTimeZone: bk.EndTimeZone, From: bk.From, To: bk.To, Price: bk.Price,
+		},
+	}
 }

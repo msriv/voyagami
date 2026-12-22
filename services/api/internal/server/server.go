@@ -55,6 +55,9 @@ func NewHandler(logger *slog.Logger, verifier auth.Verifier, opts ...Option) htt
 	if (h.trialJob != nil || h.deletionJob != nil || h.recapJob != nil) && h.jobsSecret != "" {
 		h.mountJobs(mux)
 	}
+	if h.bookingMail != nil {
+		h.mountBookingMail(mux)
+	}
 	if h.cityLoader != nil && h.jobsSecret != "" {
 		h.mountCityLoads(mux)
 	}
@@ -91,6 +94,7 @@ type handlers struct {
 	meetPoints    repo.MeetPoints
 	comments      repo.Comments
 	activity      repo.Activity
+	bookingMail   *bookingMail
 	importer      importer.Parser
 	receipts      receipt.Reader
 	devLogs       devlog.Store

@@ -1,7 +1,7 @@
 name: Smoke test (dev)
 
 # Manual check that the dev API gives a Vietnam trip places, photos and an Ask
-# draft, and that the feed's photo check works. It makes eleven small Gemini calls.
+# draft, and that the feed's photo check works. It makes twelve small Gemini calls.
 
 on:
   workflow_dispatch:

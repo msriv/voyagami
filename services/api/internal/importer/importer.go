@@ -21,10 +21,10 @@ const (
 // ErrNothingFound means the document held no booking the parser could read.
 var ErrNothingFound = errors.New("importer: no bookings found")
 
-// Input is one document: pasted text, a PDF or a JPEG.
+// Input is one document: pasted text, a PDF or a JPEG. An email can be text and PDFs together.
 type Input struct {
 	Text string
-	PDF  []byte
+	PDFs [][]byte
 	JPEG []byte
 }
 

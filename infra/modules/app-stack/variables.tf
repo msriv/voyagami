@@ -45,3 +45,9 @@ variable "backups" {
   type        = bool
   default     = false
 }
+
+variable "booking_mail" {
+  description = "Where people forward confirmations (docs/booking-mail.md): the mail domain, and the SHA-256 of the mail worker's secret. An empty domain means off."
+  type        = object({ domain = string, secretSha256 = string })
+  default     = { domain = "", secretSha256 = "" }
+}

@@ -15,6 +15,7 @@ module "stack" {
   env                      = "dev"
   alert_email              = var.alert_email
   ci_service_account_email = module.base.ci_service_account_email
+  booking_mail             = jsondecode(file("${path.module}/booking-mail.json"))
 
   depends_on = [module.base]
 }

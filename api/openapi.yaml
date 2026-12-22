@@ -303,6 +303,64 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/me/booking-mail:
+    get:
+      operationId: getMyBookingMail
+      tags: [bookings]
+      summary: The person's address for forwarded emails, and what came in
+      description: |
+        Everyone has an address of their own to forward confirmations to. It is
+        a secret: whoever knows it can put something in this list, but nothing
+        joins a trip before the person adds it with `addBookingsFromMail`. The
+        email itself is not kept, only what was read in it, for 30 days.
+        `address` is left out while this environment has no mail domain.
+      responses:
+        "200":
+          description: The address and the emails that wait, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingMailbox"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/me/booking-mail/address:
+    post:
+      operationId: replaceMyBookingMailAddress
+      tags: [bookings]
+      summary: Get another address
+      description: The old one stops working at once. Emails that wait stay.
+      responses:
+        "200":
+          description: The new address and the emails that wait.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingMailbox"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/me/booking-mail/{mailId}:
+    parameters:
+      - name: mailId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteMyBookingMail
+      tags: [bookings]
+      summary: Remove an email that waits
+      description: Removing one that is not there succeeds.
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/me/export:
     get:
       operationId: exportMyData
@@ -1655,6 +1713,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BookingImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/bookings/from-mail:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addBookingsFromMail
+      tags: [bookings]
+      summary: Add the checked bookings of a forwarded email
+      description: |
+        Takes an email of the caller's own from `getMyBookingMail` and adds the
+        bookings they kept, as they corrected them. All are added and the email
+        is gone, or nothing changes. Each counts as a forwarded booking.
+        Owners and editors only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingsFromMail"
+      responses:
+        "201":
+          description: The bookings added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingList"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -5492,6 +5589,49 @@ components:
           format: double
           minimum: 0
           maximum: 1
+    BookingMailbox:
+      type: object
+      required: [name, mails]
+      properties:
+        name:
+          type: string
+          description: The part of the address before the @.
+        address:
+          type: string
+          description: Where to forward confirmations. Left out while this environment has no mail domain.
+        mails:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingMail"
+    BookingMail:
+      type: object
+      required: [id, from, receivedAt, candidates]
+      properties:
+        id:
+          type: string
+        from:
+          type: string
+          description: What the email says about who sent it. It proves nothing.
+        receivedAt:
+          type: string
+          format: date-time
+        candidates:
+          type: array
+          description: Empty when no booking could be read.
+          items:
+            $ref: "#/components/schemas/BookingCandidate"
+    BookingsFromMail:
+      type: object
+      required: [mailId, bookings]
+      properties:
+        mailId:
+          type: string
+        bookings:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/BookingCreate"
     BookingList:
       type: object
       required: [bookings]

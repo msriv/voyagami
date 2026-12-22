@@ -9,6 +9,7 @@ import { ApiError, NetworkError, type components } from "@voyagami/api-client";
 
 import { BookingFiles } from "@/bookings/BookingFiles";
 import { FlightStatus } from "@/bookings/FlightStatus";
+import { fitsTrip, type WaitingMail } from "@/bookings/mail";
 import { localFirst } from "@/local/localFirst";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
@@ -51,6 +52,7 @@ export default function BookingsScreen() {
   const [open, setOpen] = useState<Booking | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [mails, setMails] = useState<WaitingMail[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -80,7 +82,11 @@ export default function BookingsScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load]),
+      api
+        .unwrap(api.GET("/v1/me/booking-mail"))
+        .then((box) => setMails(box.mails))
+        .catch(() => undefined);
+    }, [load, api]),
   );
 
   const back = (
@@ -113,6 +119,7 @@ export default function BookingsScreen() {
 
   const { trip, bookings } = state;
   const canEdit = trip.role !== "viewer";
+  const waiting = mails.filter((m) => m.candidates.length > 0 && fitsTrip(m, trip)).length;
   const sorted = [...bookings].sort((a, b) =>
     a.startsAt && b.startsAt
       ? a.startsAt.localeCompare(b.startsAt)
@@ -161,6 +168,16 @@ export default function BookingsScreen() {
           scene="flight"
         />
 
+        {canEdit && waiting > 0 ? (
+          <ListGroup>
+            <ListRow
+              label={t("bookings.mail", { count: waiting })}
+              detail={t("bookings.mailHint")}
+              icon="ticket"
+              onPress={() => router.push(`/trips/${id}/import-booking`)}
+            />
+          </ListGroup>
+        ) : null}
         {sorted.length === 0 ? (
           <Text color="muted">{t(canEdit ? "bookings.empty" : "bookings.emptyViewer")}</Text>
         ) : null}

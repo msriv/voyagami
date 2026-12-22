@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,11 @@ type Config struct {
 	RevenueCatWebhookSecret string
 	// JobsSecret is the bearer secret the scheduler sends to /v1/jobs/*. Empty turns the jobs off.
 	JobsSecret string
+	// BookingMailDomain is the domain people forward confirmations to. Empty
+	// means they get no address. BookingMailSecretSHA256 is the hex SHA-256 of
+	// the bearer secret its mail worker sends; the secret itself is only there.
+	BookingMailDomain       string
+	BookingMailSecretSHA256 string
 	// StayPartners is the JSON list of stay partners (see docs/stays.md). Empty means none.
 	StayPartners string
 	// ExperiencePartners is the JSON list of experience partners, same shape as StayPartners. Empty means none.
@@ -60,6 +66,8 @@ const (
 	defaultShutdownTimeout = 10 * time.Second
 	defaultRequestTimeout  = 30 * time.Second
 )
+
+var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 var environments = map[string]bool{"dev": true, "staging": true, "prod": true}
 
@@ -109,6 +117,11 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.MediaBucket = getenv("MEDIA_BUCKET")
 	cfg.RevenueCatWebhookSecret = getenv("REVENUECAT_WEBHOOK_SECRET")
 	cfg.JobsSecret = getenv("JOBS_SECRET")
+	cfg.BookingMailDomain = getenv("BOOKING_MAIL_DOMAIN")
+	cfg.BookingMailSecretSHA256 = getenv("BOOKING_MAIL_SECRET_SHA256")
+	if s := cfg.BookingMailSecretSHA256; s != "" && !sha256Hex.MatchString(s) {
+		errs = append(errs, errors.New("BOOKING_MAIL_SECRET_SHA256 must be 64 lower-case hex digits"))
+	}
 	cfg.StayPartners = getenv("STAY_PARTNERS")
 	cfg.ExperiencePartners = getenv("EXPERIENCE_PARTNERS")
 	switch cfg.DevPlan = getenv("DEV_PLAN"); {

@@ -11,6 +11,8 @@ import { track } from "@/analytics/track";
 import { useAuth } from "@/auth";
 import { BookingFields, bookingOf, type BookingDraft, draftOf } from "@/bookings/BookingFields";
 import { pickTicketPdf, pickTicketPhoto, type TicketFile } from "@/bookings/files";
+import { ForwardAddress, WaitingMails } from "@/bookings/ForwardEmail";
+import type { Mailbox, WaitingMail } from "@/bookings/mail";
 import { sameBooking } from "@/bookings/same";
 import { useTranslation } from "@/i18n";
 import { useConsent } from "@/privacy/Consent";
@@ -47,7 +49,7 @@ const SURE = 0.6;
 
 type Source = "pdf" | "image" | "paste";
 
-/** Add bookings from a PDF, a picture or pasted text: read it, check what was found, then add. */
+/** Add bookings from a PDF, a picture, pasted text or a forwarded email: read it, check what was found, then add. */
 export default function ImportBookingScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -60,10 +62,14 @@ export default function ImportBookingScreen() {
   const [have, setHave] = useState<Schemas["Booking"][]>([]);
   const [text, setText] = useState("");
   const [pasting, setPasting] = useState(false);
+  const [mailbox, setMailbox] = useState<Mailbox | undefined>();
+  const [forwarding, setForwarding] = useState(false);
+  /** The forwarded email that `found` came from. */
+  const [mail, setMail] = useState<WaitingMail | undefined>();
   const [found, setFound] = useState<Found[] | undefined>();
   const [editing, setEditing] = useState<{ i: number; draft: BookingDraft } | undefined>();
   const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState<Source | "adding" | undefined>();
+  const [busy, setBusy] = useState<Source | "adding" | "removing" | undefined>();
 
   useEffect(() => {
     // For the days to pick from and to spot doubles. Reading a ticket works without them.
@@ -75,6 +81,10 @@ export default function ImportBookingScreen() {
     api
       .unwrap(api.GET("/v1/trips/{tripId}/bookings", { params }))
       .then((r) => setHave(r.bookings))
+      .catch(() => undefined);
+    api
+      .unwrap(api.GET("/v1/me/booking-mail"))
+      .then(setMailbox)
       .catch(() => undefined);
   }, [api, id]);
 
@@ -118,12 +128,65 @@ export default function ImportBookingScreen() {
           t(source === "paste" ? "importBooking.nothing" : "importBooking.unreadable"),
         );
       }
-      setFound(
-        candidates.map((c) => {
-          const double = have.some((b) => sameBooking(b, c.booking));
-          return { booking: c.booking, unsure: c.confidence < SURE, double, picked: !double };
+      show(candidates);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  function show(candidates: Schemas["BookingCandidate"][]) {
+    setFound(
+      candidates.map((c) => {
+        const double = have.some((b) => sameBooking(b, c.booking));
+        return { booking: c.booking, unsure: c.confidence < SURE, double, picked: !double };
+      }),
+    );
+  }
+
+  function openMail(m: WaitingMail) {
+    setError(undefined);
+    setMail(m);
+    show(m.candidates);
+  }
+
+  function startOver() {
+    setFound(undefined);
+    setMail(undefined);
+    setEditing(undefined);
+    setError(undefined);
+  }
+
+  /** Adds the picked ones and takes the email off the list, in one go on the server. */
+  async function addFromMail(m: WaitingMail, list: Found[]) {
+    setBusy("adding");
+    setError(undefined);
+    try {
+      await api.unwrap(
+        api.POST("/v1/trips/{tripId}/bookings/from-mail", {
+          params: { path: { tripId: id } },
+          body: { mailId: m.id, bookings: list.filter((f) => f.picked).map((f) => f.booking) },
         }),
       );
+      track("booking_imported", { tripId: id, success: true, inputType: "email" });
+      router.back();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  async function removeMail(m: WaitingMail) {
+    setBusy("removing");
+    setError(undefined);
+    try {
+      await api.unwrap(
+        api.DELETE("/v1/me/booking-mail/{mailId}", { params: { path: { mailId: m.id } } }),
+      );
+      setMailbox((box) => box && { ...box, mails: box.mails.filter((x) => x.id !== m.id) });
+      startOver();
     } catch (e) {
       fail(e);
     } finally {
@@ -208,7 +271,16 @@ export default function ImportBookingScreen() {
 
         {found ? (
           <>
-            <Text color="muted">{t("importBooking.reviewHint")}</Text>
+            <Text color="muted">
+              {t(
+                found.length === 0
+                  ? "importBooking.mail.nothing"
+                  : mail
+                    ? "importBooking.mail.reviewHint"
+                    : "importBooking.reviewHint",
+                { from: mail?.from || t("importBooking.mail.nobody") },
+              )}
+            </Text>
             {found.map((f, i) => {
               const b = f.booking;
               if (editing?.i === i) {
@@ -289,22 +361,32 @@ export default function ImportBookingScreen() {
               );
             })}
             {trouble}
-            <Button
-              label={t("importBooking.addSelected", { count })}
-              fullWidth
-              loading={busy === "adding"}
-              disabled={count === 0 || editing !== undefined}
-              onPress={() => void addPicked(found)}
-            />
+            {found.length > 0 ? (
+              <Button
+                label={t("importBooking.addSelected", { count })}
+                fullWidth
+                loading={busy === "adding"}
+                disabled={count === 0 || editing !== undefined || busy === "removing"}
+                onPress={() => void (mail ? addFromMail(mail, found) : addPicked(found))}
+              />
+            ) : null}
+            {mail ? (
+              <ListGroup>
+                <ListRow
+                  icon="trash"
+                  tint={colors.gold}
+                  label={t("importBooking.mail.remove")}
+                  loading={busy === "removing"}
+                  disabled={busy !== undefined}
+                  onPress={() => void removeMail(mail)}
+                />
+              </ListGroup>
+            ) : null}
             <Button
               label={t("importBooking.startOver")}
               variant="ghost"
               style={{ alignSelf: "center" }}
-              onPress={() => {
-                setFound(undefined);
-                setEditing(undefined);
-                setError(undefined);
-              }}
+              onPress={startOver}
             />
           </>
         ) : (
@@ -323,7 +405,27 @@ export default function ImportBookingScreen() {
                 </Text>
               </View>
             ) : null}
+            {mailbox && mailbox.mails.length > 0 ? (
+              <WaitingMails
+                mails={mailbox.mails}
+                trip={trip}
+                disabled={busy !== undefined}
+                onOpen={openMail}
+              />
+            ) : null}
+            {forwarding && mailbox?.address ? (
+              <ForwardAddress address={mailbox.address} onChanged={setMailbox} />
+            ) : null}
             <ListGroup>
+              {mailbox?.address ? (
+                <ListRow
+                  icon="send"
+                  label={t("importBooking.mail.forward")}
+                  detail={t("importBooking.mail.forwardHint")}
+                  disabled={busy !== undefined}
+                  onPress={() => setForwarding((v) => !v)}
+                />
+              ) : null}
               <ListRow
                 icon="download"
                 tint={colors.gold}

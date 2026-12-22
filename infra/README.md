@@ -126,6 +126,10 @@ Terraform creates the Cloud Scheduler jobs (in `modules/app-stack`), each callin
 
 `/v1/jobs/recap-videos` gets its job when a renderer exists (docs/recap-video.md).
 
+## Booking mail
+
+The domain people forward confirmations to and the SHA-256 of the mail worker's secret are in `envs/<env>/booking-mail.json`. Neither is a secret. Terraform and `scripts/deploy-api-dev.sh` both read the file, so on dev a new domain only needs a deploy. The worker is in `booking-mail/`. See docs/booking-mail.md.
+
 ## Deploying the API (dev)
 
 `make deploy-dev` builds `services/api/Dockerfile` for linux/amd64, pushes it to Artifact Registry (`voyagami`) tagged with the git commit, rolls `voyagami-api` to it and checks `/health`. It needs `docker` and a signed-in `gcloud` (`gcloud auth login`, project `voyagami-dev-512208`). The same script runs from GitHub: Actions, "Deploy API (dev)", Run workflow, on `main` only. It signs in through workload identity, so no key is stored.

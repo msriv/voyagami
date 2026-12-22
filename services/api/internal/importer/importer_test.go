@@ -110,11 +110,14 @@ func TestVertexSendsPDFInline(t *testing.T) {
 		_, _ = io.WriteString(w, answer(`[{"kind":"stay","title":"Hotel","confidence":0.5}]`))
 	}))
 	defer srv.Close()
-	if _, err := vertexAt(srv.URL).Parse(context.Background(), Input{PDF: []byte("%PDF-1.4")}); err != nil {
+	if _, err := vertexAt(srv.URL).Parse(context.Background(), Input{PDFs: [][]byte{[]byte("%PDF-1.4")}, Text: "See the ticket"}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(body, `"mimeType":"application/pdf"`) {
 		t.Errorf("no inline pdf: %s", body)
+	}
+	if !strings.Contains(body, "See the ticket") {
+		t.Errorf("the text beside the pdf is missing: %s", body)
 	}
 }
 

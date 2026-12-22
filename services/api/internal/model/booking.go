@@ -75,3 +75,28 @@ func (b Booking) Validate() error {
 	}
 	return p.err()
 }
+
+// BookingMail is an email a person forwarded to their own address, after it was
+// read. The email itself is not kept.
+type BookingMail struct {
+	ID string
+	// From is what the email's From header says. It proves nothing.
+	From       string
+	ReceivedAt time.Time
+	// Found is empty when no booking could be read.
+	Found []FoundBooking
+}
+
+// FoundBooking is a booking read from an email. It joins a trip only once the
+// person has checked it, so its Booking has no ID.
+type FoundBooking struct {
+	Booking    Booking
+	Confidence float64
+}
+
+const (
+	// BookingMailsPerDay is how many emails one address takes in a day.
+	BookingMailsPerDay = 20
+	// BookingMailKept is how long an email that nobody checks waits.
+	BookingMailKept = 30 * 24 * time.Hour
+)

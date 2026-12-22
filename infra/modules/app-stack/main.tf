@@ -14,6 +14,12 @@ locals {
     REVENUECAT_WEBHOOK_SECRET = "${var.prefix}revenuecat-webhook-secret"
     PLACES_API_KEY            = "${var.prefix}google-maps-server-key"
   }
+
+  # infra/scripts/deploy-api-dev.sh sets the same two on dev.
+  booking_mail_env = { for k, v in {
+    BOOKING_MAIL_DOMAIN        = var.booking_mail.domain
+    BOOKING_MAIL_SECRET_SHA256 = var.booking_mail.secretSha256
+  } : k => v if v != "" }
 }
 
 # Runtime identity of the API. Least privilege, resource by resource below.
@@ -43,14 +49,14 @@ module "api" {
   min_instances         = var.min_instances
   allow_unauthenticated = true
 
-  env = {
+  env = merge(local.booking_mail_env, {
     APP_ENV            = var.env
     GCP_PROJECT        = var.project_id
     FIRESTORE_DATABASE = var.firestore_database
     MEDIA_BUCKET       = module.media_bucket.name
     ANALYTICS_TOPIC    = module.analytics.topic_name
     VERTEX_LOCATION    = "global" # Ask and booking import call Gemini here; global may process data in any region, not only India
-  }
+  })
 
   # Cloud Run cannot start a revision whose secret has no value, so apply.sh
   # fills every secret before this is applied.

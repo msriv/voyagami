@@ -57,7 +57,7 @@ func TestImportBookings(t *testing.T) {
 		res.Candidates[0].Booking.Price == nil || parser.got.Text != "Your flight is confirmed" {
 		t.Errorf("text result: %+v / %+v", res, parser.got)
 	}
-	if rec := call(h, "POST", path, "owner", `{"pdfBase64":"`+pdf+`"}`); rec.Code != 200 || string(parser.got.PDF) != "%PDF-1.4 test" {
+	if rec := call(h, "POST", path, "owner", `{"pdfBase64":"`+pdf+`"}`); rec.Code != 200 || len(parser.got.PDFs) != 1 || string(parser.got.PDFs[0]) != "%PDF-1.4 test" {
 		t.Errorf("pdf: %d %s", rec.Code, rec.Body)
 	}
 	jpeg := base64.StdEncoding.EncodeToString([]byte("\xff\xd8\xff ticket"))
