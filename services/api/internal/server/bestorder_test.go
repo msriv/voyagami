@@ -133,3 +133,24 @@ func TestDayOrderRulesAndErrors(t *testing.T) {
 		t.Errorf("empty day: %d %+v", code, sug)
 	}
 }
+
+// A stop written in without a pin keeps its place and does not count as a trip to 0,0.
+func TestBestOrderWithAStopThatHasNoPin(t *testing.T) {
+	r := newStopRig(t)
+	const day = "2027-02-02"
+	r.addAt(day, "A", 21.00, "")
+	rec := call(r.h, "POST", r.path(""), "owner", `{"date":"`+day+`","place":{"name":"Grandma's","lat":0,"lng":0}}`)
+	var noPin api.Stop
+	_ = json.Unmarshal(rec.Body.Bytes(), &noPin)
+	r.addAt(day, "B", 21.10, "")
+	r.addAt(day, "C", 21.01, "")
+	r.addAt(day, "D", 21.09, "")
+
+	code, sug := r.suggest("owner", day)
+	if code != 200 || len(sug.StopIds) != 5 || sug.StopIds[1] != noPin.Id {
+		t.Fatalf("suggest: %d %+v", code, sug)
+	}
+	if sug.BeforeMin > 180 || sug.AfterMin > sug.BeforeMin {
+		t.Fatalf("minutes make no sense: %+v", sug)
+	}
+}

@@ -12,7 +12,8 @@ type Point struct{ Lat, Lng float64 }
 // Straight estimates travel time from the straight-line distance at a steady
 // speed. It is the stand-in until the directions service is wired in (VOY-128).
 type Straight struct {
-	// Points are the stop coordinates keyed by stop ID.
+	// Points are the stop coordinates keyed by stop ID. The zero Point means we
+	// do not know where a stop is, so going there and back adds no time.
 	Points map[string]Point
 	// KmPerHour is the assumed speed. It must be above zero.
 	KmPerHour float64
@@ -39,7 +40,9 @@ func (s Straight) Matrix(_ context.Context, ids []string) ([][]float64, error) {
 			if !ok {
 				return nil, errors.New("bestorder: no coordinates for stop " + b)
 			}
-			m[i][j] = haversineKm(pa, pb) / s.KmPerHour * 60
+			if pa != (Point{}) && pb != (Point{}) {
+				m[i][j] = haversineKm(pa, pb) / s.KmPerHour * 60
+			}
 		}
 	}
 	return m, nil
