@@ -480,7 +480,7 @@ export const en = {
   storage: {
     title: "Saved on this phone",
     loading: "Checking",
-    used: "Trips and plans kept for offline use: {{size}}",
+    used: "Trips, plans and maps kept for offline use: {{size}}",
     note: "Clearing removes these copies. They download again when you open a trip. Changes waiting to send are kept.",
     clear: "Clear saved copies",
   },
@@ -1442,6 +1442,18 @@ export const en = {
     listHeading: "Places on the map",
     noPins: "None of these places has a map pin yet.",
     pinLabel: "Stop {{n}}, {{name}}, {{day}}",
+    offline: {
+      save: "Save this map",
+      another: "Save another city",
+      saveHint: "It works with no signal once it's on your phone",
+      saving: "Saving, {{percent}}%",
+      use: "Use the saved map",
+      saved: "{{names}}, {{size}} on this phone",
+      noSignal: "You're offline, so this is the map you saved.",
+      none: "We don't have a map to save for this trip's cities yet.",
+      error: "We couldn't save the map. Try again.",
+      credit: "Map data © OpenStreetMap contributors",
+    },
   },
   startTrip: {
     back: "Back to inviting people",

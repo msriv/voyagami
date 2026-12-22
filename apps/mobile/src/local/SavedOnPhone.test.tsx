@@ -19,7 +19,9 @@ it("shows what is kept and clears it without losing changes waiting to send", as
       <SavedOnPhone />
     </ThemeProvider>,
   );
-  expect(await screen.findByText(/Trips and plans kept for offline use: [3-9] kB/i)).toBeTruthy();
+  expect(
+    await screen.findByText(/Trips, plans and maps kept for offline use: [3-9] kB/i),
+  ).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "Clear saved copies" }));
   await waitFor(() => expect(screen.getByText(/offline use: [12] kB/i)).toBeTruthy());
   expect(await localStore().get("trips")).toBeUndefined();
