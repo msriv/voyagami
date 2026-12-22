@@ -49,6 +49,8 @@ A refresh brings in new places, photos and stories, and hides what should not be
 
 Hidden means gone from picks, Ask, Nearby and search. Trips that have it keep it, and it comes back if the source does. When more than a fifth of a city's places (and more than five) seem gone, or Overpass says its answer is not complete, nothing is hidden for being gone and the log says `gone places left alone`: look at why, then run that city again.
 
+The map servers are copies of OpenStreetMap, and one of them has been months behind. A refresh passes over a copy more than a week old, so a closed place does not come back. A new city takes one, because it beats showing nothing.
+
 We only know what OpenStreetMap knows. A cafe that closed and that nobody took off the map stays.
 
 shortcut: four a night is 120 cities a month. Raise the number in the workflow when there are more. GitHub stops schedules in a repository without activity for 60 days.

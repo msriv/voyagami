@@ -60,7 +60,7 @@ type Importer struct {
 	Lookups int
 	// SaveEarly also saves the stories before the photos, which can take ten
 	// minutes when Wikimedia is slow. It is for new cities: a known one would
-	// be without its photos for that long.
+	// be without its photos for that long. It also lets an old map through.
 	SaveEarly bool
 
 	Overpass                     []string
