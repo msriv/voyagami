@@ -47,14 +47,10 @@ func newCityLoader(ctx context.Context, cfg config.Config, logger *slog.Logger, 
 	im := placesimport.New(catalog, bucket, self, logger)
 	im.Lookups, im.SaveEarly = photoLookups, true
 	im.Gemini = &vertex.Client{Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel, HTTP: &http.Client{Timeout: time.Minute}}
-	guide, err := together.Load()
-	if err != nil {
-		return nil, nil, err
-	}
 	return &cityload.Loader{
 		Store: firestorerepo.NewCityLoads(client), Finder: photon, Catalog: catalog, Importer: im,
 		Log: logger, HTTP: &http.Client{}, URL: self, Secret: cfg.JobsSecret,
-	}, server.WithDestinationSuggestions(guide, self, im), nil
+	}, server.WithDestinationSuggestions(together.Shipped{}, self, im), nil
 }
 
 // ownURL is this Cloud Run service's address. It never comes from a request,

@@ -79,9 +79,32 @@ var packed []byte
 
 // Guide answers from the data.
 type Guide struct {
-	places []Node
-	byName map[string][]int // country and folded name to places
-	photos map[string]Photo // by Name
+	places  []Node
+	byName  map[string][]int // country and folded name to places
+	byPlain map[string][]int // the same for titles with brackets, such as "New York (state)"
+	photos  map[string]Photo // by Name
+}
+
+// Shipped answers from the data that comes with the program. It reads it when
+// first asked, which takes a moment that a starting program should not wait for.
+type Shipped struct{}
+
+// With is Guide.With.
+func (Shipped) With(name, country string, lat, lng float64) []Place {
+	g, err := Load()
+	if err != nil {
+		return nil // a test reads the data, so this cannot happen in a build that passed
+	}
+	return g.With(name, country, lat, lng)
+}
+
+// Photo is Guide.Photo.
+func (Shipped) Photo(name string) (Photo, bool) {
+	g, err := Load()
+	if err != nil {
+		return Photo{}, false
+	}
+	return g.Photo(name)
 }
 
 // Load reads the data that comes with the program. It does so once.
@@ -98,9 +121,13 @@ var Load = sync.OnceValues(func() (*Guide, error) {
 })
 
 func newGuide(d Data) *Guide {
-	g := &Guide{places: d.Places, byName: map[string][]int{}, photos: map[string]Photo{}}
+	g := &Guide{places: d.Places, byName: map[string][]int{}, byPlain: map[string][]int{}, photos: map[string]Photo{}}
 	for i, p := range d.Places {
-		for _, n := range append([]string{p.Title, plain(p.Title)}, p.Aliases...) {
+		if short := plain(p.Title); short != p.Title {
+			k := key(short, p.Country)
+			g.byPlain[k] = append(g.byPlain[k], i)
+		}
+		for _, n := range append([]string{p.Title}, p.Aliases...) {
 			if k := key(n, p.Country); !slices.Contains(g.byName[k], i) {
 				g.byName[k] = append(g.byName[k], i)
 			}
@@ -170,25 +197,27 @@ func (g *Guide) With(name, country string, lat, lng float64) []Place {
 func (g *Guide) find(names []string, country string, at bestorder.Point) int {
 	known := at != bestorder.Point{}
 	best, bestKm := -1, float64(sameKm)
-	for _, n := range names {
-		for _, i := range g.byName[key(n, country)] {
-			p := g.places[i]
-			if !known {
-				if best < 0 || p.IsCountry {
-					best = i
+	for _, index := range []map[string][]int{g.byName, g.byPlain} {
+		for _, n := range names {
+			for _, i := range index[key(n, country)] {
+				p := g.places[i]
+				if !known {
+					if best < 0 || p.IsCountry {
+						best = i
+					}
+					continue
 				}
-				continue
+				km := bestorder.DistanceKm(at, bestorder.Point{Lat: p.Lat, Lng: p.Lng})
+				if p.Lat == 0 && p.Lng == 0 {
+					km = sameKm - 1 // a region without a position, when nothing else has the name
+				}
+				if km < bestKm {
+					best, bestKm = i, km
+				}
 			}
-			km := bestorder.DistanceKm(at, bestorder.Point{Lat: p.Lat, Lng: p.Lng})
-			if p.Lat == 0 && p.Lng == 0 {
-				km = sameKm - 1 // a region without a position, when nothing else has the name
+			if best >= 0 {
+				return best
 			}
-			if km < bestKm {
-				best, bestKm = i, km
-			}
-		}
-		if best >= 0 {
-			return best
 		}
 	}
 	bestKm = nearKm
