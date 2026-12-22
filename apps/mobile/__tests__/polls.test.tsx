@@ -37,8 +37,8 @@ const poll = (over: object = {}) => ({
   id: "p1",
   question: "Dinner spot?",
   options: [
-    { id: "a", label: "Bun cha", votes: 1 },
-    { id: "b", label: "Pho", votes: 1 },
+    { id: "a", label: "Bun cha", votes: 1, voterUids: ["u1"] },
+    { id: "b", label: "Pho", votes: 1, voterUids: ["u2"] },
   ],
   multi: false,
   status: "open",
@@ -51,9 +51,31 @@ const poll = (over: object = {}) => ({
 const base = (role = "owner", polls: object[] = [poll()]) => ({
   "GET /v1/trips/t1": () => json(200, trip(role)),
   "GET /v1/trips/t1/polls": () => json(200, { polls }),
+  "GET /v1/me": () => json(200, { id: "u1" }),
+  "GET /v1/trips/t1/members": () =>
+    json(200, {
+      members: ["Asha", "Ben"].map((displayName, i) => ({
+        uid: `u${i + 1}`,
+        role: "editor",
+        status: "active",
+        displayName,
+        avatarSeed: displayName,
+        joinedAt: "2099-01-01T00:00:00Z",
+      })),
+    }),
 });
 
 describe("Polls", () => {
+  it("says who started it, when it closes and who picked what", async () => {
+    mockApi(base("owner", [poll({ closesAt: "2099-11-18T14:00:00Z", createdBy: "u2" })]));
+    await renderRouter(routes, { initialUrl: "/trips/t1/polls" });
+    expect(await screen.findByText("Started by Ben · Open, 2 voted")).toBeTruthy();
+    expect(screen.getByText(/^Closes Nov 18, 9:00/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pho: 1" }).props.accessibilityHint).toBe(
+      "Pho: 1, Ben",
+    );
+  });
+
   it("votes for an option", async () => {
     const calls = mockApi({
       ...base(),
@@ -83,7 +105,7 @@ describe("Polls", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Close poll" }));
     expect(await screen.findByText(/pick the winner/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Bun cha: 1" }));
-    expect(await screen.findByLabelText("Winner, Bun cha: 1")).toBeTruthy();
+    expect(await screen.findByLabelText(/^Winner, Bun cha: 1/)).toBeTruthy();
     expect(calls.filter((c) => c.key === "POST /v1/trips/t1/polls/p1/close").at(-1)?.body).toEqual({
       optionId: "a",
     });

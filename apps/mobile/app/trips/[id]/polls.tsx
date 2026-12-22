@@ -1,3 +1,5 @@
+import { formatDate, formatTime } from "@voyagami/locale";
+import { getLocales } from "expo-localization";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -11,13 +13,16 @@ import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import type { Trip } from "@/trips/summary";
 import {
+  Avatar,
   Button,
   Card,
   Chip,
+  choiceField,
   Fab,
   FAB_SPACE,
   IconButton,
   Input,
+  PickerFields,
   ScreenHeader,
   Sheet,
   Text,
@@ -26,10 +31,14 @@ import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
 type Poll = components["schemas"]["Poll"];
+type Member = components["schemas"]["Member"];
+
+/** Hours a new poll can stay open for. "none" is until someone closes it. */
+const CLOSES = ["none", "3", "24", "72", "168"] as const;
 
 type State =
   | { kind: "loading" }
-  | { kind: "ready"; trip: Trip; polls: Poll[] }
+  | { kind: "ready"; trip: Trip; polls: Poll[]; crew: Member[]; me: string }
   | { kind: "notFound" }
   | { kind: "error" };
 
@@ -47,17 +56,22 @@ export default function PollsScreen() {
   const [question, setQuestion] = useState("");
   const [labels, setLabels] = useState(["", ""]);
   const [multi, setMulti] = useState(false);
+  const [closes, setCloses] = useState<(typeof CLOSES)[number]>("none");
+  const [picking, setPicking] = useState<string | undefined>();
+  const locale = getLocales()[0]?.languageTag ?? "en";
   // The poll that ended in a tie, waiting for someone to pick the winner.
   const [tied, setTied] = useState<string | undefined>();
 
   const load = useCallback(async () => {
     try {
       const path = { params: { path: { tripId: id } } };
-      const [trip, { polls }] = await Promise.all([
+      const [trip, { polls }, { members }, me] = await Promise.all([
         api.unwrap(api.GET("/v1/trips/{tripId}", path)),
         api.unwrap(api.GET("/v1/trips/{tripId}/polls", path)),
+        api.unwrap(api.GET("/v1/trips/{tripId}/members", path)),
+        api.unwrap(api.GET("/v1/me")),
       ]);
-      setState({ kind: "ready", trip, polls });
+      setState({ kind: "ready", trip, polls, crew: members, me: me.id });
     } catch (e) {
       setState(
         e instanceof ApiError && e.code === "not_found" ? { kind: "notFound" } : { kind: "error" },
@@ -99,14 +113,16 @@ export default function PollsScreen() {
     );
   }
 
-  const { trip, polls } = state;
+  const { trip, polls, crew, me } = state;
+  const member = (uid: string) => crew.find((m) => m.uid === uid);
+  const name = (uid: string) => member(uid)?.displayName || t("members.former");
   const canEdit = trip.role !== "viewer";
   const fail = (e: unknown) =>
     setError(t(e instanceof NetworkError ? "polls.errors.offline" : "polls.errors.generic"));
 
   /** Swaps the answered poll into the list. */
   const replace = (poll: Poll) =>
-    setState({ kind: "ready", trip, polls: polls.map((p) => (p.id === poll.id ? poll : p)) });
+    setState({ ...state, polls: polls.map((p) => (p.id === poll.id ? poll : p)) } as State);
 
   async function vote(poll: Poll, optionId: string) {
     const next = !poll.multi
@@ -161,7 +177,14 @@ export default function PollsScreen() {
       await api.unwrap(
         api.POST("/v1/trips/{tripId}/polls", {
           params: { path: { tripId: id } },
-          body: { question: question.trim(), options: options.map((label) => ({ label })), multi },
+          body: {
+            question: question.trim(),
+            options: options.map((label) => ({ label })),
+            multi,
+            ...(closes === "none"
+              ? null
+              : { closesAt: new Date(Date.now() + Number(closes) * 3_600_000).toISOString() }),
+          },
         }),
       );
       track("poll_created", { tripId: id, options: options.length });
@@ -193,54 +216,96 @@ export default function PollsScreen() {
           const closed = p.status === "closed";
           return (
             <Card key={p.id} style={{ gap: 10 }}>
-              <Text variant="bodyStrong">{p.question}</Text>
-              <Text variant="caption">
-                {t(closed ? "polls.closed" : "polls.open", { count: p.voters })}
+              <View
+                style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}
+              >
+                <Text variant="caption" style={{ flexGrow: 1, flexShrink: 1 }}>
+                  {[
+                    p.createdBy === me
+                      ? t("polls.startedByYou")
+                      : t("polls.startedBy", { name: name(p.createdBy) }),
+                    t(closed ? "polls.closed" : "polls.open", { count: p.voters }),
+                  ].join(" · ")}
+                </Text>
+                {!closed && p.closesAt ? (
+                  <View
+                    style={{
+                      maxWidth: "100%",
+                      paddingHorizontal: 12,
+                      paddingVertical: 5,
+                      borderRadius: radius.pill,
+                      backgroundColor: colors.gold,
+                    }}
+                  >
+                    <Text variant="caption" color="ink" style={{ fontWeight: "800" }}>
+                      {t("polls.closesAt", {
+                        date: formatDate(Date.parse(p.closesAt), locale, {
+                          timeZone: trip.timeZone,
+                        }),
+                        time: formatTime(Date.parse(p.closesAt), locale, {
+                          timeZone: trip.timeZone,
+                        }),
+                      })}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text variant="title" heading>
+                {p.question}
               </Text>
               {p.options.map((o) => {
                 const winner = closed && p.result?.optionId === o.id;
                 const text = t("polls.optionVotes", { label: o.label, count: o.votes });
                 const share = p.voters > 0 ? Math.min(1, o.votes / p.voters) : 0;
                 const chosen = closed ? winner : p.myVote.includes(o.id);
+                const faces = o.voterUids ?? [];
+                const spoken = [
+                  winner ? t("polls.winner", { text }) : text,
+                  ...faces.map((uid) => (uid === me ? t("polls.you") : name(uid))),
+                ].join(", ");
                 const row = {
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
+                  gap: 8,
                   minHeight: 48,
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  borderRadius: radius.button,
-                  overflow: "hidden",
+                  padding: 14,
+                  borderRadius: 18,
+                  borderWidth: 2,
+                  borderColor: chosen ? colors.ink : colors.washi,
                   backgroundColor: colors.washi,
                 } as const;
                 const inside = (
                   <>
-                    <View
-                      style={{
-                        position: "absolute",
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: `${share * 100}%`,
-                        backgroundColor: chosen ? colors.gold : colors.matcha,
-                      }}
-                    />
-                    <Text variant={chosen ? "bodyStrong" : "body"} style={{ flex: 1 }}>
-                      {o.label}
-                    </Text>
-                    {chosen ? (
-                      <Icon name={closed ? "crown" : "check"} size={18} color={colors.ink} />
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <Text variant="bodyStrong" style={{ flex: 1 }}>
+                        {o.label}
+                      </Text>
+                      {chosen ? (
+                        <Icon name={closed ? "crown" : "check"} size={18} color={colors.ink} />
+                      ) : null}
+                      <Text variant="title" style={{ fontSize: 19 }}>
+                        {o.votes}
+                      </Text>
+                    </View>
+                    <View style={{ height: 7, borderRadius: 4, backgroundColor: colors.chipOff }}>
+                      <View
+                        style={{
+                          width: `${share * 100}%`,
+                          height: 7,
+                          borderRadius: 4,
+                          backgroundColor: colors.vermilion,
+                        }}
+                      />
+                    </View>
+                    {faces.length > 0 ? (
+                      <View style={{ flexDirection: "row", gap: 4 }}>
+                        {faces.slice(0, 8).map((uid) => (
+                          <Avatar key={uid} seed={member(uid)?.avatarSeed} size={26} />
+                        ))}
+                      </View>
                     ) : null}
-                    <Text variant="bodyStrong">{o.votes}</Text>
                   </>
                 );
                 return closed ? (
-                  <View
-                    key={o.id}
-                    accessible
-                    accessibilityLabel={winner ? t("polls.winner", { text }) : text}
-                    style={row}
-                  >
+                  <View key={o.id} accessible accessibilityLabel={spoken} style={row}>
                     {inside}
                   </View>
                 ) : (
@@ -248,6 +313,7 @@ export default function PollsScreen() {
                     key={o.id}
                     accessibilityRole="button"
                     accessibilityLabel={text}
+                    accessibilityHint={spoken === text ? undefined : spoken}
                     accessibilityState={{ selected: chosen }}
                     onPress={() => (tied === p.id ? void close(p, o.id) : void vote(p, o.id))}
                     style={row}
@@ -313,6 +379,20 @@ export default function PollsScreen() {
               onPress={() => setLabels([...labels, ""])}
             />
           ) : null}
+          <PickerFields
+            open={picking}
+            onOpen={setPicking}
+            fields={[
+              choiceField({
+                key: "closes",
+                label: t("polls.closesLabel"),
+                icon: "clock",
+                options: CLOSES.map((k) => ({ key: k, label: t(`polls.closesIn.${k}`) })),
+                value: closes,
+                onChange: setCloses,
+              }),
+            ]}
+          />
           <Chip label={t("polls.multi")} selected={multi} onPress={() => setMulti(!multi)} />
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">

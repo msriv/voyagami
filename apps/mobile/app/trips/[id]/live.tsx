@@ -13,7 +13,25 @@ import { useTranslation } from "@/i18n";
 import { useConsent } from "@/privacy/Consent";
 import { useTheme } from "@/theme";
 import type { Trip } from "@/trips/summary";
-import { Avatar, Button, Card, Chip, IconButton, Input, ScreenHeader, Sheet, Text } from "@/ui";
+import { type PlaceResult, usePlaceSearch } from "@/places/usePlaceSearch";
+import { kindIcon } from "@/trips/kindIcons";
+import { LiveToday } from "@/trips/LiveToday";
+import { timeIn, todayIn } from "@/trips/money";
+import type { Stop } from "@/trips/stops";
+import {
+  Avatar,
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  ListGroup,
+  ListRow,
+  ScreenHeader,
+  SearchField,
+  Sheet,
+  Text,
+  Tiles,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
 import { track } from "@/analytics/track";
 
@@ -26,6 +44,7 @@ type State =
       kind: "ready";
       trip: Trip;
       locations: Shared[];
+      stops: Stop[];
       meets: Meet[];
       names: Record<string, string>;
       avatars: Record<string, string>;
@@ -48,20 +67,37 @@ export default function LiveScreen() {
   const [busy, setBusy] = useState(false);
   const [proposing, setProposing] = useState(false);
   const [where, setWhere] = useState("");
+  const [spot, setSpot] = useState<PlaceResult | undefined>();
+  const [late, setLate] = useState(false);
+  const [told, setTold] = useState(false);
+  const search = usePlaceSearch(proposing && !spot ? where : "");
 
   const load = useCallback(async () => {
     try {
       const path = { params: { path: { tripId: id } } };
-      const [trip, { locations }, { meetPoints }, { members }, me] = await Promise.all([
+      const [trip, { locations }, { meetPoints }, { members }, me, stops] = await Promise.all([
         api.unwrap(api.GET("/v1/trips/{tripId}", path)),
         api.unwrap(api.GET("/v1/trips/{tripId}/locations", path)),
         api.unwrap(api.GET("/v1/trips/{tripId}/meet-points", path)),
         api.unwrap(api.GET("/v1/trips/{tripId}/members", path)),
         api.unwrap(api.GET("/v1/me")),
+        api.unwrap(api.GET("/v1/trips/{tripId}/stops", path)).then(
+          (r) => r.stops,
+          () => [], // what is next is a bonus here
+        ),
       ]);
       const names = Object.fromEntries(members.map((m) => [m.uid, m.displayName ?? ""]));
       const avatars = Object.fromEntries(members.map((m) => [m.uid, m.avatarSeed]));
-      setState({ kind: "ready", trip, locations, meets: meetPoints, names, avatars, me: me.id });
+      setState({
+        kind: "ready",
+        trip,
+        locations,
+        stops,
+        meets: meetPoints,
+        names,
+        avatars,
+        me: me.id,
+      });
     } catch (e) {
       setState(
         e instanceof ApiError && e.code === "not_found" ? { kind: "notFound" } : { kind: "error" },
@@ -132,7 +168,9 @@ export default function LiveScreen() {
     );
   }
 
-  const { trip, locations, meets, names, avatars, me } = ready;
+  const { trip, locations, meets, stops, names, avatars, me } = ready;
+  const today = todayIn(trip.timeZone);
+  const clock = timeIn(trip.timeZone);
   const canEdit = trip.role !== "viewer";
   const others = locations.filter((l) => l.uid !== me);
 
@@ -188,13 +226,44 @@ export default function LiveScreen() {
       await api.unwrap(
         api.POST("/v1/trips/{tripId}/meet-points", {
           params: { path: { tripId: id } },
-          body: { name, place: { name } },
+          body: {
+            name,
+            place: spot
+              ? {
+                  name,
+                  lat: spot.lat,
+                  lng: spot.lng,
+                  ...(spot.address ? { address: spot.address } : null),
+                }
+              : { name },
+          },
         }),
       );
       track("live_location_started", { tripId: id, mode: "meet_point", durationMin: 0 });
       setProposing(false);
       setWhere("");
+      setSpot(undefined);
       await load();
+    } catch (e) {
+      setError(t(e instanceof NetworkError ? "live.errors.offline" : "live.errors.generic"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Tells the crew in the trip chat. The person picks how late first. */
+  async function sayLate(minutes: number) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.unwrap(
+        api.POST("/v1/trips/{tripId}/comments", {
+          params: { path: { tripId: id } },
+          body: { targetType: "trip", targetId: id, body: t("live.lateMessage", { minutes }) },
+        }),
+      );
+      setLate(false);
+      setTold(true);
     } catch (e) {
       setError(t(e instanceof NetworkError ? "live.errors.offline" : "live.errors.generic"));
     } finally {
@@ -228,6 +297,56 @@ export default function LiveScreen() {
           scene="map"
         />
 
+        <LiveToday
+          trip={trip}
+          stops={stops}
+          today={today}
+          clock={clock}
+          locale={locale}
+          people={locations.map((l) => ({
+            ...l,
+            name: l.uid === me ? t("comments.you") : names[l.uid] || t("members.former"),
+            avatar: avatars[l.uid],
+          }))}
+          meets={meets.filter((m) => m.status === "active")}
+        />
+
+        <Tiles
+          columns={3}
+          tiles={[
+            {
+              key: "late",
+              label: t("live.late"),
+              icon: "hourglass" as const,
+              onPress: () => {
+                setError(undefined);
+                setTold(false);
+                setLate(true);
+              },
+            },
+            ...(canEdit
+              ? [
+                  {
+                    key: "meet",
+                    label: t("live.propose"),
+                    icon: "flag" as const,
+                    onPress: () => {
+                      setError(undefined);
+                      setProposing(true);
+                    },
+                  },
+                  {
+                    key: "expense",
+                    label: t("money.add"),
+                    icon: "wallet" as const,
+                    onPress: () => router.push(`/trips/${id}/add-expense`),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {told ? <Text accessibilityLiveRegion="polite">{t("live.lateSent")}</Text> : null}
+
         <Card style={{ gap: 8 }}>
           <Text variant="bodyStrong">{t(mine ? "live.sharingOn" : "live.shareTitle")}</Text>
           <Text color="muted">
@@ -249,23 +368,9 @@ export default function LiveScreen() {
           ) : null}
         </Card>
 
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Text variant="title" heading style={{ flex: 1 }}>
-            {t("live.meetPoints")}
-          </Text>
-          {canEdit ? (
-            <IconButton
-              accessibilityLabel={t("live.propose")}
-              variant="secondary"
-              onPress={() => {
-                setError(undefined);
-                setProposing(true);
-              }}
-            >
-              <Icon name="plus" color={colors.ink} />
-            </IconButton>
-          ) : null}
-        </View>
+        <Text variant="title" heading>
+          {t("live.meetPoints")}
+        </Text>
         {meets.length === 0 ? <Text color="muted">{t("live.noMeets")}</Text> : null}
         {meets.map((m) => (
           <Card key={m.id} style={{ gap: 8, alignItems: "flex-start" }}>
@@ -288,19 +393,21 @@ export default function LiveScreen() {
           {t("live.crew")}
         </Text>
         {others.length === 0 ? <Text color="muted">{t("live.nobody")}</Text> : null}
-        {others.map((l) => (
-          <Card key={l.uid}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Avatar seed={avatars[l.uid]} />
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">{names[l.uid] || t("members.former")}</Text>
-                <Text color="muted">
-                  {t("live.updated", { time: formatTime(Date.parse(l.updatedAt), locale) })}
-                </Text>
+        {others.length > 0 ? (
+          <Card style={{ gap: 14 }}>
+            {others.map((l) => (
+              <View key={l.uid} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Avatar seed={avatars[l.uid]} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">{names[l.uid] || t("members.former")}</Text>
+                  <Text variant="caption">
+                    {t("live.updated", { time: formatTime(Date.parse(l.updatedAt), locale) })}
+                  </Text>
+                </View>
               </View>
-            </View>
+            ))}
           </Card>
-        ))}
+        ) : null}
       </ScrollView>
 
       <Sheet
@@ -311,7 +418,32 @@ export default function LiveScreen() {
         closeIcon={<Icon name="close" color={colors.ink} />}
       >
         <View style={{ gap: 12, paddingBottom: 12 }}>
-          <Input label={t("live.whereLabel")} value={where} onChangeText={setWhere} />
+          <SearchField
+            label={t("live.whereLabel")}
+            placeholder={t("live.whereHint")}
+            value={where}
+            onChangeText={(text) => {
+              setWhere(text);
+              setSpot(undefined);
+            }}
+          />
+          {spot ? <Text variant="caption">{spot.address}</Text> : null}
+          {search.found.length > 0 ? (
+            <ListGroup>
+              {search.found.slice(0, 5).map((r) => (
+                <ListRow
+                  key={`${r.lat},${r.lng},${r.name}`}
+                  label={r.name}
+                  detail={r.address}
+                  icon={kindIcon(r.category, "pin")}
+                  onPress={() => {
+                    setWhere(r.name);
+                    setSpot(r);
+                  }}
+                />
+              ))}
+            </ListGroup>
+          ) : null}
           {error ? (
             <Text color="vermilion" accessibilityLiveRegion="polite">
               {error}
@@ -323,6 +455,34 @@ export default function LiveScreen() {
             loading={busy}
             onPress={() => void propose()}
           />
+        </View>
+      </Sheet>
+
+      <Sheet
+        visible={late}
+        onClose={() => setLate(false)}
+        title={t("live.late")}
+        closeLabel={t("live.cancel")}
+        closeIcon={<Icon name="close" color={colors.ink} />}
+      >
+        <View style={{ gap: 12, paddingBottom: 12 }}>
+          <Text>{t("live.lateHint")}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {[10, 20, 30, 60].map((minutes) => (
+              <Chip
+                key={minutes}
+                label={t("live.lateBy", { minutes })}
+                selected={false}
+                disabled={busy}
+                onPress={() => void sayLate(minutes)}
+              />
+            ))}
+          </View>
+          {error ? (
+            <Text color="vermilion" accessibilityLiveRegion="polite">
+              {error}
+            </Text>
+          ) : null}
         </View>
       </Sheet>
     </SafeAreaView>
