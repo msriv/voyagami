@@ -137,6 +137,7 @@ func (h *handlers) CreateTrip(ctx context.Context, req api.CreateTripRequestObje
 		return nil, err
 	}
 	h.award(ctx, id.UserID, model.StampCreateTrip)
+	h.loadCities(ctx, id.UserID, created.Destinations)
 	return api.CreateTrip201JSONResponse(tripFrom(created, model.RoleOwner)), nil
 }
 
@@ -210,6 +211,9 @@ func (h *handlers) UpdateTrip(ctx context.Context, req api.UpdateTripRequestObje
 		}
 		return nil, err
 	}
+	if patch.Destinations != nil {
+		h.loadCities(ctx, id.UserID, updated.Destinations)
+	}
 	return api.UpdateTrip200JSONResponse(tripFrom(updated, role)), nil
 }
 
@@ -226,6 +230,9 @@ func destinationsFrom(in []api.Destination) []model.Destination {
 		out[i] = model.Destination{Name: d.Name, CountryCode: d.CountryCode, TimeZone: d.TimeZone}
 		if d.LocalCurrency != nil {
 			out[i].LocalCurrency = *d.LocalCurrency
+		}
+		if d.Lat != nil && d.Lng != nil {
+			out[i].Lat, out[i].Lng = *d.Lat, *d.Lng
 		}
 	}
 	return out
@@ -264,6 +271,10 @@ func tripFrom(t model.Trip, role model.Role) api.Trip {
 		if d.LocalCurrency != "" {
 			c := d.LocalCurrency
 			out.Destinations[i].LocalCurrency = &c
+		}
+		if d.Lat != 0 || d.Lng != 0 {
+			lat, lng := d.Lat, d.Lng
+			out.Destinations[i].Lat, out.Destinations[i].Lng = &lat, &lng
 		}
 	}
 	if b := t.Budget; b != nil {

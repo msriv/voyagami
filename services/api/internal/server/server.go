@@ -53,6 +53,9 @@ func NewHandler(logger *slog.Logger, verifier auth.Verifier, opts ...Option) htt
 	if (h.trialJob != nil || h.deletionJob != nil || h.recapJob != nil) && h.jobsSecret != "" {
 		h.mountJobs(mux)
 	}
+	if h.cityLoader != nil && h.jobsSecret != "" {
+		h.mountCityLoads(mux)
+	}
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
 		BaseRouter:  mux,
 		Middlewares: []api.MiddlewareFunc{requireAuth(logger, verifier)},
@@ -65,6 +68,7 @@ func NewHandler(logger *slog.Logger, verifier auth.Verifier, opts ...Option) htt
 
 // handlers implements the generated api.StrictServerInterface.
 type handlers struct {
+	cityLoader    CityLoader
 	signIn        SignIn
 	profile       Profile
 	trips         TripStore

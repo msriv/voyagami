@@ -157,10 +157,12 @@ func userFromDoc(id string, d userDoc) model.User {
 }
 
 type destinationDoc struct {
-	Name          string `firestore:"name"`
-	CountryCode   string `firestore:"countryCode"`
-	TimeZone      string `firestore:"timeZone"`
-	LocalCurrency string `firestore:"localCurrency,omitempty"`
+	Name          string  `firestore:"name"`
+	CountryCode   string  `firestore:"countryCode"`
+	TimeZone      string  `firestore:"timeZone"`
+	LocalCurrency string  `firestore:"localCurrency,omitempty"`
+	Lat           float64 `firestore:"lat,omitempty"`
+	Lng           float64 `firestore:"lng,omitempty"`
 }
 
 type flexibleDoc struct {

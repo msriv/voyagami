@@ -63,6 +63,7 @@ sessions/{sessionId}
 entitlements/{uid}
 invites/{inviteId}
 places/{placeId}
+cityLoads/{cityId}
 posts/{postId}
 postReports/{postId_uid}
 blocks/{byUid_uid}
@@ -163,21 +164,21 @@ Billing (VOY-189): `POST /v1/billing/revenuecat` applies RevenueCat events. `plu
 
 ### `trips/{tripId}`
 
-| Field                  | Type                                                           | Notes                                                                                                                                                           |
-| ---------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`                | string                                                         |                                                                                                                                                                 |
-| `ownerUid`             | string                                                         | Mirrors the member with role `owner`.                                                                                                                           |
-| `memberUids`           | string[]                                                       | Server-kept mirror for "my trips". Not used for access.                                                                                                         |
-| `destinations`         | `{ name, countryCode, placeRef?, timeZone, localCurrency? }[]` | Bounded (say 10). Local currency and language come from the destination, not the person.                                                                        |
-| `destinationCountries` | string[]                                                       | ISO alpha-2. Whether the trip is domestic or abroad is worked out per viewer from this and `homeRegion`; it is not stored.                                      |
-| `dates`                | `{ start, end }` or `{ flexible: { days, month? } }`           | Calendar dates. A flexible trip is saved as a draft.                                                                                                            |
-| `timeZone`             | string                                                         | IANA zone used to display the trip.                                                                                                                             |
-| `settlementCurrency`   | string                                                         | ISO 4217. One per trip. Default is the organiser's `homeCurrency`; the owner can change it until the first expense, and then only with a server-run conversion. |
-| `budget`               | `{ scope: "perPerson" / "group", amount: Money }?`             | Optional. Without it the screen shows spend only.                                                                                                               |
-| `status`               | `"draft"` / `"planned"` / `"active"` / `"past"`                | `past` trips are the ones unlimited on the free plan.                                                                                                           |
-| `plan`                 | `{ unlocked, source: "plus" / "pass" / null, byUid?, until? }` | **Server.** Whole-trip features unlock for everyone if any member has Plus or the trip has an active pass. The app only reflects this.                          |
-| `usage`                | `{ bestOrderRuns, forwardedBookings, files, photos }`          | **Server.** Counters kept in the same transaction as the create that they count.                                                                                |
-| `endedAt`              | instant?                                                       | Set by the server when the trip ends. Triggers stamps.                                                                                                          |
+| Field                  | Type                                                                       | Notes                                                                                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`                | string                                                                     |                                                                                                                                                                 |
+| `ownerUid`             | string                                                                     | Mirrors the member with role `owner`.                                                                                                                           |
+| `memberUids`           | string[]                                                                   | Server-kept mirror for "my trips". Not used for access.                                                                                                         |
+| `destinations`         | `{ name, countryCode, placeRef?, timeZone, localCurrency?, lat?, lng? }[]` | Bounded (say 10). Local currency and language come from the destination, not the person.                                                                        |
+| `destinationCountries` | string[]                                                                   | ISO alpha-2. Whether the trip is domestic or abroad is worked out per viewer from this and `homeRegion`; it is not stored.                                      |
+| `dates`                | `{ start, end }` or `{ flexible: { days, month? } }`                       | Calendar dates. A flexible trip is saved as a draft.                                                                                                            |
+| `timeZone`             | string                                                                     | IANA zone used to display the trip.                                                                                                                             |
+| `settlementCurrency`   | string                                                                     | ISO 4217. One per trip. Default is the organiser's `homeCurrency`; the owner can change it until the first expense, and then only with a server-run conversion. |
+| `budget`               | `{ scope: "perPerson" / "group", amount: Money }?`                         | Optional. Without it the screen shows spend only.                                                                                                               |
+| `status`               | `"draft"` / `"planned"` / `"active"` / `"past"`                            | `past` trips are the ones unlimited on the free plan.                                                                                                           |
+| `plan`                 | `{ unlocked, source: "plus" / "pass" / null, byUid?, until? }`             | **Server.** Whole-trip features unlock for everyone if any member has Plus or the trip has an active pass. The app only reflects this.                          |
+| `usage`                | `{ bestOrderRuns, forwardedBookings, files, photos }`                      | **Server.** Counters kept in the same transaction as the create that they count.                                                                                |
+| `endedAt`              | instant?                                                                   | Set by the server when the trip ends. Triggers stamps.                                                                                                          |
 
 API (VOY-153): `budget` can be set at create and changed by the owner through `/v1/trips`. `GET /v1/trips/{id}/budget` sums the trip's expenses in the settlement currency, by category, against the budget (per-person budgets times active members). A budget in another currency gives spend only. Per-category targets are not stored yet.
 
@@ -244,6 +245,10 @@ The import also writes `cityId` (which city's run wrote it) and `nameTokens` (th
 The photo that stands for a city on Explore: `{ name, countryCode, photo }`, with `photo` shaped as in `places`. Written by the places import. `GET /v1/destinations` lists them.
 
 Photos are resized copies in the media bucket, 960 px wide under `place-photos/` and 330 px under `place-photos-small/`. How the app asks for them is in [photos.md](photos.md). `GET /v1/photos/{name}` serves them without a token, because they are openly licensed; no other object in the bucket can be read that way.
+
+### `cityLoads/{cityId}`
+
+Which cities were loaded because a trip went there: `{ name, countryCode, lat, lng, status, startedAt, endedAt? }`, with `status` one of `loading`, `ready` and `failed`. The document `today` holds the day's counts for the caps: `{ day, total, people }`, where `people` is keyed by a hash of the day and the user ID, and is overwritten the next day. Server only. See `docs/places-import.md`.
 
 ### `posts/{postId}`, `postReports/{postId}_{uid}` and `blocks/{byUid}_{uid}`
 

@@ -146,8 +146,20 @@ describe("Ask", () => {
     expect(screen.getByText("Write a few words about what you want first.")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Or say it your way"), " Food walk ");
     await press("Deal my cards");
-    expect(await screen.findByText(/We don't have places where this trip goes yet/)).toBeTruthy();
+    expect(await screen.findByText(/We don't have places here yet/)).toBeTruthy();
     expect(calls.at(-1)?.body).toEqual({ prompt: "Food walk", exclude: [] });
+  });
+
+  it("says when a new city's places are on their way", async () => {
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "POST /v1/trips/t1/ask/drafts": () =>
+        json(200, { days: [], remaining: -1, covered: false, loading: true }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/ask" });
+    await fireEvent.changeText(screen.getByLabelText("Or say it your way"), "Food walk");
+    await press("Deal my cards");
+    expect(await screen.findByText(/We're gathering places for this trip right now/)).toBeTruthy();
   });
 
   it("shows the paywall when the monthly limit is used up", async () => {

@@ -54,7 +54,9 @@ export default function AskScreen() {
       const all = d.days.flatMap((day) => day.items.map((item) => ({ ...item, day: day.day })));
       setRemaining(d.remaining);
       if (all.length === 0) {
-        setNote(t(d.covered === false ? "ask.notCovered" : "ask.nothing"));
+        setNote(
+          t(d.loading ? "ask.gathering" : d.covered === false ? "ask.notCovered" : "ask.nothing"),
+        );
         return setStep("ideas");
       }
       all.forEach((f) => seen.current.add(f.placeId));
