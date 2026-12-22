@@ -26,9 +26,16 @@ const stay = { kind: "stay", title: "Old Quarter hotel" };
 
 const paste = async (text = "Your booking is confirmed") => {
   await renderRouter(routes, { initialUrl: "/trips/t1/import-booking" });
-  await fireEvent.changeText(await screen.findByLabelText("Confirmation text"), text);
+  await fireEvent.press(await screen.findByRole("button", { name: /^Paste the text/ }));
+  await fireEvent.changeText(screen.getByLabelText("Confirmation text"), text);
   await fireEvent.press(screen.getByRole("button", { name: "Find bookings" }));
 };
+
+const mockPdf = jest.fn<Promise<unknown>, []>();
+jest.mock("@/bookings/files", () => ({
+  pickTicketPdf: () => mockPdf(),
+  pickTicketPhoto: () => Promise.resolve(undefined),
+}));
 
 describe("Import bookings", () => {
   it("shows what was found and adds only the ticked ones", async () => {
@@ -44,7 +51,7 @@ describe("Import bookings", () => {
     });
     await paste();
     expect(await screen.findByText("VN 123")).toBeTruthy();
-    expect(screen.getAllByText("Check this one")).toHaveLength(1);
+    expect(screen.getAllByText(/^We weren't sure about this one/)).toHaveLength(1);
     await fireEvent.press(screen.getByRole("button", { name: "Include Old Quarter hotel" }));
     await fireEvent.press(screen.getByRole("button", { name: "Add 1 booking" }));
     await waitFor(() =>
@@ -75,7 +82,54 @@ describe("Import bookings", () => {
   it("asks for text first", async () => {
     mockApi({});
     await renderRouter(routes, { initialUrl: "/trips/t1/import-booking" });
-    await fireEvent.press(await screen.findByRole("button", { name: "Find bookings" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Paste the text/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "Find bookings" }));
     expect(await screen.findByText("Paste some text first.")).toBeTruthy();
+  });
+
+  it("reads a PDF, leaves out one that is there already, and lets a reading be corrected", async () => {
+    mockPdf.mockResolvedValueOnce({ pdfBase64: "JVBERg==" });
+    const at = "2099-11-19T03:00:00Z";
+    const calls = mockApi({
+      "GET /v1/trips/t1/bookings": () =>
+        json(200, { bookings: [{ id: "b0", ...stay, startsAt: at }] }),
+      "POST /v1/trips/t1/bookings/import": () =>
+        json(200, {
+          candidates: [
+            { booking: { ...stay, startsAt: at }, confidence: 0.9 },
+            { booking: flight, confidence: 0.4 },
+          ],
+        }),
+      "POST /v1/trips/t1/bookings": () => json(201, { id: "b1", ...flight }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/import-booking" });
+    await fireEvent.press(await screen.findByRole("button", { name: /^Upload a PDF/ }));
+    expect(await screen.findByText(/^Looks like one you already have/)).toBeTruthy();
+    expect(screen.getByText("We couldn't read when it starts.")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Correct VN 123" }));
+    await fireEvent.changeText(screen.getByLabelText("Name"), "VN 124");
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByText(/^We weren't sure/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Add 1 booking" }));
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.key === "POST /v1/trips/t1/bookings").map((c) => c.body),
+      ).toEqual([{ ...flight, title: "VN 124" }]),
+    );
+  });
+
+  it("offers the other ways when a file can't be read, and stays put when none is picked", async () => {
+    mockPdf.mockResolvedValueOnce(undefined).mockResolvedValueOnce({ pdfBase64: "JVBERg==" });
+    const calls = mockApi({
+      "POST /v1/trips/t1/bookings/import": () => json(200, { candidates: [] }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/import-booking" });
+    const pdf = await screen.findByRole("button", { name: /^Upload a PDF/ });
+    await fireEvent.press(pdf);
+    expect(calls.some((c) => c.key.startsWith("POST"))).toBe(false);
+    await fireEvent.press(pdf);
+    expect(await screen.findByText(/^We couldn't read a booking in that one/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Type it in/ })).toBeTruthy();
   });
 });

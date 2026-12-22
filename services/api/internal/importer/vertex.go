@@ -70,11 +70,14 @@ var schema = map[string]any{
 // Parse implements Parser.
 func (v *Vertex) Parse(ctx context.Context, in Input) ([]Candidate, error) {
 	var part map[string]any
+	file := func(mime string, b []byte) map[string]any {
+		return map[string]any{"inlineData": map[string]any{"mimeType": mime, "data": base64.StdEncoding.EncodeToString(b)}}
+	}
 	switch {
 	case len(in.PDF) > 0:
-		part = map[string]any{"inlineData": map[string]any{
-			"mimeType": "application/pdf", "data": base64.StdEncoding.EncodeToString(in.PDF),
-		}}
+		part = file("application/pdf", in.PDF)
+	case len(in.JPEG) > 0:
+		part = file("image/jpeg", in.JPEG)
 	case strings.TrimSpace(in.Text) != "":
 		part = map[string]any{"text": "<document>\n" + in.Text + "\n</document>"}
 	default:

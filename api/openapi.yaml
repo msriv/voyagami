@@ -5158,7 +5158,7 @@ components:
               maxLength: 120
     BookingImportRequest:
       type: object
-      description: Exactly one of text or pdfBase64.
+      description: Exactly one of text, pdfBase64 or jpegBase64.
       properties:
         text:
           type: string
@@ -5166,6 +5166,9 @@ components:
         pdfBase64:
           type: string
           description: A PDF, base64 encoded.
+        jpegBase64:
+          type: string
+          description: A photo or screenshot of a ticket as a JPEG, base64 encoded.
     BookingImportResult:
       type: object
       required: [candidates]

@@ -16,6 +16,13 @@ function offsetMinutes(timeZone: string, at: number): number {
   return Math.round((asUtc - Math.floor(at / 60000) * 60000) / 60000);
 }
 
+/** The wall-clock date and time of an instant in a zone: "YYYY-MM-DD" and "HH:mm". */
+export function utcToZoned(iso: string, timeZone: string): { date: string; time: string } {
+  const at = Date.parse(iso);
+  const wall = new Date(at + offsetMinutes(timeZone, at) * 60000).toISOString();
+  return { date: wall.slice(0, 10), time: wall.slice(11, 16) };
+}
+
 /**
  * The UTC instant (ISO string) of a wall-clock date "YYYY-MM-DD" and time "HH:mm" in a zone.
  * shortcut: a time that does not exist (the hour skipped when clocks go forward) lands an hour off.

@@ -33,11 +33,14 @@ export function usePlanFields() {
     onChange: (day: string) => void;
     /** Lets the day be taken off again. */
     onClear?: () => void;
+    /** False when `days` are not the trip's own, so "Day 2" would be wrong. */
+    numbered?: boolean;
   }): PickerField {
+    const { numbered = true } = o;
     const i = o.value === undefined ? -1 : o.days.indexOf(o.value);
     return {
       key: "day",
-      label: i < 0 ? t("plan.day") : t("plan.dayN", { n: i + 1 }),
+      label: i < 0 || !numbered ? t("plan.day") : t("plan.dayN", { n: i + 1 }),
       icon: "calendar",
       value: i < 0 ? undefined : dateOf(o.days[i] as string),
       empty: t("plan.noDay"),
@@ -46,7 +49,9 @@ export function usePlanFields() {
       picker: (
         <Wheel
           label={t("plan.day")}
-          options={o.days.map((d, n) => t("plan.dayRow", { n: n + 1, date: dateOf(d) }))}
+          options={o.days.map((d, n) =>
+            numbered ? t("plan.dayRow", { n: n + 1, date: dateOf(d) }) : dateOf(d),
+          )}
           index={Math.max(0, i)}
           onChange={(n) => o.onChange(o.days[n] as string)}
         />

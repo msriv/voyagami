@@ -23,6 +23,18 @@ const (
 	msgImportErr = "We couldn't read that right now. Try again, or add the booking by hand."
 )
 
+// importedFile decodes a file of the right size that starts the way its kind does. Nil when it does not.
+func importedFile(encoded, start string) []byte {
+	if base64.StdEncoding.DecodedLen(len(encoded)) > importer.MaxFileBytes+4 {
+		return nil
+	}
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(raw) > importer.MaxFileBytes || !strings.HasPrefix(string(raw), start) {
+		return nil
+	}
+	return raw
+}
+
 // ImportBookings asks the parser what bookings a document holds. Nothing is saved.
 func (h *handlers) ImportBookings(ctx context.Context, req api.ImportBookingsRequestObject) (api.ImportBookingsResponseObject, error) {
 	if h.bookingsOff() || h.importer == nil {
@@ -48,24 +60,29 @@ func (h *handlers) ImportBookings(ctx context.Context, req api.ImportBookingsReq
 	b := req.Body
 	var in importer.Input
 	text := strings.TrimSpace(strOr(b.Text))
-	pdf := strOr(b.PdfBase64)
+	pdf, jpeg := strOr(b.PdfBase64), strOr(b.JpegBase64)
+	sent := 0
+	for _, s := range []string{text, pdf, jpeg} {
+		if s != "" {
+			sent++
+		}
+	}
 	switch {
-	case (text == "") == (pdf == ""):
-		return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "Send either text or a PDF.")}, nil
+	case sent != 1:
+		return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "Send one of text, a PDF or a JPEG.")}, nil
 	case text != "":
 		if utf8.RuneCountInString(text) > importer.MaxTextRunes {
 			return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "That text is too long.")}, nil
 		}
 		in.Text = text
+	case pdf != "":
+		if in.PDF = importedFile(pdf, "%PDF"); in.PDF == nil {
+			return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "That is not a PDF we can read, or it is too big.")}, nil
+		}
 	default:
-		if base64.StdEncoding.DecodedLen(len(pdf)) > importer.MaxPDFBytes+4 {
-			return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "That PDF is too big.")}, nil
+		if in.JPEG = importedFile(jpeg, "\xff\xd8\xff"); in.JPEG == nil {
+			return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "That is not a JPEG we can read, or it is too big.")}, nil
 		}
-		raw, err := base64.StdEncoding.DecodeString(pdf)
-		if err != nil || len(raw) > importer.MaxPDFBytes || !strings.HasPrefix(string(raw), "%PDF") {
-			return api.ImportBookings400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, "That is not a PDF we can read.")}, nil
-		}
-		in.PDF = raw
 	}
 
 	cands, err := h.importer.Parse(ctx, in)

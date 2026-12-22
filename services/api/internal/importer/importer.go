@@ -1,4 +1,4 @@
-// Package importer turns a pasted confirmation or a PDF into candidate
+// Package importer turns a pasted confirmation, a PDF or a photo into candidate
 // bookings. The model call sits behind Parser so tests and dev can swap it.
 package importer
 
@@ -14,17 +14,18 @@ import (
 // Limits on what a caller may send.
 const (
 	MaxTextRunes = 20000
-	MaxPDFBytes  = 4 << 20
+	MaxFileBytes = 4 << 20
 	MaxResults   = 10
 )
 
 // ErrNothingFound means the document held no booking the parser could read.
 var ErrNothingFound = errors.New("importer: no bookings found")
 
-// Input is one document: pasted text or a PDF, never both.
+// Input is one document: pasted text, a PDF or a JPEG.
 type Input struct {
 	Text string
 	PDF  []byte
+	JPEG []byte
 }
 
 // Candidate is one booking the parser found. Confidence runs from 0 to 1.
