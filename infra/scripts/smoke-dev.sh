@@ -30,6 +30,14 @@ for q in reyk bali santorini goa indonesia "new york"; do
     jq -r --arg q "$q" '"trip to \($q): " + ([.destinations[:4][] | "\(.destination.name) (\(.area // "")), \(.destination.timeZone), \(.destination.localCurrency // "?")\(if .severalTimeZones then ", several zones" else "" end)"] | join("; "))'
 done
 
+for q in "Tokyo JP" "Hokkaido JP 43.4 142.9" "Japan JP" "Lisbon PT" "Bengaluru IN" "Thailand TH" "Singapore SG 1.35 103.8"; do
+  read -r name country lat lng <<<"$q"
+  answer="$(want "next places" 200 "$(call GET "/v1/destinations/suggestions?name=$name&countryCode=$country${lat:+&lat=$lat&lng=$lng}")")"
+  jq -r --arg q "$name" '"with \($q): " + ([.suggestions[] | "\(.destination.name)\(if .photo then "" else " (no photo here)" end)"] | join(", "))' <<<"$answer"
+  photo="$(jq -r 'first(.suggestions[].photo | values | .smallUrl) // empty' <<<"$answer")"
+  if [ -n "$photo" ]; then curl -sS --max-time 60 -o /dev/null -w '  first photo: HTTP %{http_code}, %{size_download} bytes, %{time_total} s\n' "$photo"; fi
+done
+
 want "rates" 200 "$(call GET '/v1/rates?from=INR&to=VND')" |
   jq -r '"one rupee: \(.rate.numerator / .rate.denominator * 100) dong, for \(.asOf), read \(.fetchedAt)"'
 

@@ -31,7 +31,7 @@ const takayama = {
   lng: 137.3,
 };
 
-function api(role = "owner") {
+function api(role = "owner", more: Parameters<typeof mockApi>[0] = {}) {
   let trip: object = {
     id: "t1",
     title: "Japan ride",
@@ -55,6 +55,7 @@ function api(role = "owner") {
       trip = { ...trip, ...((await r.clone().json()) as object) };
       return json(200, trip);
     },
+    ...more,
   });
 }
 const press = async (name: string | RegExp) =>
@@ -62,7 +63,45 @@ const press = async (name: string | RegExp) =>
 const sent = (calls: { key: string; body: unknown }[]) =>
   calls.filter((c) => c.key === "PATCH /v1/trips/t1").map((c) => c.body);
 
+const suggest = (name: string, countryCode = "JP") => ({
+  destination: { name, countryCode, timeZone: "Asia/Tokyo", lat: 35, lng: 139 },
+});
+const suggested = () =>
+  screen
+    .getAllByRole("button")
+    .map((b) => String(b.props.accessibilityLabel))
+    .filter((l) => ["Kyoto", "Osaka", "Hakodate", "Hanoi"].includes(l));
+
 describe("Trip places", () => {
+  it("suggests what goes with the places picked, and nothing from other countries", async () => {
+    const lists: Record<string, object[]> = {
+      Tokyo: [suggest("Kyoto"), suggest("Hokkaido"), suggest("Osaka")],
+      Hokkaido: [suggest("Hakodate"), suggest("Kyoto"), suggest("Tokyo")],
+    };
+    api("owner", {
+      "GET /v1/destinations/suggestions": (r) =>
+        json(200, { suggestions: lists[new URL(r.url).searchParams.get("name") ?? ""] ?? [] }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/places" });
+    await press("Hokkaido");
+    await screen.findByRole("button", { name: "Hakodate" });
+    expect(suggested()).toEqual(["Kyoto", "Hakodate", "Osaka"]);
+    expect(screen.getByText(/Wikivoyage/)).toBeTruthy();
+
+    await press("Remove Tokyo");
+    await waitFor(() => expect(suggested()).toEqual(["Hakodate", "Kyoto"]));
+    await press("Remove Hokkaido");
+    expect(suggested()).toContain("Hanoi"); // nothing picked, so the start list is back
+  });
+
+  it("falls back to places in the same country when there is no answer", async () => {
+    api(); // the suggestions route answers 404
+    await renderRouter(routes, { initialUrl: "/trips/t1/places" });
+    await screen.findByRole("button", { name: "Kyoto" });
+    expect(suggested()).toEqual(["Kyoto"]);
+    expect(screen.queryByText(/Wikivoyage/)).toBeNull();
+  });
+
   it("adds a found place from the trip page, and shows it on the way back", async () => {
     const calls = api();
     await renderRouter(routes, { initialUrl: "/trips/t1" });

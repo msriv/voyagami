@@ -131,6 +131,9 @@ type handlers struct {
 	climate       climate.Provider
 	places        places.Searcher
 	destinations  places.DestinationSearcher
+	together      DestinationSuggester
+	copier        PhotoCopier
+	photoBase     string
 
 	plans      *entitlements.Service
 	planSource PlanSource

@@ -1,5 +1,11 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, TextInput } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  TextInput,
+  useWindowDimensions,
+} from "react-native";
 
 import { useTranslation } from "@/i18n";
 import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
@@ -16,6 +22,7 @@ import {
   suggestedDestinations,
   type Destination,
 } from "./destinations";
+import { useNextPlaces } from "./useNextPlaces";
 
 /** `severalTimeZones` marks a country whose `timeZone` is only the one at its middle. */
 export type PickedStop = Destination & { severalTimeZones?: boolean };
@@ -39,15 +46,23 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
   const { t } = useTranslation();
   const { colors, fontFamily, hitArea } = useTheme();
   const cityPhoto = useCityPhotos();
+  const { fontScale } = useWindowDimensions();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState("");
   const { found, status, offline } = useDestinationSearch(query);
 
   const q = query.trim().toLowerCase();
   const picked = (d: Destination) => stops.some((s) => sameDestination(s, d));
-  const suggested = suggestedDestinations.filter((d) => !picked(d));
+  const { next, loading, fromGuide } = useNextPlaces(stops);
+  const row = useRef<ComponentRef<typeof ScrollView>>(null);
+  const suggested = next.map(({ destination, photo }) => ({
+    ...destination,
+    photo: photo ?? cityPhoto([destination]),
+  }));
   // The ones we know show at once, and without a connection.
-  const known = q ? suggested.filter((d) => d.name.toLowerCase().startsWith(q)) : [];
+  const known = q
+    ? suggestedDestinations.filter((d) => !picked(d) && d.name.toLowerCase().startsWith(q))
+    : [];
   const matches = [
     ...known.map((d) => ({ stop: d as PickedStop, area: countryName(d.countryCode) })),
     ...found
@@ -63,6 +78,7 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
   function add(stop: PickedStop) {
     onChange([...stops, stop]);
     setQuery("");
+    row.current?.scrollTo({ x: 0, animated: false }); // the best of the new ones come first
   }
 
   return (
@@ -165,29 +181,40 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
         </>
       ) : (
         <>
-          <Text color="muted">{t("newTrip.destinationHint")}</Text>
+          {suggested.length > 0 || loading ? (
+            <Text color="muted">
+              {t(fromGuide ? "newTrip.nextHint" : "newTrip.destinationHint")}
+            </Text>
+          ) : null}
+          {loading && suggested.length === 0 ? (
+            <ActivityIndicator
+              accessibilityLabel={t("newTrip.nextLoading")}
+              color={colors.indigo}
+            />
+          ) : null}
           <ScrollView
+            ref={row}
             horizontal
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             style={{ marginHorizontal: -20 }}
             contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4, gap: 4 }}
           >
-            {suggested.map((d, i) => (
+            {suggested.map(({ photo, ...d }, i) => (
               <Pressable
-                key={d.name}
+                key={`${d.name}-${d.countryCode}`}
                 accessibilityRole="button"
                 accessibilityLabel={d.name}
                 onPress={() => add(d)}
                 style={({ pressed }) => ({
-                  width: 96,
+                  width: 96 * Math.min(fontScale, 1.5),
                   alignItems: "center",
                   gap: 8,
                   opacity: pressed ? 0.85 : 1,
                 })}
               >
                 <PhotoStamp
-                  photo={cityPhoto([d])}
+                  photo={photo}
                   icon="pin"
                   tint={i % 2 ? colors.gold : colors.matcha}
                   size={92}
@@ -199,9 +226,12 @@ export function StopsField({ stops, onChange, onFocus }: StopsFieldProps) {
               </Pressable>
             ))}
           </ScrollView>
-          <PhotoCredits
-            photos={suggestedDestinations.map((d) => ({ name: d.name, photo: cityPhoto([d]) }))}
-          />
+          {fromGuide && suggested.length > 0 ? (
+            <Text variant="caption" style={{ textAlign: "center" }}>
+              {t("newTrip.nextCredit")}
+            </Text>
+          ) : null}
+          <PhotoCredits photos={suggested} />
         </>
       )}
     </>

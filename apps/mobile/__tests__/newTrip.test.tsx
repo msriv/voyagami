@@ -112,6 +112,8 @@ describe("new trip", () => {
       ...me,
       "GET /v1/destinations/search": () =>
         json(200, { destinations: [match("Reykjavik", "IS", "Atlantic/Reykjavik")] }),
+      "GET /v1/destinations/suggestions": () =>
+        json(200, { suggestions: [match("Nuuk", "GL", "America/Nuuk")] }),
       ...started,
     });
     await renderRouter(routes, { initialUrl: "/trips/new" });
@@ -122,7 +124,7 @@ describe("new trip", () => {
     );
     expect(box.props.value).toBe("");
     expect(screen.getByRole("button", { name: "Remove Reykjavik" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Hanoi" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Nuuk" }));
     expect(screen.getByText("Times on this trip are Reykjavik time.")).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("button", { name: "Flexible" }));
@@ -138,7 +140,7 @@ describe("new trip", () => {
           timeZone: "Atlantic/Reykjavik",
           localCurrency: "ISK",
         },
-        { name: "Hanoi" },
+        { name: "Nuuk" },
       ],
     });
   });
@@ -148,14 +150,16 @@ describe("new trip", () => {
       ...me,
       "GET /v1/destinations/search": () =>
         json(200, { destinations: [match("Indonesia", "ID", "Asia/Makassar", true)] }),
+      "GET /v1/destinations/suggestions": () =>
+        json(200, { suggestions: [match("Malacca", "MY", "Asia/Kuala_Lumpur")] }),
     });
     await renderRouter(routes, { initialUrl: "/trips/new" });
     await fireEvent.changeText(await screen.findByLabelText("Add a stop"), "indo");
     await fireEvent.press(await screen.findByRole("button", { name: "Indonesia, Somewhere" }));
     expect(screen.getByText(/several time zones.*Makassar time/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Hanoi" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Malacca" }));
     expect(screen.queryByText(/several time zones/)).toBeNull();
-    expect(screen.getByText("Times on this trip are Hanoi time.")).toBeTruthy();
+    expect(screen.getByText("Times on this trip are Malacca time.")).toBeTruthy();
   });
 
   it("still offers the places it knows when the search is down, and says when nothing matches", async () => {

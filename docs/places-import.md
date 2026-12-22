@@ -79,6 +79,21 @@ While that goes on, picks, things to do and Ask answer `loading: true` in place 
 
 **The cap:** 10 new cities a day for everyone together and 5 for one person (UTC days, `PerDay` and `PerPerson`). Gemini reads at most 160 articles a city, about USD 0.30 at January 2027 prices, so a day costs USD 3 at most. Raise it before launch. A load that fails rests for 6 hours, and one that dies can be claimed again after an hour. To load a city again, delete its `cityLoads` document.
 
+## Places that go together
+
+New trip and "Where the trip goes" suggest places people visit on the same trip as the ones picked: `GET /v1/destinations/suggestions?name&countryCode&lat&lng`, for one destination at a time. The app mixes the answers for all the stops, leaves out what is picked, and keeps each answer on the phone.
+
+The lists are worked out ahead of time from [Wikivoyage](https://en.wikivoyage.org), the free travel guide (`internal/together`, built by `cmd/together-build`):
+
+- Two places belong together when the same articles speak of both. It counts double when one says to go to the other next, and double for a place its country's article names among the best known. Links about trains and roads do not count.
+- A region or country gives its own places first, by how many articles name them.
+- Only places in the same country are listed. Where that gives fewer than six, as for Singapore, places across the border fill up, near ones first.
+- A place without an article gets the answer of the nearest one within 60 km, else its country's.
+
+It costs nothing to run, and nothing is asked of Wikimedia while somebody waits, except the photo of a suggested place: the first person who sees it makes the API copy it into our bucket (`GET /v1/photos/{name}`). A place whose Wikidata item has no openly licensed JPEG shows a pin.
+
+`internal/together/together.json.gz` is adapted from Wikivoyage and is under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app credits Wikivoyage under the suggestions. To refresh it, run the "Build visited-together lists" workflow, which takes about half an hour, download its file, put it in that place and open a pull request. The lists hardly change, so once or twice a year is enough.
+
 ## Not done
 
 - Foursquare Open Source Places. It moved behind an account and an access token, so it needs one from Mihir.

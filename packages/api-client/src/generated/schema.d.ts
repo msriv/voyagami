@@ -1577,6 +1577,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/destinations/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places people visit on the same trip as a destination
+         * @description Where to go next from a city, the known places in its region, and the
+         *     best known ones in its country, from Wikivoyage. For a country, which has
+         *     no `lat` and `lng`, its cities and other destinations. Places in the
+         *     same country come first; neighbouring countries fill up only when it has
+         *     few. The app must credit Wikivoyage (CC BY-SA 4.0). Any signed-in person
+         *     can ask. The first answer for a destination takes a few seconds, and
+         *     later ones are kept.
+         */
+        get: operations["suggestDestinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/photos/{name}": {
         parameters: {
             query?: never;
@@ -2911,6 +2937,13 @@ export interface components {
              *     the one at its middle, so tell the person.
              */
             severalTimeZones: boolean;
+        };
+        DestinationSuggestionList: {
+            suggestions: components["schemas"]["DestinationSuggestion"][];
+        };
+        DestinationSuggestion: {
+            destination: components["schemas"]["Destination"];
+            photo?: components["schemas"]["CatalogPlacePhoto"];
         };
         /** @description Either `start` and `end`, or `flexible`, never both. */
         TripDates: {
@@ -5951,6 +5984,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DestinationMatchList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    suggestDestinations: {
+        parameters: {
+            query: {
+                name: string;
+                countryCode: string;
+                lat?: number;
+                lng?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 12 places, best first. Empty when nothing is written about it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationSuggestionList"];
                 };
             };
             400: components["responses"]["BadRequest"];
