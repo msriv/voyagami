@@ -36,7 +36,7 @@ var All = []City{
 	{ID: "sapa", Name: "Sapa", Aliases: []string{"Sa Pa"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 22.3364, Lng: 103.8438, Radius: 12000, PhotoOf: "Sa Pa"},
 	{ID: "hue", Name: "Hue", CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 16.4637, Lng: 107.5909, Radius: 10000, PhotoOf: "Imperial City of Huế"},
 	{ID: "da-nang", Name: "Da Nang", Aliases: []string{"Danang"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 16.0600, Lng: 108.2230, Radius: 10000, PhotoOf: "Dragon Bridge (Da Nang)"},
-	{ID: "hoi-an", Name: "Hoi An", Aliases: []string{"Hoian"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 15.8794, Lng: 108.3350, Radius: 6000, PhotoOf: "Hội An"},
+	{ID: "hoi-an", Name: "Hoi An", Aliases: []string{"Hoian"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 15.8794, Lng: 108.3350, Radius: 6000, PhotoOf: "Japanese Bridge"},
 	{ID: "ho-chi-minh-city", Name: "Ho Chi Minh City", Aliases: []string{"Ho Chi Minh", "Saigon", "HCMC"}, CountryCode: "VN", Lang: "vi", TimeZone: "Asia/Ho_Chi_Minh", Lat: 10.7769, Lng: 106.7009, Radius: 7000, PhotoOf: "Ho Chi Minh City Hall"},
 	{ID: "bengaluru", Name: "Bengaluru", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 12.9763, Lng: 77.5929, PhotoOf: "Vidhana Soudha"},
 	{ID: "goa", Name: "Goa", CountryCode: "IN", TimeZone: "Asia/Kolkata", Lat: 15.4989, Lng: 73.8278, PhotoOf: "Palolem Beach"},
