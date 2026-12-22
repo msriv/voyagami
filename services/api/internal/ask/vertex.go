@@ -43,7 +43,7 @@ var schema = map[string]any{
 						"note":     map[string]any{"type": "STRING"},
 						"wildCard": map[string]any{"type": "BOOLEAN"},
 					},
-					"required": []string{"placeId", "note"},
+					"required": []string{"placeId", "note", "wildCard"},
 				},
 			},
 		},
