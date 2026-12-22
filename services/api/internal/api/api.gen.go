@@ -1165,18 +1165,30 @@ type AskDraftDay struct {
 
 // AskDraftItem defines model for AskDraftItem.
 type AskDraftItem struct {
-	Name string `json:"name"`
+	City  *string     `json:"city,omitempty"`
+	Group *PlaceGroup `json:"group,omitempty"`
+	Name  string      `json:"name"`
 
-	// Note Why it fits, one short line.
+	// Note Why it suits this person's request and trip, one short line.
 	Note  *string            `json:"note,omitempty"`
 	Photo *CatalogPlacePhoto `json:"photo,omitempty"`
 
 	// PlaceId A catalogue place id. Add it as a stop of kind catalog.
 	PlaceId string `json:"placeId"`
+
+	// Story A short true story about a place, adapted from one open source. Show the
+	// source and link to it wherever the story is shown.
+	Story *PlaceStory `json:"story,omitempty"`
+
+	// WildCard True on the one place the person would least expect.
+	WildCard *bool `json:"wildCard,omitempty"`
 }
 
 // AskRequest defines model for AskRequest.
 type AskRequest struct {
+	// Exclude Catalogue place ids the person has seen already. Places in the trip are always left out.
+	Exclude *[]string `json:"exclude,omitempty"`
+
 	// Lang BCP 47 language for the notes. Defaults to the person's language.
 	Lang *string `json:"lang,omitempty"`
 
@@ -2160,6 +2172,17 @@ type PlaceSearchResultCategory string
 // PlaceSearchResults defines model for PlaceSearchResults.
 type PlaceSearchResults struct {
 	Results []PlaceSearchResult `json:"results"`
+}
+
+// PlaceStory A short true story about a place, adapted from one open source. Show the
+// source and link to it wherever the story is shown.
+type PlaceStory struct {
+	// Hook The most surprising detail in one line.
+	Hook    string `json:"hook"`
+	Licence string `json:"licence"`
+	Source  string `json:"source"`
+	Text    string `json:"text"`
+	Url     string `json:"url"`
 }
 
 // Poll defines model for Poll.

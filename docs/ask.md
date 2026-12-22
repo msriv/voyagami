@@ -1,16 +1,29 @@
-# Ask drafts
+# Ask
 
-`POST /v1/trips/{tripId}/ask/drafts` turns a request like "slow food trip, two days" into a day-by-day draft. It is a preview: nothing is added to the trip until the person picks items and adds them as stops.
+`POST /v1/trips/{tripId}/ask/drafts` answers a request like "surprise me" or "slow food trip, two days" with 6 to 10 places, spread over the trip's days. The app shows them as a deck of cards to keep or skip. It is a preview: nothing is added to the trip until the person adds what they kept as stops.
+
+Anyone can search a list of sights. What Ask adds is places most people miss, and the reason each one is worth the trip.
 
 ## How it works
 
-1. The server picks up to 120 catalogue places. If the text names a city we cover, it looks there. Otherwise it looks within 15 km of each area the trip goes to: where its stops are, and its destinations (a destination such as "Vietnam" stands for every city we cover there). Stops are never averaged. Each area gives an even mix of things to see, eat, do, buy and drink, the best described first. Stays are left out.
-2. It sends those places and the person's text to Gemini on Vertex, through the API's own service account.
-3. The reply is cleaned (`ask.Clean`): only places we offered are kept, each at most once, with notes cut to 140 characters and days limited to 1 to 14. Names come from the catalogue, never from the model.
+1. The server picks the places the model may use. If the text names a city we cover, it looks there. Otherwise it looks within 15 km of each area the trip goes to: where its stops are, and its destinations (a destination such as "Vietnam" stands for every city we cover there). Stops are never averaged.
+   - Up to 90 places with a **story** (see [places-import.md](places-import.md#stories)), the most unusual first, then those with a photo. How many Wikipedias write about a place counts against it, because that is what famous means.
+   - Up to 40 places without one, an even mix of food, shops, bars, activities and sights. We know little more than their names, so they are for requests about food, drink and shopping.
+   - Stays, places already in the trip and the IDs in `exclude` (the cards the person has seen) are left out.
+2. It sends those places, how long the trip is, which city it is in on the days that have stops, and the person's text to Gemini on Vertex, through the API's own service account.
+3. The reply is cleaned (`ask.Clean`): only places we offered are kept, each at most once, 10 in all, on days the trip has. One place is the **wild card**, the one the person would least expect.
 
 When we hold no places where the trip goes, the answer is an empty draft with `covered: false`, and the model is not called.
 
-Nothing is invented. A place the model made up is dropped.
+## What is true and what is written
+
+| Field   | Where it comes from                                                                                                                                                                            |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`  | The catalogue, never the model                                                                                                                                                                 |
+| `story` | Told from one Wikipedia article at import time, and checked against it. It comes with the article's link and licence, which the app must show                                                  |
+| `note`  | Written by the model for this request: why it suits you. It is cut to 160 characters, and dropped when it holds a number that is in neither the story nor the request. It is not a fact source |
+
+A place without a story shows no story. We say less instead of inventing one.
 
 ## Safety
 
@@ -19,13 +32,17 @@ Nothing is invented. A place the model made up is dropped.
 
 ## Limits
 
-- Editor or owner role. Counted per person per month through the entitlements service (feature `askDrafts`): Free 3, Plus fair use. A refused call answers 403 `limit_reached` with the feature before the model is called.
+- Editor or owner role. Counted per person per month through the entitlements service (feature `askDrafts`): Free 3, Plus fair use. A refused call answers 403 `limit_reached` with the feature before the model is called. Asking for more cards is another draft.
 - A draft is counted only when it returns at least one item. A model failure answers 503 and costs nothing.
 - `remaining` in the answer is drafts left this month, or -1 for no cap.
 
 ## Setup
 
 Uses the same `VERTEX_LOCATION`, `GCP_PROJECT` and `VERTEX_MODEL` as booking import (see `infra/README.md`). Without them the route answers 503.
+
+## Try it
+
+GitHub, Actions, **Smoke test (dev)** asks dev five things and prints every card. Read them: would a traveller be delighted, or is it a list of famous sights again?
 
 ## Not done
 

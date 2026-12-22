@@ -38,13 +38,14 @@ func (f *fakeAskCount) AddAskDraft(context.Context, string, time.Time) (int, err
 
 func TestAskDraft(t *testing.T) {
 	cat := &fakeCatalog{places: []model.NearbyPlace{
-		{CatalogPlace: model.CatalogPlace{ID: "p1", Name: map[string]string{"en": "Old Quarter"}, Group: model.GroupSee}, Distance: 10},
+		{CatalogPlace: model.CatalogPlace{ID: "p1", CityID: "hanoi", Name: map[string]string{"en": "Old Quarter"}, Group: model.GroupSee,
+			Story: &model.PlaceStory{Hook: "Streets named after what they sold", Text: "One for silk, one for tin.", Unusual: 3, Source: "Wikipedia", URL: "https://en.wikipedia.org/wiki/Old_Quarter", Licence: "CC BY-SA 4.0"}}, Distance: 10},
 		{CatalogPlace: model.CatalogPlace{ID: "p2", Name: map[string]string{"en": "Bun cha"}, Group: model.GroupEat}, Distance: 20},
 	}}
 	dr := &fakeDrafter{days: []ask.Day{
-		{Day: 1, Items: []ask.Item{{PlaceID: "p1", Note: "Walkable"}, {PlaceID: "invented", Note: "x"}}},
+		{Day: 1, Items: []ask.Item{{PlaceID: "p1", Note: "Walkable", WildCard: true}, {PlaceID: "invented", Note: "x"}}},
 		{Day: 2, Items: []ask.Item{{PlaceID: "p2"}, {PlaceID: "p1"}}},
-		{Day: 99, Items: []ask.Item{{PlaceID: "p2"}}},
+		{Day: 0, Items: []ask.Item{{PlaceID: "p2"}}},
 	}}
 	count := &fakeAskCount{n: 2}
 	v := tokenVerifier{"owner": "u-owner", "viewer": "u-viewer", "other": "u-other"}
@@ -67,6 +68,13 @@ func TestAskDraft(t *testing.T) {
 	if len(d.Days) != 2 || len(d.Days[0].Items) != 1 || d.Days[0].Items[0].Name != "Old Quarter" || d.Days[0].Items[0].Note == nil ||
 		len(d.Days[1].Items) != 1 || d.Days[1].Items[0].PlaceId != "p2" {
 		t.Errorf("draft %+v (invented, repeated and out-of-range items must go)", d)
+	}
+	first := d.Days[0].Items[0]
+	if first.Story == nil || first.Story.Url == "" || first.Story.Hook == "" || first.City == nil || *first.City != "Hanoi" || first.WildCard == nil || !*first.WildCard {
+		t.Errorf("story %+v (it must come with its source)", first)
+	}
+	if second := d.Days[1].Items[0]; second.Story != nil || second.City != nil {
+		t.Errorf("nothing to tell about p2: %+v", second)
 	}
 	if d.Remaining == nil || *d.Remaining != 0 {
 		t.Errorf("remaining %v, want 0 (2 used + this one of 3)", d.Remaining)
@@ -138,9 +146,15 @@ func TestAskCoversEveryCityOfTheTrip(t *testing.T) {
 		}
 		return model.NearbyPlace{CatalogPlace: p}
 	}
+	told := func(id, city string, unusual, articles int) model.NearbyPlace {
+		p := at(id, city, model.GroupSee, true)
+		p.Articles, p.Story = articles, &model.PlaceStory{Hook: "Hook", Text: "Text", Unusual: unusual}
+		return p
+	}
 	cat := &cityCatalog{fakeCatalog{places: []model.NearbyPlace{
 		at("hanoi-plain", "hanoi", model.GroupSee, false), at("hanoi-photo", "hanoi", model.GroupSee, true), at("hanoi-eat", "hanoi", model.GroupEat, false),
 		at("hanoi-hotel", "hanoi", model.GroupStay, true), at("hoian-eat", "hoi-an", model.GroupEat, false),
+		told("hanoi-famous", "hanoi", 1, 60), told("hanoi-odd", "hanoi", 4, 2), told("hoian-odd", "hoi-an", 3, 0),
 	}}}
 	dr := &fakeDrafter{}
 	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner"}, WithTrips(newFakeTrips()),
@@ -168,13 +182,16 @@ func TestAskCoversEveryCityOfTheTrip(t *testing.T) {
 	}
 
 	vietnam := trip("Vietnam", "VN")
-	if got := offered(vietnam, "food walk"); got != "hanoi-photo hoian-eat hanoi-eat hanoi-plain" {
-		t.Errorf("whole country: %q (photos first, cities and groups mixed, no hotels)", got)
+	if got := offered(vietnam, "food walk"); got != "hanoi-odd hoian-odd hanoi-famous hanoi-eat hoian-eat hanoi-photo hanoi-plain" {
+		t.Errorf("whole country: %q (stories first, odd before famous, cities and groups mixed, no hotels)", got)
 	}
-	if dr.got.Places[0].City != "Hanoi" {
-		t.Errorf("city %q", dr.got.Places[0].City)
+	if p := dr.got.Places; p[0].City != "Hanoi" || p[0].Story != "Hook. Text" || p[0].Unusual != 4 || p[0].Famous || !p[2].Famous {
+		t.Errorf("place %+v", p)
 	}
-	if got := offered(vietnam, "a food walk in Hội An, please"); got != "hoian-eat" {
+	if dr.got.Days != 5 || len(dr.got.Cities) != 0 {
+		t.Errorf("trip: %d days, %v", dr.got.Days, dr.got.Cities)
+	}
+	if got := offered(vietnam, "a food walk in Hội An, please"); got != "hoian-odd hoian-eat" {
 		t.Errorf("city in the text: %q", got)
 	}
 
@@ -183,6 +200,19 @@ func TestAskCoversEveryCityOfTheTrip(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &d)
 	if rec.Code != 200 || d.Covered == nil || *d.Covered {
 		t.Errorf("a city we do not cover: %d %s", rec.Code, rec.Body)
+	}
+
+	// Places in the trip or seen before are not offered again.
+	call(h, "POST", "/v1/trips/"+vietnam+"/stops", "owner", `{"date":"2027-02-03","place":{"placeId":"hoian-odd","name":"Odd","lat":15.88,"lng":108.33}}`)
+	rec = call(h, "POST", "/v1/trips/"+vietnam+"/ask/drafts", "owner", `{"prompt":"Hoi An","exclude":["hoian-eat"]}`)
+	d = api.AskDraft{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &d)
+	if rec.Code != 200 || len(d.Days) != 0 || d.Covered == nil || !*d.Covered {
+		t.Errorf("all seen: %d %s (still a city we cover)", rec.Code, rec.Body)
+	}
+	offered(vietnam, "anything")
+	if dr.got.Cities[3] != "Hoi An" {
+		t.Errorf("where the trip is: %v", dr.got.Cities)
 	}
 
 	// Stops far apart: each area counts, not their midpoint.

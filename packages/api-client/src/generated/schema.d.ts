@@ -2388,14 +2388,34 @@ export interface components {
             prompt: string;
             /** @description BCP 47 language for the notes. Defaults to the person's language. */
             lang?: string;
+            /** @description Catalogue place ids the person has seen already. Places in the trip are always left out. */
+            exclude?: string[];
+        };
+        /**
+         * @description A short true story about a place, adapted from one open source. Show the
+         *     source and link to it wherever the story is shown.
+         */
+        PlaceStory: {
+            /** @description The most surprising detail in one line. */
+            hook: string;
+            text: string;
+            source: string;
+            /** Format: uri */
+            url: string;
+            licence: string;
         };
         AskDraftItem: {
             /** @description A catalogue place id. Add it as a stop of kind catalog. */
             placeId: string;
             name: string;
-            /** @description Why it fits, one short line. */
+            /** @description Why it suits this person's request and trip, one short line. */
             note?: string;
             photo?: components["schemas"]["CatalogPlacePhoto"];
+            city?: string;
+            group?: components["schemas"]["PlaceGroup"];
+            story?: components["schemas"]["PlaceStory"];
+            /** @description True on the one place the person would least expect. */
+            wildCard?: boolean;
         };
         AskDraftDay: {
             /** @description Day 1, 2, ... of the draft. The app maps it onto the trip's dates. */

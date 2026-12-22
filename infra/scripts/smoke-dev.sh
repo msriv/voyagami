@@ -35,7 +35,10 @@ for group in see eat do; do
   want "picks: $group" 200 "$(call GET "/v1/trips/$trip/recommendations?category=$group")" |
     jq -r --arg g "$group" '"picks, \($g): \(.items | length), \([.items[] | select(.place.photos | length > 0)] | length) with a photo"'
 done
-for prompt in "Food walk" "Two days in Hoi An, history and good coffee"; do
-  want "ask: $prompt" 200 "$(call POST "/v1/trips/$trip/ask/drafts" "{\"prompt\":\"$prompt\"}")" |
-    jq -r --arg p "$prompt" '"ask: \($p)", (.days[] | "  day \(.day): " + ([.items[].name] | join(", "))), if (.days | length) == 0 then error("empty draft") else empty end'
+# Read these with a critical eye: would a traveller be delighted, or is it a list of famous sights?
+seen='[]'
+for prompt in "Surprise me with places most visitors walk straight past" "Food walk" "Two days in Hoi An, history and good coffee" "Rainy day in Hanoi, nothing outdoors" "Surprise me with places most visitors walk straight past"; do
+  answer="$(want "ask: $prompt" 200 "$(call POST "/v1/trips/$trip/ask/drafts" "$(jq -nc --arg p "$prompt" --argjson x "$seen" '{prompt: $p, exclude: $x}')")")"
+  jq -r --arg p "$prompt" '"ask: \($p)", (.days[] | "  day \(.day)", (.items[] | "    \(if .wildCard then "WILD " else "" end)\(.name), \(.city // "?"), \(.group // "?")\(if .photo then ", photo" else "" end)", (.story // empty | "      # \(.hook)", "      \(.text) [\(.url)]"), "      > \(.note // "")")), if (.days | length) == 0 then error("empty draft") else empty end' <<<"$answer"
+  seen="$(jq -c --argjson x "$seen" '$x + [.days[].items[].placeId]' <<<"$answer")"
 done
