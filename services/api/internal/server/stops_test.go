@@ -249,6 +249,19 @@ func TestStopsFieldsDeleteAndErrors(t *testing.T) {
 	}
 }
 
+func TestStopsSayTheirCountry(t *testing.T) {
+	r := newStopRig(t)
+	const day = "2027-02-02"
+	if code, s := r.add("owner", day, "Hoan Kiem Lake", ""); code != 201 || s.Place.CountryCode == nil || *s.Place.CountryCode != "VN" {
+		t.Errorf("a pin in Hanoi: %d %+v", code, s.Place)
+	}
+	var s api.Stop
+	rec := call(r.h, "POST", r.path(""), "owner", `{"date":"`+day+`","place":{"name":"Dinner somewhere","lat":0,"lng":0,"countryCode":"FR"}}`)
+	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil || rec.Code != 201 || s.Place.CountryCode != nil {
+		t.Errorf("without a pin, and never from the caller: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestStopsOffAnswers503(t *testing.T) {
 	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner"}, WithTrips(newFakeTrips()))
 	if got := call(h, "GET", "/v1/trips/t/stops", "owner", "").Code; got != 503 {
