@@ -23,6 +23,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/otp"
 	"github.com/msriv/voyagami/services/api/internal/places"
 	"github.com/msriv/voyagami/services/api/internal/rates"
+	"github.com/msriv/voyagami/services/api/internal/receipt"
 	"github.com/msriv/voyagami/services/api/internal/repo/firestorerepo"
 	"github.com/msriv/voyagami/services/api/internal/server"
 	"github.com/msriv/voyagami/services/api/internal/signin"
@@ -172,7 +173,9 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	if cfg.VertexLocation != "" && cfg.GCPProject != "" {
 		deps.options = append(deps.options, server.WithAsk(ask.Vertex{Client: &vertex.Client{
 			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel, HTTP: &http.Client{Timeout: 40 * time.Second},
-		}}, firestorerepo.NewEntitlements(client)))
+		}}, firestorerepo.NewEntitlements(client)), server.WithReceipts(receipt.Gemini{Client: &vertex.Client{
+			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel, HTTP: &http.Client{Timeout: 40 * time.Second},
+		}}))
 	}
 	photon := places.Photon{URL: cfg.PhotonURL}
 	deps.options = append(deps.options, server.WithPlaces(places.OwnFirst{Own: firestorerepo.NewCatalog(client), Rest: photon}), server.WithDestinationSearch(photon))

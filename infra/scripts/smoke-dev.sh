@@ -52,6 +52,10 @@ dates "without dates" '{"flexible":{"days":5}}' 2027-02-09
 dates "with dates again" '{"start":"2027-02-01","end":"2027-02-05"}' 2027-02-02
 want "take the stop off" 204 "$(call DELETE "/v1/trips/$trip/stops/$plan")" >/dev/null
 
+# A made-up receipt: 480,000 dong with a service charge, a discount and the cash handed over on it.
+want "scan a receipt" 200 "$(jq -nc --rawfile p <(base64 -w0 "$(dirname "$0")/smoke-receipt.jpg") '{jpegBase64: $p}' | curl -sS --max-time 60 -w '\n%{http_code}' -X POST "$API/v1/trips/$trip/expenses/receipt" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d @-)" |
+  jq -r '.receipt | "receipt: \(.merchant), \(.date), \(.category), \(.total.amountMinor) \(.total.currency)", (.items[] | "  \(.name): \(.amountMinor)"), if .total == {amountMinor: 480000, currency: "VND"} and .date == "2027-02-02" and (.items | length) == 3 then empty else error("the receipt was read wrong") end'
+
 for group in see eat do; do
   want "picks: $group" 200 "$(call GET "/v1/trips/$trip/recommendations?category=$group")" |
     jq -r --arg g "$group" '"picks, \($g): \(.items | length), \([.items[] | select(.place.photos | length > 0)] | length) with a photo"'
