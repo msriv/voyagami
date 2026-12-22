@@ -142,31 +142,56 @@ export default function SettleScreen() {
         ) : (
           <View style={{ gap: 12 }}>
             <Text variant="bodyStrong">{t("settle.toPay")}</Text>
-            {balances.transfers.map((x) => {
-              const key = `${x.fromUid}>${x.toUid}`;
-              const mine = x.fromUid === me || x.toUid === me;
-              return (
-                <Card key={key} style={{ gap: 12 }}>
-                  <Text>
-                    {t("settle.transfer", {
-                      from: who(x.fromUid),
-                      to: who(x.toUid),
-                      amount: money(x.amountMinor),
-                    })}
-                  </Text>
-                  <RateEstimate minor={x.amountMinor} quote={homeRate} />
-                  {mine ? (
-                    <Button
-                      label={t("settle.markPaid")}
-                      icon="check"
-                      fullWidth
-                      loading={busy === key}
-                      onPress={() => void markPaid(x.fromUid, x.toUid, x.amountMinor)}
-                    />
-                  ) : null}
-                </Card>
-              );
-            })}
+            <Card style={{ gap: 0, paddingVertical: 6 }}>
+              {balances.transfers.map((x, i) => {
+                const key = `${x.fromUid}>${x.toUid}`;
+                const mine = x.fromUid === me || x.toUid === me;
+                return (
+                  <View
+                    key={key}
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 12,
+                      paddingVertical: 12,
+                      borderTopWidth: i > 0 ? 1 : 0,
+                      borderTopColor: colors.line,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row" }}>
+                      <Avatar seed={avatars[x.fromUid]} size={32} />
+                      <View style={{ marginLeft: -10 }}>
+                        <Avatar seed={avatars[x.toUid]} size={32} ring={colors.white} />
+                      </View>
+                    </View>
+                    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96 }}>
+                      <Text variant="caption">
+                        {t("settle.pays", { from: who(x.fromUid), to: who(x.toUid) })}
+                      </Text>
+                      <Text variant="title">{money(x.amountMinor)}</Text>
+                      <RateEstimate minor={x.amountMinor} quote={homeRate} />
+                    </View>
+                    {mine ? (
+                      <Button
+                        label={t("settle.markPaid")}
+                        accessibilityLabel={t("settle.markPaidLabel", {
+                          transfer: t("settle.transfer", {
+                            from: who(x.fromUid),
+                            to: who(x.toUid),
+                            amount: money(x.amountMinor),
+                          }),
+                        })}
+                        variant="secondary"
+                        style={{ paddingHorizontal: 14 }}
+                        loading={busy === key}
+                        onPress={() => void markPaid(x.fromUid, x.toUid, x.amountMinor)}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })}
+            </Card>
             {homeRate ? (
               <View style={{ gap: 4 }}>
                 <RateLine quote={homeRate} to={home} />

@@ -57,7 +57,7 @@ export function PickerFields({ fields, open, onOpen }: PickerFieldsProps) {
               }}
               style={{
                 flexGrow: 1,
-                flexBasis: large ? "100%" : "50%",
+                flexBasis: large ? "100%" : "44%",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,

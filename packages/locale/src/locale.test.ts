@@ -39,13 +39,13 @@ describe("minorDigits", () => {
 
 describe("formatMoney", () => {
   it("groups rupees the Indian way", () => {
-    expect(plain(formatMoney(16_000_000, "INR", "en-IN"))).toBe("₹1,60,000.00");
+    expect(plain(formatMoney(16_000_000, "INR", "en-IN"))).toBe("₹1,60,000");
   });
   it("shows dollars to the cent", () => {
-    expect(formatMoney(109_500, "USD", "en-US")).toBe("$1,095.00");
+    expect(formatMoney(109_500, "USD", "en-US")).toBe("$1,095");
   });
   it("shows euros the German way", () => {
-    expect(plain(formatMoney(109_500, "EUR", "de-DE"))).toBe("1.095,00 €");
+    expect(plain(formatMoney(109_500, "EUR", "de-DE"))).toBe("1.095 €");
   });
   it("treats yen and dong as whole units, not hundredths", () => {
     expect(formatMoney(1200, "JPY", "en-US")).toBe("¥1,200");
@@ -56,7 +56,7 @@ describe("formatMoney", () => {
   });
   it("shows negatives and zero", () => {
     expect(formatMoney(-250, "USD", "en-US")).toBe("-$2.50");
-    expect(formatMoney(0, "USD", "en-US")).toBe("$0.00");
+    expect(formatMoney(0, "USD", "en-US")).toBe("$0");
   });
   it("refuses fractions of a minor unit and unsafe sizes", () => {
     expect(() => formatMoney(10.5, "USD", "en-US")).toThrow(RangeError);

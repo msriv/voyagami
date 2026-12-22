@@ -82,3 +82,22 @@ export function readableRate(r: RateRatio, from: string, to: string) {
 export function convertMinor(minor: number, r: RateRatio): number {
   return Math.round((minor * r.numerator) / r.denominator);
 }
+
+/**
+ * Splits whole minor units by weight, the way the server does: everyone gets the whole part of their
+ * share, and what is left goes one each to the biggest fractions, then by ID. It always adds up.
+ */
+export function shareOut(
+  total: number,
+  parts: { uid: string; weight: number }[],
+): Record<string, number> {
+  const sum = parts.reduce((n, p) => n + p.weight, 0);
+  if (sum <= 0) return {};
+  const rows = parts.map(({ uid, weight }) => {
+    const whole = Math.floor((total * weight) / sum);
+    return { uid, whole, rest: total * weight - whole * sum };
+  });
+  const spare = total - rows.reduce((n, r) => n + r.whole, 0);
+  rows.sort((a, b) => b.rest - a.rest || (a.uid < b.uid ? -1 : 1));
+  return Object.fromEntries(rows.map((r, i) => [r.uid, r.whole + (i < spare ? 1 : 0)]));
+}

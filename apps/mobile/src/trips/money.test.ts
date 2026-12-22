@@ -5,6 +5,7 @@ import {
   parseAmount,
   rateFromMajor,
   rateToMajor,
+  shareOut,
   todayIn,
   type RateRatio,
 } from "./money";
@@ -64,5 +65,22 @@ describe("rates", () => {
       otherMinor: 282,
     });
     expect(readableRate({ numerator: 1, denominator: 1 }, "USD", "EUR").one).toBe("USD");
+  });
+});
+
+describe("shareOut", () => {
+  const each = (total: number, ...weights: number[]) =>
+    shareOut(
+      total,
+      weights.map((weight, i) => ({ uid: "abc"[i] as string, weight })),
+    );
+  it("always adds up, with the spare units to the biggest fractions and then by ID", () => {
+    expect(each(100, 1, 1, 1)).toEqual({ a: 34, b: 33, c: 33 });
+    expect(each(200, 1, 1, 1)).toEqual({ a: 67, b: 67, c: 66 });
+    expect(each(100, 1, 2)).toEqual({ a: 33, b: 67 });
+  });
+  it("gives nothing to someone with no share", () => {
+    expect(each(100, 0, 1)).toEqual({ a: 0, b: 100 });
+    expect(each(100, 0, 0)).toEqual({});
   });
 });

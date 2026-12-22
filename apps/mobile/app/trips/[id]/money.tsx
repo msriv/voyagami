@@ -12,11 +12,13 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
-import { LiveRate, RateEstimate, rateSides } from "@/trips/LiveRate";
+import { LiveRate, rateSides } from "@/trips/LiveRate";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { isoToDate } from "@/trips/dates";
 import { kindIcon } from "@/trips/kindIcons";
 import { parseAmount } from "@/trips/money";
+import { Owes } from "@/trips/Owes";
+import { SpentCard } from "@/trips/SpentCard";
 import type { Trip } from "@/trips/summary";
 import { useRate } from "@/trips/useRate";
 import {
@@ -48,6 +50,9 @@ type State =
       budget: Budget;
       me: string;
       names: Record<string, string>;
+      // Missing from a copy kept by an older app.
+      crew?: components["schemas"]["Member"][];
+      balances?: components["schemas"]["Balances"] | undefined;
     }
   | { kind: "notFound" }
   | { kind: "error" };
@@ -79,7 +84,7 @@ export default function MoneyScreen() {
       await localFirst(
         `expenses:${id}`,
         async () => {
-          const [trip, { expenses }, budget, me, { members }] = await Promise.all([
+          const [trip, { expenses }, budget, me, { members }, balances] = await Promise.all([
             api.unwrap(api.GET("/v1/trips/{tripId}", { params: { path: { tripId: id } } })),
             api.unwrap(
               api.GET("/v1/trips/{tripId}/expenses", { params: { path: { tripId: id } } }),
@@ -87,9 +92,13 @@ export default function MoneyScreen() {
             api.unwrap(api.GET("/v1/trips/{tripId}/budget", { params: { path: { tripId: id } } })),
             api.unwrap(api.GET("/v1/me")),
             api.unwrap(api.GET("/v1/trips/{tripId}/members", { params: { path: { tripId: id } } })),
+            // Settle up has its own page and says there what went wrong.
+            api
+              .unwrap(api.GET("/v1/trips/{tripId}/balances", { params: { path: { tripId: id } } }))
+              .catch(() => undefined),
           ]);
           const names = Object.fromEntries(members.map((m) => [m.uid, m.displayName ?? ""]));
-          return { trip, expenses, budget, me: me.id, names };
+          return { trip, expenses, budget, me: me.id, names, crew: members, balances };
         },
         (d) => setState({ kind: "ready", ...d }),
       );
@@ -135,10 +144,10 @@ export default function MoneyScreen() {
     );
   }
 
-  const { trip, expenses, budget, me, names } = state;
+  const ready = state;
+  const { trip, expenses, budget, me, names, crew, balances } = state;
   const currency = trip.settlementCurrency;
   const canEdit = trip.role !== "viewer";
-  const total = budget.spentMinor;
   // Everything this trip touches: where it goes, what was paid in, and the person's own currency.
   const others = [
     ...new Set([
@@ -159,17 +168,9 @@ export default function MoneyScreen() {
           params: { path: { tripId: id, expenseId: expense.id } },
         }),
       );
-      setState({
-        kind: "ready",
-        trip,
-        me,
-        names,
-        budget: await api.unwrap(
-          api.GET("/v1/trips/{tripId}/budget", { params: { path: { tripId: id } } }),
-        ),
-        expenses: expenses.filter((x) => x.id !== expense.id),
-      });
+      setState({ ...ready, expenses: expenses.filter((x) => x.id !== expense.id) });
       setOpen(undefined);
+      await load(); // the totals and who owes whom
     } catch (e) {
       setError(t(e instanceof NetworkError ? "money.errors.offline" : "money.errors.generic"));
     } finally {
@@ -232,35 +233,23 @@ export default function MoneyScreen() {
           scene="coins"
         />
 
-        <Card style={{ gap: 6 }}>
-          <Text variant="caption">{t("money.total")}</Text>
-          <Text variant="display" heading numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(total, currency, locale)}
-          </Text>
-          <RateEstimate minor={total} quote={homeRate} />
-          {budget.targetMinor !== undefined && budget.remainingMinor !== undefined ? (
-            <Text
-              color={budget.overBudget ? "vermilion" : "muted"}
-              accessibilityLiveRegion="polite"
-            >
-              {budget.overBudget
-                ? t("money.budget.over", {
-                    amount: formatMoney(-budget.remainingMinor, currency, locale),
-                    target: formatMoney(budget.targetMinor, currency, locale),
-                  })
-                : t("money.budget.left", {
-                    amount: formatMoney(budget.remainingMinor, currency, locale),
-                    target: formatMoney(budget.targetMinor, currency, locale),
-                  })}
-            </Text>
-          ) : null}
-          {budget.targetMinor ? (
-            <Bar
-              part={total / budget.targetMinor}
-              color={budget.overBudget ? colors.vermilion : colors.indigo}
-            />
-          ) : null}
-        </Card>
+        <SpentCard
+          budget={budget}
+          people={crew?.filter((m) => m.status === "active").length ?? 0}
+          locale={locale}
+          homeRate={homeRate}
+        />
+
+        {balances && crew ? (
+          <Owes
+            tripId={id}
+            title={trip.title}
+            balances={balances}
+            crew={crew}
+            me={me}
+            locale={locale}
+          />
+        ) : null}
 
         <Tiles
           columns={3}
@@ -315,33 +304,6 @@ export default function MoneyScreen() {
           </Card>
         ) : null}
 
-        {budget.byCategory.length > 0 ? (
-          <Card style={{ gap: 12 }}>
-            <Text variant="bodyStrong">{t("money.budget.byCategory")}</Text>
-            {budget.byCategory.map((c) => (
-              <View
-                key={c.category}
-                accessible
-                accessibilityLabel={`${c.category ? t(`addExpense.categories.${c.category}`, { defaultValue: c.category }) : t("money.budget.noCategory")}, ${formatMoney(c.spentMinor, currency, locale)}`}
-                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-              >
-                <Icon name={kindIcon(c.category)} size={20} color={colors.ink} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                    <Text style={{ flexGrow: 1 }}>
-                      {c.category
-                        ? t(`addExpense.categories.${c.category}`, { defaultValue: c.category })
-                        : t("money.budget.noCategory")}
-                    </Text>
-                    <Text>{formatMoney(c.spentMinor, currency, locale)}</Text>
-                  </View>
-                  <Bar part={total > 0 ? c.spentMinor / total : 0} color={colors.vermilion} />
-                </View>
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
         {expenses.length === 0 ? (
           <Text color="muted">{t(canEdit ? "money.empty" : "money.emptyViewer")}</Text>
         ) : null}
@@ -357,13 +319,21 @@ export default function MoneyScreen() {
                     <ListRow
                       key={x.id}
                       label={x.description}
-                      detail={
+                      detail={[
                         x.paidByUid === me
                           ? t("money.paidByYou")
                           : t("money.paidByName", {
                               name: names[x.paidByUid] || t("members.former"),
-                            })
-                      }
+                            }),
+                        x.split.shares.length > 1
+                          ? t("money.splitWays", { count: x.split.shares.length })
+                          : "",
+                        x.original.currency === currency
+                          ? ""
+                          : formatMoney(x.original.amountMinor, x.original.currency, locale),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                       accessibilityLabel={t("money.expenseLabel", {
                         name: x.description,
                         amount,
@@ -463,31 +433,5 @@ export default function MoneyScreen() {
         </View>
       </Sheet>
     </SafeAreaView>
-  );
-}
-
-/** How much of a whole, as a bar. The numbers next to it say the same. */
-function Bar({ part, color }: { part: number; color: string }) {
-  const { colors, radius } = useTheme();
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        height: 8,
-        borderRadius: radius.pill,
-        backgroundColor: colors.line,
-        overflow: "hidden",
-      }}
-    >
-      <View
-        style={{
-          width: `${Math.max(2, Math.min(1, part) * 100)}%`,
-          height: 8,
-          borderRadius: radius.pill,
-          backgroundColor: color,
-        }}
-      />
-    </View>
   );
 }

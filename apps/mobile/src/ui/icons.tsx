@@ -9,6 +9,7 @@ export type IconName =
   | "close"
   | "more"
   | "plus"
+  | "minus"
   | "check"
   | "home"
   | "globe"
@@ -70,6 +71,7 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
       strokeLinejoin="round"
       importantForAccessibility="no-hide-descendants"
     >
+      {name === "minus" ? <Path d="M5 12h14" /> : null}
       {name === "download" ? <Path d="M12 4v11M7 11l5 5 5-5M5 20h14" /> : null}
       {name === "hourglass" ? (
         <Path d="M6 3h12M6 21h12M7.5 3v3.5c0 2.500 4.500 4 4.500 5.500s-4.500 3-4.500 5.500V21M16.500 3v3.500c0 2.500-4.500 4-4.500 5.500s4.500 3 4.500 5.500V21" />
