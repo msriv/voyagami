@@ -580,7 +580,8 @@ export interface paths {
          *     crew's travel style, quality, distance to the trip's stops, and how
          *     many crews saved them. Whether a place pays us never matters. Each
          *     pick comes with up to two reason codes; the app turns them into plain
-         *     words. The search is centred on `lat` and `lng` when given, otherwise
+         *     words. `style` is what the crew likes and spends, put together, and is
+         *     left out when nobody has said. The search is centred on `lat` and `lng` when given, otherwise
          *     on the middle of the trip's stops that have a position. With neither
          *     the answer is 400. Needs a bearer token and membership.
          */
@@ -2701,9 +2702,10 @@ export interface components {
              */
             openingHours?: components["schemas"]["OpeningPeriod"][];
             sources: components["schemas"]["CatalogPlaceSource"][];
+            story?: components["schemas"]["PlaceStory"];
             /**
              * Format: double
-             * @description From the search point. Only in the nearby list.
+             * @description From the search point. Only in the nearby list and in picks.
              */
             distanceMeters?: number;
         };
@@ -2740,6 +2742,7 @@ export interface components {
             items: components["schemas"]["Recommendation"][];
             /** @description True when more picks exist than were returned. */
             hasMore: boolean;
+            style?: components["schemas"]["TravelStyle"];
             loading?: components["schemas"]["PlacesLoading"];
         };
         /** @enum {string} */

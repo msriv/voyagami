@@ -86,6 +86,8 @@ export const hi: Partial_<typeof en> = {
     resetApp: "ऐप रीसेट करें और फिर से शुरू करें",
     traveller: "यात्री",
     editName: "अपना नाम बदलें",
+    style: "आपकी यात्रा का अंदाज़",
+    styleNote: "आपके सुझाव इसी के हिसाब से चुने जाते हैं",
     sectionHome: "घर और क्षेत्र",
     sectionApp: "ऐप",
     sectionData: "आपका डेटा",

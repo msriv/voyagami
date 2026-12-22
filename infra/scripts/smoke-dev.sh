@@ -33,6 +33,9 @@ done
 want "rates" 200 "$(call GET '/v1/rates?from=INR&to=VND')" |
   jq -r '"one rupee: \(.rate.numerator / .rate.denominator * 100) dong, for \(.asOf), read \(.fetchedAt)"'
 
+want "usual temperatures" 200 "$(call GET '/v1/climate?lat=21&lng=106')" |
+  jq -r '"Hanoi is usually \(.averageC[0]) C in January and \(.averageC[6]) C in July"'
+
 trip="$(want "make a trip" 201 "$(call POST /v1/trips '{"title":"Smoke test","destinations":[{"name":"Vietnam","countryCode":"VN","timeZone":"Asia/Ho_Chi_Minh"}],"dates":{"start":"2027-02-01","end":"2027-02-05"},"timeZone":"Asia/Ho_Chi_Minh","settlementCurrency":"VND"}')" | jq -r .id)"
 trap 'call DELETE "/v1/trips/$trip" >/dev/null' EXIT
 

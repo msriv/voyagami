@@ -139,9 +139,7 @@ func (h *handlers) CreateAskDraft(ctx context.Context, req api.CreateAskDraftReq
 			}
 			group := api.PlaceGroup(p.Group)
 			item.Group = &group
-			if st := p.Story; st != nil {
-				item.Story = &api.PlaceStory{Hook: st.Hook, Text: st.Text, Source: st.Source, Url: st.URL, Licence: st.Licence}
-			}
+			item.Story = storyTo(p.Story)
 			day.Items = append(day.Items, item)
 		}
 		out.Days = append(out.Days, day)

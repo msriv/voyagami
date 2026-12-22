@@ -106,4 +106,59 @@ describe("Picks for you", () => {
     await renderRouter(routes, { initialUrl: "/trips/t1/picks" });
     expect(await screen.findByText(/Add a city, or a stop with a pin/)).toBeTruthy();
   });
+
+  it("says whose style it follows, filters by distance and by days, and saves for later", async () => {
+    const far = {
+      ...pick,
+      place: {
+        ...pick.place,
+        id: "p2",
+        name: "Pho Thin",
+        distanceMeters: 5000,
+        openingHours: [{ day: "mon", open: "07:00", close: "20:00" }],
+        story: {
+          hook: "One dish since 1979",
+          text: "x",
+          source: "w",
+          url: "https://w",
+          licence: "CC",
+        },
+      },
+      reasons: ["distance"],
+    };
+    const calls = mockApi({
+      ...base(false),
+      "GET /v1/trips/t1": () =>
+        json(200, { id: "t1", dates: { start: "2027-01-25", end: "2027-01-25" } }),
+      "GET /v1/trips/t1/saved": () => json(200, { places: [] }),
+      "POST /v1/trips/t1/saved": () => json(201, { id: "v1", place: { placeId: "p2" } }),
+      "DELETE /v1/trips/t1/saved/v1": () => new Response(null, { status: 204 }),
+      "GET /v1/trips/t1/recommendations": () =>
+        json(200, {
+          category: "eat",
+          items: [{ ...pick, place: { ...pick.place, distanceMeters: 400 } }, far],
+          hasMore: false,
+          style: { interests: ["foodTrails"], spend: "comfort" },
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/picks" });
+    expect(await screen.findByText(/Ranked for what your crew likes: food trails\./)).toBeTruthy();
+    expect(screen.getByText("One dish since 1979")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "A short walk away" }));
+    expect(screen.queryByText("Pho Thin")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "A short walk away" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Open that day" }));
+    expect(screen.queryByText("Bun Cha Huong Lien")).toBeNull();
+
+    const save = screen.getByRole("button", { name: "Save Pho Thin for later" });
+    await fireEvent.press(save);
+    expect(await screen.findByText("Saved Pho Thin for later.")).toBeTruthy();
+    expect(save).toBeSelected();
+    expect(calls.find((c) => c.key === "POST /v1/trips/t1/saved")?.body).toEqual({
+      place: { placeId: "p2" },
+    });
+    await fireEvent.press(save);
+    expect(await screen.findByText("Took Pho Thin off your saved places.")).toBeTruthy();
+  });
 });

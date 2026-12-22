@@ -1,9 +1,10 @@
+import { formatDistance } from "@voyagami/locale";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ApiError } from "@voyagami/api-client";
+import { ApiError, type components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
@@ -11,9 +12,14 @@ import { usePaywall } from "@/plans/Paywall";
 import { useTripPlan } from "@/plans/useTripPlan";
 import { PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
 import type { Photo } from "@/photos/useCityPhotos";
+import { opensOn } from "@/places/hours";
+import { SaveButton } from "@/places/SaveButton";
+import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { SponsoredCard } from "@/sponsored/SponsoredCard";
 import { addCatalogPlace } from "@/trips/addCatalogPlace";
+import { daysInRange } from "@/trips/dates";
+import { useSaves } from "@/trips/useSaves";
 import { Button, Card, Chip, IconButton, ScreenHeader, Text } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 
@@ -27,6 +33,9 @@ const GROUP_ICONS: Record<Group, IconName> = {
   shop: "bag",
   nightlife: "star",
 };
+/** A walk of about twenty minutes. */
+const NEAR_METERS = 1500;
+type Style = components["schemas"]["TravelStyle"];
 type Reason = "style" | "quality" | "distance" | "popularity";
 
 interface Pick {
@@ -38,6 +47,9 @@ interface Pick {
     address?: string;
     group: Group;
     photos: Photo[];
+    distanceMeters?: number;
+    openingHours?: components["schemas"]["OpeningPeriod"][];
+    story?: components["schemas"]["PlaceStory"];
   };
   reasons: Reason[];
 }
@@ -45,7 +57,7 @@ interface Pick {
 type State =
   | { kind: "loading" }
   | { kind: "gathering" }
-  | { kind: "ready"; items: Pick[]; hasMore: boolean }
+  | { kind: "ready"; items: Pick[]; hasMore: boolean; style: Style | undefined }
   | { kind: "noPosition" }
   | { kind: "error" };
 
@@ -64,6 +76,11 @@ export default function PicksScreen() {
   const [group, setGroup] = useState<Group>("eat");
   const [limit, setLimit] = useState<number | undefined>();
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [near, setNear] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState<string[]>(date ? [date] : []);
+  const { locale, units } = useProfile();
+  const { saved, toggle } = useSaves(id);
   const [note, setNote] = useState<string | undefined>();
 
   const load = useCallback(async () => {
@@ -78,7 +95,9 @@ export default function PicksScreen() {
         }),
       );
       setState(
-        r.loading ? { kind: "gathering" } : { kind: "ready", items: r.items, hasMore: r.hasMore },
+        r.loading
+          ? { kind: "gathering" }
+          : { kind: "ready", items: r.items, hasMore: r.hasMore, style: r.style },
       );
     } catch (e) {
       setState(
@@ -92,6 +111,17 @@ export default function PicksScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The trip's days, to say which picks open on them. The picks work without.
+  useEffect(() => {
+    if (date) return;
+    api
+      .unwrap(api.GET("/v1/trips/{tripId}", { params: { path: { tripId: id } } }))
+      .then(({ dates }) => {
+        if (dates?.start && dates.end) setDays(daysInRange(dates.start, dates.end));
+      })
+      .catch(() => undefined);
+  }, [api, id, date]);
 
   // A new city's first places take a minute to arrive, so look again by itself.
   useEffect(() => {
@@ -110,6 +140,26 @@ export default function PicksScreen() {
     }
   }
 
+  async function save(p: Pick) {
+    const now = await toggle(p.place.id);
+    setNote(
+      now === undefined
+        ? t("picks.saveError")
+        : t(now ? "picks.saved" : "picks.unsaved", { name: p.place.name }),
+    );
+  }
+
+  const items = state.kind === "ready" ? state.items : [];
+  const opens = (p: Pick) => opensOn(p.place.openingHours, days) === true;
+  const isNear = (p: Pick) => (p.place.distanceMeters ?? Infinity) <= NEAR_METERS;
+  const shown = items.filter((p) => (!near || isNear(p)) && (!open || opens(p)));
+  // A filter that would keep all or none of them is no help.
+  const useful = (test: (p: Pick) => boolean) => items.some(test) && !items.every(test);
+  const style = state.kind === "ready" ? state.style : undefined;
+  const likes = (style?.interests ?? [])
+    .map((k) => t(`onboarding.style.interest.${k}`).toLowerCase())
+    .join(", ");
+
   const seeMore = () => {
     if (plan === "free") paywall.show("topPicks");
     else setLimit(50);
@@ -125,16 +175,54 @@ export default function PicksScreen() {
           scene="market"
         />
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {state.kind === "ready" ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push("/onboarding/style?edit=1")}
+            style={{ minHeight: 44, justifyContent: "center" }}
+          >
+            <Text>
+              {t(likes ? "picks.basedOn" : "picks.noStyle", { style: likes })}{" "}
+              <Text variant="bodyStrong" color="indigo">
+                {t(likes ? "picks.changeStyle" : "picks.setStyle")}
+              </Text>
+            </Text>
+          </Pressable>
+        ) : null}
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -20 }}
+          contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}
+        >
           {GROUPS.map((g) => (
             <Chip
               key={g}
               label={t(`picks.groups.${g}`)}
               selected={g === group}
-              onPress={() => setGroup(g)}
+              onPress={() => {
+                setGroup(g);
+                setNear(false);
+                setOpen(false);
+              }}
             />
           ))}
-        </View>
+        </ScrollView>
+        {useful(isNear) || useful(opens) ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {useful(isNear) ? (
+              <Chip label={t("picks.near")} selected={near} onPress={() => setNear(!near)} />
+            ) : null}
+            {useful(opens) ? (
+              <Chip
+                label={t(days.length === 1 ? "picks.openThatDay" : "picks.openOnDays")}
+                selected={open}
+                onPress={() => setOpen(!open)}
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         <SponsoredCard tripId={id} group={group} />
         {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
@@ -151,11 +239,9 @@ export default function PicksScreen() {
             <Button label={t("picks.retry")} variant="secondary" onPress={() => void load()} />
           </Card>
         ) : null}
-        {state.kind === "ready" && state.items.length === 0 ? (
-          <Text>{t("picks.empty")}</Text>
-        ) : null}
+        {state.kind === "ready" && shown.length === 0 ? <Text>{t("picks.empty")}</Text> : null}
         {state.kind === "ready"
-          ? state.items.map((p) => {
+          ? shown.map((p) => {
               const photo = p.place.photos[0];
               return (
                 <View
@@ -173,7 +259,11 @@ export default function PicksScreen() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={t("picks.details", { name: p.place.name })}
-                      onPress={() => router.push(`/trips/${id}/place?placeId=${p.place.id}`)}
+                      onPress={() =>
+                        router.push(
+                          `/trips/${id}/place?placeId=${p.place.id}&reasons=${p.reasons.join(",")}${date ? `&date=${date}` : ""}`,
+                        )
+                      }
                       style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 14 }}
                     >
                       {photo ? null : (
@@ -189,13 +279,27 @@ export default function PicksScreen() {
                           {p.place.name}
                         </Text>
                         {p.place.address ? <Text variant="caption">{p.place.address}</Text> : null}
+                        {p.place.story ? <Text>{p.place.story.hook}</Text> : null}
                         {p.reasons.map((r) => (
                           <Text key={r} variant="caption" color="indigo">
-                            {t(`picks.reasons.${r}`)}
+                            {r === "distance" && p.place.distanceMeters !== undefined
+                              ? t("picks.distance", {
+                                  distance: formatDistance(
+                                    p.place.distanceMeters,
+                                    units.distance,
+                                    locale,
+                                  ),
+                                })
+                              : t(`picks.reasons.${r}`)}
                           </Text>
                         ))}
                       </View>
                     </Pressable>
+                    <SaveButton
+                      name={p.place.name}
+                      saved={saved(p.place.id)}
+                      onPress={() => void save(p)}
+                    />
                     <IconButton
                       accessibilityLabel={t("picks.add", { name: p.place.name })}
                       variant="accent"

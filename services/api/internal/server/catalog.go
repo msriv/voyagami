@@ -108,6 +108,13 @@ func trimmed(s *string) string {
 	return strings.TrimSpace(*s)
 }
 
+func storyTo(st *model.PlaceStory) *api.PlaceStory {
+	if st == nil {
+		return nil
+	}
+	return &api.PlaceStory{Hook: st.Hook, Text: st.Text, Source: st.Source, Url: st.URL, Licence: st.Licence}
+}
+
 func toAPIPlace(p model.CatalogPlace, lang string, distance *float64) api.CatalogPlace {
 	out := api.CatalogPlace{
 		Id: p.ID, Name: p.DisplayName(lang), Lat: p.Lat, Lng: p.Lng, Group: api.PlaceGroup(p.Group),
@@ -146,6 +153,7 @@ func toAPIPlace(p model.CatalogPlace, lang string, distance *float64) api.Catalo
 		}
 		out.Sources = append(out.Sources, item)
 	}
+	out.Story = storyTo(p.Story)
 	if distance != nil {
 		out.DistanceMeters = distance
 	}
