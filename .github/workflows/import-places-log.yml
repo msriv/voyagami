@@ -24,15 +24,17 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
+      # --freshness only works on the newest-first order, so the time is in the filter.
+      - run: echo "SINCE=$(date -u -d '3 hours ago' +%FT%TZ)" >>"$GITHUB_ENV"
       - run: >-
-          gcloud logging read 'resource.type=cloud_run_job AND resource.labels.job_name=places-import'
-          --project voyagami-dev-512208 --freshness 3h --order asc --limit 1000
+          gcloud logging read "timestamp>=\"$SINCE\" AND "'resource.type=cloud_run_job AND resource.labels.job_name=places-import'
+          --project voyagami-dev-512208 --order asc --limit 1000
           --format 'value(timestamp,labels."run.googleapis.com/execution_name",jsonPayload,textPayload)'
       - run: >-
-          gcloud logging read 'resource.type=cloud_run_revision AND textPayload:"ask draft"'
-          --project voyagami-dev-512208 --freshness 3h --order asc --limit 100
+          gcloud logging read "timestamp>=\"$SINCE\" AND "'resource.type=cloud_run_revision AND textPayload:"ask draft"'
+          --project voyagami-dev-512208 --order asc --limit 100
           --format 'value(textPayload)'
       - run: >-
-          gcloud logging read 'resource.type=cloud_run_revision AND ((jsonPayload.city:* AND jsonPayload.message!="story") OR textPayload:"city load" OR jsonPayload.message:"city load")'
-          --project voyagami-dev-512208 --freshness 3h --order asc --limit 300
+          gcloud logging read "timestamp>=\"$SINCE\" AND "'resource.type=cloud_run_revision AND ((jsonPayload.city:* AND jsonPayload.message!="story") OR textPayload:"city load" OR jsonPayload.message:"city load")'
+          --project voyagami-dev-512208 --order asc --limit 300
           --format 'value(timestamp,jsonPayload,textPayload)'
