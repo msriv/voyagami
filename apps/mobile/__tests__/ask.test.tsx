@@ -162,6 +162,24 @@ describe("Ask", () => {
     expect(await screen.findByText(/We're gathering places for this trip right now/)).toBeTruthy();
   });
 
+  it("says a failed deck does not count, and asks again with the same words", async () => {
+    let fail = true;
+    const calls = mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "POST /v1/trips/t1/ask/drafts": () =>
+        fail ? json(503, { code: "timeout", message: "x" }) : json(200, draft),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/ask" });
+    await fireEvent.changeText(screen.getByLabelText("Or say it your way"), "Food walk");
+    await press("Deal my cards");
+    expect(await screen.findByText(/doesn't count toward your decks/)).toBeTruthy();
+    expect(inaccessibleControls()).toEqual([]);
+    fail = false;
+    await press("Try again");
+    expect(await screen.findByText(story.hook)).toBeTruthy();
+    expect(calls.at(-1)?.body).toEqual({ prompt: "Food walk", exclude: [] });
+  });
+
   it("shows the paywall when the monthly limit is used up", async () => {
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),

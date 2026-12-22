@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.org/x/oauth2"
 
@@ -33,6 +35,44 @@ func TestVertexDraft(t *testing.T) {
 		if !strings.Contains(sent, want) {
 			t.Errorf("the request must hold %q (the text fenced, and the system prompt saying it is data): %s", want, sent)
 		}
+	}
+}
+
+func TestDraftAsksAgain(t *testing.T) {
+	defer func(d time.Duration) { askAgain = d }(askAgain)
+	askAgain = 20 * time.Millisecond
+	const good = `{"candidates":[{"content":{"parts":[{"text":"[]"}]}}]}`
+	for name, c := range map[string]struct {
+		answer func(n int32, w http.ResponseWriter, r *http.Request)
+		calls  int32
+		ok     bool
+	}{
+		"the first hangs": {func(n int32, w http.ResponseWriter, r *http.Request) {
+			if n == 1 {
+				<-r.Context().Done()
+				return
+			}
+			_, _ = io.WriteString(w, good)
+		}, 2, true},
+		"the first is refused": {func(n int32, w http.ResponseWriter, _ *http.Request) {
+			if n == 1 {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			_, _ = io.WriteString(w, good)
+		}, 2, true},
+		"all fail": {func(_ int32, w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }, tries, false},
+	} {
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body) // or the server does not notice that the caller has gone
+			c.answer(calls.Add(1), w, r)
+		}))
+		v := Vertex{&vertex.Client{Project: "p", Location: "l", BaseURL: srv.URL, Tokens: oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "t"})}}
+		if _, _, err := v.Draft(context.Background(), Input{Prompt: "x"}); (err == nil) != c.ok || calls.Load() != c.calls {
+			t.Errorf("%s: %v after %d calls, want %d", name, err, calls.Load(), c.calls)
+		}
+		srv.Close()
 	}
 }
 
