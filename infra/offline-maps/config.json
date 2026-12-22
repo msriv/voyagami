@@ -1,0 +1,30 @@
+{
+  "options": {
+    "paths": {
+      "root": "/data",
+      "styles": "",
+      "pmtiles": "",
+      "fonts": "",
+      "sprites": ""
+    },
+    "tileMargin": 64,
+    "maxScaleFactor": 2,
+    "formatOptions": {
+      "png": {
+        "palette": true,
+        "quality": 80
+      }
+    }
+  },
+  "styles": {
+    "voyagami": {
+      "style": "style.json",
+      "serve_data": false
+    }
+  },
+  "data": {
+    "map": {
+      "pmtiles": "map.pmtiles"
+    }
+  }
+}

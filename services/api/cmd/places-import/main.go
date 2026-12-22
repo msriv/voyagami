@@ -3,6 +3,8 @@
 //	places-import                 every city
 //	places-import hanoi hoi-an    only these
 //	places-import --due 4         up to 4 cities not imported for a month
+//	places-import --list          print "id lat lng radius" of the built-in cities, for the offline maps
+//	places-import --packs DIR     put DIR's offline maps in the media bucket
 //
 // It needs GCP_PROJECT, MEDIA_BUCKET, PHOTO_BASE_URL (the API's public address)
 // and VERTEX_LOCATION, where Gemini writes the places' stories. VERTEX_MODEL is optional.
@@ -15,7 +17,9 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -36,6 +40,15 @@ func main() {
 }
 
 func run(ctx context.Context, ids []string) error {
+	if len(ids) == 1 && ids[0] == "--list" {
+		for _, c := range cities.WithPlaces() {
+			fmt.Println(c.ID, c.Lat, c.Lng, c.Radius)
+		}
+		return nil
+	}
+	if len(ids) == 2 && ids[0] == "--packs" {
+		return storePacks(ctx, ids[1])
+	}
 	list, due := cities.All, 0
 	if len(ids) == 2 && ids[0] == "--due" {
 		var err error
@@ -93,4 +106,33 @@ func run(ctx context.Context, ids []string) error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+// storePacks puts the offline maps the "Offline maps (dev)" workflow drew in
+// the bucket. The workflow has no right to write there; this job has.
+func storePacks(ctx context.Context, dir string) error {
+	bucket, err := media.New(ctx, os.Getenv("MEDIA_BUCKET"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = bucket.Close() }()
+	files, err := filepath.Glob(filepath.Join(dir, "*.pack"))
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("no packs in %s", dir)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f) //nolint:gosec // a folder of our own image
+		if err != nil {
+			return err
+		}
+		object := media.MapPackObject(strings.TrimSuffix(filepath.Base(f), ".pack"))
+		if err := bucket.Put(ctx, object, "application/octet-stream", data); err != nil {
+			return err
+		}
+		fmt.Println("stored", object, len(data))
+	}
+	return nil
 }
