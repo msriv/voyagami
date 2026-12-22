@@ -80,11 +80,13 @@ export function FarApart({
   if (!pair || !bookings || travelsOn(bookings, date, trip.timeZone)) return null;
   const [a, b] = pair;
   const abroad = a.place.countryCode !== b.place.countryCode;
-  const name = ({ place }: Stop) =>
-    abroad && place.countryCode
-      ? t("itinerary.placeIn", { name: place.name, country: countryName(place.countryCode) })
-      : (place.name ?? "");
-  const both = { from: name(a), to: name(b) };
+  const nameOf = ({ place }: Stop) => {
+    const name = place.name ?? "";
+    return abroad && place.countryCode
+      ? t("itinerary.placeIn", { name, country: countryName(place.countryCode) })
+      : name;
+  };
+  const both = { from: nameOf(a), to: nameOf(b) };
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
       <Icon name="plane" size={18} color={colors.ink} />
