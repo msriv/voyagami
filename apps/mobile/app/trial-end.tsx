@@ -1,7 +1,7 @@
 import { formatDate } from "@voyagami/locale";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { components } from "@voyagami/api-client";
@@ -18,6 +18,8 @@ type Entitlements = components["schemas"]["Entitlements"];
 
 /** Counted features a person can be over after Plus ends, in the order the plans screen uses. */
 const COUNTED = ["upcomingTrips", "askDrafts"] as const;
+/** Counted features that show what a week with Plus was good for. */
+const USED = ["bestOrder", "forwardedBookings", "journalPhotos", "askDrafts"] as const;
 /** Features Free does not have at all. */
 const FLAGS = [
   "multiCurrency",
@@ -35,7 +37,7 @@ const FLAGS = [
  */
 export default function TrialEndScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const prices = usePlanPrices();
@@ -79,6 +81,14 @@ export default function TrialEndScreen() {
     }
   }
 
+  /** What the person used, as numbers worth showing. */
+  const used = me
+    ? USED.flatMap((k) => {
+        const n = me.features[k]?.used ?? 0;
+        return n > 0 ? [{ key: k, n }] : [];
+      })
+    : [];
+
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const keepLabel = prices.plusYearly
     ? t(ending ? "trialEnd.keepPrice" : "trialEnd.againPrice", { price: prices.plusYearly })
@@ -102,13 +112,54 @@ export default function TrialEndScreen() {
           </Text>
         ) : null}
 
+        {(ending || ended) && used.length > 0 ? (
+          <View style={{ gap: 8 }}>
+            <Text variant="title" heading>
+              {t("trialEnd.used")}
+            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {used.map(({ key, n }, i) => (
+                <View
+                  key={key}
+                  accessible
+                  style={{
+                    flexGrow: 1,
+                    flexBasis: "45%",
+                    padding: 16,
+                    borderRadius: radius.card,
+                    backgroundColor: i === 0 ? colors.indigo : colors.white,
+                  }}
+                >
+                  <Text variant="display" color={i === 0 ? "white" : "ink"}>
+                    {n}
+                  </Text>
+                  <Text variant="caption" color={i === 0 ? "white" : "muted"}>
+                    {t(`trialEnd.usedOf.${key}`, { count: n })}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {ending || ended ? (
           <Card style={{ gap: 8 }}>
             <Text variant="bodyStrong" heading>
               {t(ending ? "trialEnd.changesIfFree" : "trialEnd.changesNow")}
             </Text>
             {changes.map((line) => (
-              <Text key={line}>{line}</Text>
+              <View key={line} style={{ flexDirection: "row", gap: 10 }}>
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    marginTop: 8,
+                    borderRadius: 4,
+                    backgroundColor: colors.vermilion,
+                  }}
+                />
+                <Text style={{ flex: 1 }}>{line}</Text>
+              </View>
             ))}
             <Text variant="caption">{t("trialEnd.nothingDeleted")}</Text>
           </Card>

@@ -41,6 +41,7 @@ describe("Plans", () => {
     expect(screen.getAllByText("Price shown by the store").length).toBe(5);
     // The free trial is on yearly only.
     expect(screen.getByLabelText("Per year, 7 days free: Price shown by the store")).toBeTruthy();
+    expect(screen.getByText("How your free week works")).toBeTruthy();
     expect(screen.getByLabelText("Per month: Price shown by the store")).toBeTruthy();
     expect(screen.getByLabelText("Weekend, up to 4 days: Price shown by the store")).toBeTruthy();
   });
@@ -212,6 +213,24 @@ describe("Buying", () => {
 });
 
 describe("Manage subscription", () => {
+  it("counts the days that are left of the free week", async () => {
+    mockApi({
+      "GET /v1/me/entitlements": () =>
+        json(200, {
+          plan: "plus",
+          features: {},
+          subscription: {
+            state: "trial",
+            willRenew: true,
+            billingIssue: false,
+            endsAt: new Date(Date.now() + 2.5 * 86_400_000).toISOString(),
+          },
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/manage-subscription" });
+    expect(await screen.findByText("3 days left")).toBeTruthy();
+  });
+
   it("says when Plus renews or ends, and flags a payment problem", async () => {
     mockApi({
       "GET /v1/me/entitlements": () =>

@@ -10,6 +10,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { CompareTable } from "@/plans/CompareTable";
 import { usePlanPrices, type PassTier, type Purchase } from "@/plans/prices";
+import { TrialWeek } from "@/plans/TrialWeek";
 import { passFor } from "@/plans/useTripPlan";
 import { useTheme } from "@/theme";
 import { daysBetween } from "@/trips/dates";
@@ -152,6 +153,8 @@ export default function PlansScreen() {
       />
     ) : null;
 
+  // Once the store answers, promise a trial only if it gives one.
+  const offersTrial = !prices.buy || prices.yearlyTrial;
   const price = (p: string | undefined) => p ?? t("plans.priceInStore");
   const restore = () =>
     prices.restore
@@ -187,8 +190,7 @@ export default function PlansScreen() {
             best
             name={t("plans.plusYearly")}
             price={price(prices.plusYearly)}
-            // Once the store answers, promise a trial only if it gives one.
-            {...(prices.buy && !prices.yearlyTrial ? {} : { note: t("plans.trial") })}
+            {...(offersTrial ? { note: t("plans.trial") } : {})}
           />
           {buyPlus("plus_yearly", prices.plusYearly)}
           <PlusOption name={t("plans.plusMonthly")} price={price(prices.plusMonthly)} />
@@ -201,6 +203,8 @@ export default function PlansScreen() {
           ))}
           <Text variant="caption">{t("plans.crewNote")}</Text>
         </Card>
+
+        {offersTrial ? <TrialWeek /> : null}
 
         <View style={{ gap: 6, paddingHorizontal: 16 }}>
           {current("pass")}
