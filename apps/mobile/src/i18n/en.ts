@@ -118,7 +118,6 @@ export const en = {
     title: "Where to?",
     close: "Close",
     destinationLabel: "Stops",
-    heading: "New trip",
     destinationHint:
       "Type any city, island or country, or tap one of these. Add as many as you like.",
     addStop: "Add a stop…",
@@ -130,7 +129,15 @@ export const en = {
     clock: "Times on this trip are {{place}} time.",
     clockSeveral:
       "{{place}} has several time zones. Add the city you start in, or plans will use {{zone}} time.",
-    international: "International · {{country}}. We'll add visa, forex, SIM and adapter tasks.",
+    international:
+      "International · {{country}}. We'll put visa, money, SIM and adapter jobs on the checklist.",
+    step: "New trip · {{n}} of 3",
+    jobs: {
+      visa: "Check if you need a visa for {{country}}",
+      money: "Sort out money for {{country}}: a card that works there and some cash",
+      sim: "Get a SIM or eSIM for {{country}}",
+      adapter: "Pack a plug adapter",
+    },
     remove: "Remove {{place}}",
     when: "When?",
     dates: "Dates",
@@ -1318,6 +1325,20 @@ export const en = {
     listHeading: "Places on the map",
     noPins: "None of these places has a map pin yet.",
     pinLabel: "Stop {{n}}, {{name}}, {{day}}",
+  },
+  startTrip: {
+    back: "Back to inviting people",
+    skip: "Skip",
+    who: "Who's coming?",
+    whoHint: "Send a link, or let them scan a code. You can invite people later too.",
+    next: "Next: a budget",
+    budget: "Set a budget?",
+    budgetHint: "Optional. Money then shows how much is left as you spend.",
+    scopes: { perPerson: "Per person", group: "Whole group" },
+    total_one: "× {{count}} traveller = {{total}}",
+    total_other: "× {{count}} travellers = {{total}}",
+    seen: "Everyone in the crew can see the budget. You can change it on the Money page.",
+    finish: "Save and open the trip",
   },
   saved: {
     title: "Saved for later",
