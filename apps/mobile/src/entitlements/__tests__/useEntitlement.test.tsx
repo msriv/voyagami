@@ -7,7 +7,8 @@ import { useEntitlement } from "..";
 const mockApi = { GET: jest.fn(), unwrap: jest.fn((p: Promise<unknown>) => p) };
 jest.mock("@/auth", () => ({ useAuth: () => ({ api: mockApi, status: "signedIn" }) }));
 jest.mock("expo-router", () => ({
-  useFocusEffect: jest.requireActual<typeof import("react")>("react").useEffect,
+  useFocusEffect: (effect: () => void) =>
+    jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
 
 const answer = {
