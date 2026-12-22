@@ -115,9 +115,16 @@ export function TripTasks({ tripId, canEdit }: { tripId: string; canEdit: boolea
 
   return (
     <View style={{ gap: 8 }}>
-      <Text variant="title" heading>
-        {t("tasks.heading")}
-      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
+        <Text variant="title" heading style={{ flexGrow: 1 }}>
+          {t("tasks.heading")}
+        </Text>
+        {tasks.length > 0 ? (
+          <Text variant="caption" color="ink">
+            {t("tasks.progress", { done: tasks.filter((x) => x.done).length, count: tasks.length })}
+          </Text>
+        ) : null}
+      </View>
       <Text variant="caption">{t("tasks.hint")}</Text>
       {state.kind === "loading" ? <Text color="muted">{t("tasks.loading")}</Text> : null}
       {state.kind === "error" ? (

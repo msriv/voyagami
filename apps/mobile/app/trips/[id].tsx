@@ -19,6 +19,9 @@ import { useTripChanges } from "@/trips/useTripChanges";
 import { countryName } from "@/trips/destinations";
 import { daysBetween, daysInRange, isoToDate } from "@/trips/dates";
 import type { Trip } from "@/trips/summary";
+import { DayTile } from "@/trips/DayTile";
+import { TripBookings } from "@/trips/TripBookings";
+import { TripTabs } from "@/trips/TripTabs";
 import { TripTasks } from "@/trips/TripTasks";
 import { passFor, useTripPlan } from "@/plans/useTripPlan";
 import { SyncStatus } from "@/local/SyncStatus";
@@ -38,12 +41,10 @@ import {
 } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 
+// Itinerary, Money and Journal are in TripTabs.
 const SECTIONS = [
-  ["itinerary", "calendar"],
   ["map", "map"],
   ["bookings", "ticket"],
-  ["money", "wallet"],
-  ["journal", "book"],
   ["crew", "people"],
   ["stays", "bed"],
   ["picks", "star"],
@@ -59,7 +60,7 @@ type State =
 
 export default function TripScreen() {
   const { t } = useTranslation();
-  const { colors, radius } = useTheme();
+  const { colors } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -330,8 +331,12 @@ export default function TripScreen() {
           </View>
         </View>
 
+        <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+          <TripTabs tripId={trip.id} />
+        </View>
+
         {canEdit && !archived ? (
-          <View style={{ paddingHorizontal: 20, paddingTop: 18 }}>
+          <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
             <AskBanner tripId={trip.id} tripTitle={trip.title} />
           </View>
         ) : null}
@@ -360,27 +365,19 @@ export default function TripScreen() {
               >
                 {daysInRange(start, end).map((iso, i) => (
                   <RiseIn key={iso} delay={Math.min(i, 8) * 40}>
-                    <View
-                      accessible
-                      accessibilityLabel={`${t("trip.dayNumber", { n: i + 1 })}, ${formatDate(isoToDate(iso), locale, { timeZone: "UTC" })}`}
-                      style={{
-                        backgroundColor: colors.white,
-                        borderRadius: radius.button,
-                        padding: 12,
-                        minWidth: 72,
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text variant="caption">{t("trip.dayNumber", { n: i + 1 })}</Text>
-                      <Text variant="bodyStrong">
-                        {formatDate(isoToDate(iso), locale, { timeZone: "UTC" })}
-                      </Text>
-                    </View>
+                    <DayTile
+                      date={iso}
+                      n={i + 1}
+                      locale={locale}
+                      onPress={() => router.push(`/trips/${trip.id}/itinerary?date=${iso}`)}
+                    />
                   </RiseIn>
                 ))}
               </ScrollView>
             </View>
           ) : null}
+
+          <TripBookings trip={trip} locale={locale} />
 
           {archived ? null : <TripTasks tripId={trip.id} canEdit={canEdit} />}
         </View>

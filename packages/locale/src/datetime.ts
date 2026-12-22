@@ -19,6 +19,18 @@ export function formatDate(
   }).format(date);
 }
 
+/** The short name of the weekday a date falls on, for example "Fri". */
+export function formatWeekday(
+  date: Date | number,
+  locale: string,
+  { timeZone }: Options = {},
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    ...(timeZone ? { timeZone } : null),
+  }).format(date);
+}
+
 /** The viewer's own clock setting for a locale, used when the device does not say. */
 export function defaultClock(locale: string): Clock {
   const cycle = new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hourCycle;
@@ -39,9 +51,17 @@ export function formatTime(
   }).format(date);
 }
 
-/** A month and year for a calendar heading, for example "November 2026". */
-export function formatMonth(date: Date | number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(date);
+/** A month and year for a calendar heading, for example "November 2026", or "Nov 2026" when short. The date is read in UTC, like every calendar date. */
+export function formatMonth(
+  date: Date | number,
+  locale: string,
+  { short = false }: { short?: boolean } = {},
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: short ? "short" : "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
 }
 
 /** First day of the week for a locale, 0 = Sunday to 6 = Saturday. Falls back to Monday when the platform cannot say. */

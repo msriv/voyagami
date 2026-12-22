@@ -3,6 +3,7 @@ export {
   firstWeekday,
   formatDate,
   formatMonth,
+  formatWeekday,
   formatTime,
   weekdayLabels,
   type Clock,

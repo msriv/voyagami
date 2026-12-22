@@ -8,6 +8,7 @@ import {
   defaultClock,
   defaultCurrency,
   formatMonth,
+  formatWeekday,
   weekdayLabels,
   defaultUnits,
   formatBytes,
@@ -138,6 +139,8 @@ describe("calendar helpers and default currency", () => {
   });
   it("names a month and year", () => {
     expect(formatMonth(Date.UTC(2026, 10, 5), "en-US")).toBe("November 2026");
+    expect(formatMonth(Date.UTC(2026, 10, 1), "en-US", { short: true })).toBe("Nov 2026");
+    expect(formatWeekday(Date.UTC(2026, 10, 5), "en-US", { timeZone: "UTC" })).toBe("Thu");
   });
 });
 
