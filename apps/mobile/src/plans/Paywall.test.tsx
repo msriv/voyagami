@@ -52,7 +52,7 @@ describe("Paywall", () => {
   });
 
   it("shows the store's pass price only when there is one, and general words for other features", async () => {
-    await setup("darkMode", "€4.99");
+    await setup("gmailImport", "€4.99");
     await fireEvent.press(screen.getByLabelText("open"));
     expect(screen.getByText("This is a Plus feature")).toBeTruthy();
     expect(screen.getByText("Or a week Trip Pass for €4.99")).toBeTruthy();
