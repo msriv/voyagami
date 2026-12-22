@@ -125,6 +125,15 @@ func TestCatalogPutRoundTrip(t *testing.T) {
 	if ps, err := s.Places(ctx, []string{"put-1", "missing"}); err != nil || len(ps) != 1 || !reflect.DeepEqual(ps[0], in) {
 		t.Fatalf("by ID %+v %v", ps, err)
 	}
+	if err := s.HidePlaces(ctx, []string{"put-1", "missing"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := s.Nearby(ctx, model.NearbyQuery{Lat: -10.5, Lng: -140.5, Radius: 500, Limit: 5}); err != nil || len(got) != 0 {
+		t.Errorf("hidden, but nearby: %+v %v", got, err)
+	}
+	if ps, err := s.Places(ctx, []string{"put-1"}); err != nil || len(ps) != 1 {
+		t.Errorf("a trip can still read a hidden place: %+v %v", ps, err)
+	}
 
 	d := model.CatalogDestination{ID: "test-city", Name: "Test", CountryCode: "VN", Photo: in.Photos[0]}
 	if err := s.PutDestination(ctx, d); err != nil {

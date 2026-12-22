@@ -26,6 +26,8 @@ import (
 // Store keeps the results. firestorerepo.Catalog implements it.
 type Store interface {
 	PutPlaces(ctx context.Context, places []model.CatalogPlace) error
+	// HidePlaces takes the places that exist among ids out of search and Nearby.
+	HidePlaces(ctx context.Context, ids []string) error
 	PutDestination(ctx context.Context, d model.CatalogDestination) error
 	// Places reads the places that exist among ids.
 	Places(ctx context.Context, ids []string) ([]model.CatalogPlace, error)

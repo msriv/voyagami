@@ -32,6 +32,16 @@ A bomber fell here in 1972.<!-- check --> [[Category:Lakes]] [https://a.example 
 	}
 }
 
+func TestClip(t *testing.T) {
+	long := strings.Repeat("A word. ", articleRune/8+10)
+	if got := clip("{{Info\n| status = Demolished\n| name = Mall\n}}" + long + "It was torn down in 2025. Nice view."); !strings.HasSuffix(got, "It was torn down in 2025. status = Demolished") {
+		t.Errorf("%q", got[len(got)-80:])
+	}
+	if got := clip(long); len(got) > articleRune {
+		t.Errorf("%d", len(got))
+	}
+}
+
 func TestHoldsUp(t *testing.T) {
 	source := "Shot down on 27 December 1972. Đền xây từ thế kỷ XI, cao 1.500 m."
 	ok := verdict{Group: "see", Unusual: 5, Hook: "A bomber sits in a pond", Story: "It fell in 1972 and never left."}
@@ -92,7 +102,7 @@ func TestStories(t *testing.T) {
 		_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"File:Wreck.jpg","imageinfo":[{"mime":"image/jpeg","thumburl":"`+srv.URL+`/w.jpg","descriptionurl":"y","extmetadata":{"LicenseShortName":{"value":"CC0"}}}]}]}}`)
 	})
 	mux.HandleFunc("/w.jpg", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "jpeg") })
-	asked := 0
+	asked, gone := 0, false
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
 		asked++
 		b, _ := io.ReadAll(r.Body)
@@ -101,7 +111,7 @@ func TestStories(t *testing.T) {
 		}
 		answer, _ := json.Marshal([]verdict{
 			{ID: "Q1", Visit: true, Group: "see", Unusual: 2, Hook: "A quiet lake", Story: "Built in 1066."},
-			{ID: "Q2", Visit: true, Group: "see", Unusual: 5, Hook: "a bomber  in a pond!", Story: "It fell in 1972 and still lies there."},
+			{ID: "Q2", Visit: !gone, Group: "see", Unusual: 5, Hook: "a bomber  in a pond!", Story: "It fell in 1972 and still lies there."},
 			{ID: "Q9", Visit: true, Group: "see", Unusual: 5, Hook: "Made up", Story: "Not asked for."},
 		})
 		_ = json.NewEncoder(w).Encode(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]any{"text": string(answer)}}}}}})
@@ -133,5 +143,11 @@ func TestStories(t *testing.T) {
 	run()
 	if asked != 1 || st.places["wd-Q2"].Story == nil {
 		t.Errorf("asked %d times; the wreck's story must be kept, the lake asked for again", asked)
+	}
+	long += "It was demolished in 2025."
+	gone = true
+	run()
+	if _, ok := st.places["wd-Q2"]; ok || len(st.places) != 1 {
+		t.Errorf("a place that is gone must go: %+v", st.places)
 	}
 }
