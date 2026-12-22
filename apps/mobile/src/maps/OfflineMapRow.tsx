@@ -16,6 +16,7 @@ import { type OfflineMap, savedMaps, type SavedMap, saveMap } from "./offline";
 export function OfflineMapRow({
   tripId,
   saved,
+  more,
   on,
   onSaved,
   onUse,
@@ -23,6 +24,8 @@ export function OfflineMapRow({
   tripId: string;
   /** The saved maps this trip has pins on. */
   saved: SavedMap[];
+  /** True when the trip has pins no saved map covers. */
+  more: boolean;
   on: boolean;
   onSaved: (all: SavedMap[]) => void;
   onUse: (on: boolean) => void;
@@ -85,15 +88,16 @@ export function OfflineMapRow({
             on={on}
             onPress={() => onUse(!on)}
           />
-        ) : (
+        ) : null}
+        {more ? (
           <ListRow
-            label={t("map.offline.save")}
+            label={t(saved.length > 0 ? "map.offline.another" : "map.offline.save")}
             detail={saving ?? t("map.offline.saveHint")}
             icon="download"
             loading={busy !== undefined}
             onPress={() => gate.run(() => void ask())}
           />
-        )}
+        ) : null}
         {choices
           ?.filter((m) => !saved.some((s) => s.cityId === m.cityId))
           .map((m) => (

@@ -1444,6 +1444,7 @@ export const en = {
     pinLabel: "Stop {{n}}, {{name}}, {{day}}",
     offline: {
       save: "Save this map",
+      another: "Save another city",
       saveHint: "It works with no signal once it's on your phone",
       saving: "Saving, {{percent}}%",
       use: "Use the saved map",

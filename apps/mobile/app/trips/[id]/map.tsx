@@ -163,10 +163,11 @@ export default function MapScreen() {
 
           <ScrollView contentContainerStyle={{ padding: 20, gap: 8 }}>
             {pins.length === 0 ? <Text color="muted">{t("map.noPins")}</Text> : null}
-            {offline ? null : (
+            {offline || pins.length === 0 ? null : (
               <OfflineMapRow
                 tripId={id}
                 saved={mine}
+                more={pins.some((p) => !mine.some((m) => covers(m, p)))}
                 on={useSaved}
                 onSaved={setSaved}
                 onUse={setUseSaved}
