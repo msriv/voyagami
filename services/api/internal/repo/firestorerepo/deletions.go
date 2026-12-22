@@ -153,6 +153,7 @@ func (s *Deletions) Purge(ctx context.Context, uid string, now time.Time) error 
 	for _, q := range []firestore.Query{
 		s.client.Collection(sessionsCollection).Where("userId", "==", uid),
 		s.client.Collection(phoneIndexCollection).Where("uid", "==", uid),
+		s.client.Collection(mailAddressCollection).Where("uid", "==", uid),
 		s.client.Collection(postReportsCollection).Where("uid", "==", uid),
 		s.client.Collection(blocksCollection).Where("byUid", "==", uid),
 		s.client.Collection(blocksCollection).Where("uid", "==", uid),

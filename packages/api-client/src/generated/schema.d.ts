@@ -211,6 +211,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/booking-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The person's address for forwarded emails, and what came in
+         * @description Everyone has an address of their own to forward confirmations to. It is
+         *     a secret: whoever knows it can put something in this list, but nothing
+         *     joins a trip before the person adds it with `addBookingsFromMail`. The
+         *     email itself is not kept, only what was read in it, for 30 days.
+         *     `address` is left out while this environment has no mail domain.
+         */
+        get: operations["getMyBookingMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/booking-mail/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get another address
+         * @description The old one stops working at once. Emails that wait stay.
+         */
+        post: operations["replaceMyBookingMailAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/booking-mail/{mailId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an email that waits
+         * @description Removing one that is not there succeeds.
+         */
+        delete: operations["deleteMyBookingMail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/export": {
         parameters: {
             query?: never;
@@ -1102,6 +1168,31 @@ export interface paths {
          *     Owners and editors only.
          */
         post: operations["importBookings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{tripId}/bookings/from-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the checked bookings of a forwarded email
+         * @description Takes an email of the caller's own from `getMyBookingMail` and adds the
+         *     bookings they kept, as they corrected them. All are added and the email
+         *     is gone, or nothing changes. Each counts as a forwarded booking.
+         *     Owners and editors only.
+         */
+        post: operations["addBookingsFromMail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3280,6 +3371,26 @@ export interface components {
             /** Format: double */
             confidence: number;
         };
+        BookingMailbox: {
+            /** @description The part of the address before the @. */
+            name: string;
+            /** @description Where to forward confirmations. Left out while this environment has no mail domain. */
+            address?: string;
+            mails: components["schemas"]["BookingMail"][];
+        };
+        BookingMail: {
+            id: string;
+            /** @description What the email says about who sent it. It proves nothing. */
+            from: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** @description Empty when no booking could be read. */
+            candidates: components["schemas"]["BookingCandidate"][];
+        };
+        BookingsFromMail: {
+            mailId: string;
+            bookings: components["schemas"]["BookingCreate"][];
+        };
         BookingList: {
             bookings: components["schemas"]["Booking"][];
         };
@@ -4067,6 +4178,72 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Unblocked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getMyBookingMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address and the emails that wait, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingMailbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    replaceMyBookingMailAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new address and the emails that wait. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingMailbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteMyBookingMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -5342,6 +5519,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingImportResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    addBookingsFromMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingsFromMail"];
+            };
+        };
+        responses: {
+            /** @description The bookings added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingList"];
                 };
             };
             400: components["responses"]["BadRequest"];

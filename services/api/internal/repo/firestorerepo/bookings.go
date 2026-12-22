@@ -88,8 +88,14 @@ func bookingFromSnap(snap *firestore.DocumentSnapshot) (model.Booking, error) {
 	if err := snap.DataTo(&d); err != nil {
 		return model.Booking{}, mapErr("decode booking", err)
 	}
+	b := bookingFromDoc(d)
+	b.ID = snap.Ref.ID
+	return b, nil
+}
+
+func bookingFromDoc(d bookingDoc) model.Booking {
 	b := model.Booking{
-		ID: snap.Ref.ID, Kind: d.Kind, Title: d.Title, Provider: d.Provider,
+		Kind: d.Kind, Title: d.Title, Provider: d.Provider,
 		StartTimeZone: d.StartTimeZone, EndTimeZone: d.EndTimeZone,
 		From: placeFromDoc(d.From), To: placeFromDoc(d.To), CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt,
 	}
@@ -102,7 +108,7 @@ func bookingFromSnap(snap *firestore.DocumentSnapshot) (model.Booking, error) {
 	if d.Price != nil {
 		b.Price = &model.Money{AmountMinor: d.Price.AmountMinor, Currency: d.Price.Currency}
 	}
-	return b, nil
+	return b
 }
 
 // Create stores a new booking.

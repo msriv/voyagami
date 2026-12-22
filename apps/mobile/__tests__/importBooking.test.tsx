@@ -132,4 +132,78 @@ describe("Import bookings", () => {
     expect(await screen.findByText(/^We couldn't read a booking in that one/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Type it in/ })).toBeTruthy();
   });
+
+  describe("from a forwarded email", () => {
+    const at = "2099-11-19T03:00:00Z";
+    const mail = {
+      id: "m1",
+      from: "asha@example.com",
+      receivedAt: "2099-11-01T03:00:00Z",
+      candidates: [
+        { booking: { ...flight, startsAt: at }, confidence: 0.9 },
+        { booking: stay, confidence: 0.9 },
+      ],
+    };
+    const box = { name: "k7m2", address: "k7m2@mail.example", mails: [mail] };
+    const open = () => renderRouter(routes, { initialUrl: "/trips/t1/import-booking" });
+
+    it("adds what was kept of it in one go", async () => {
+      const calls = mockApi({
+        "GET /v1/me/booking-mail": () => json(200, box),
+        "GET /v1/trips/t1/bookings": () => json(200, { bookings: [] }),
+        "POST /v1/trips/t1/bookings/from-mail": () => json(201, { bookings: [] }),
+      });
+      await open();
+      await fireEvent.press(await screen.findByRole("button", { name: /^VN 123, Old Quarter/ }));
+      expect(screen.getByText(/came by email from asha@example.com/)).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Include Old Quarter hotel" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Add 1 booking" }));
+      await waitFor(() =>
+        expect(calls.find((c) => c.key === "POST /v1/trips/t1/bookings/from-mail")?.body).toEqual({
+          mailId: "m1",
+          bookings: [{ ...flight, startsAt: at }],
+        }),
+      );
+      expect(calls.some((c) => c.key === "POST /v1/trips/t1/bookings")).toBe(false);
+    });
+
+    it("removes one with nothing in it", async () => {
+      const calls = mockApi({
+        "GET /v1/me/booking-mail": () =>
+          json(200, { ...box, mails: [{ ...mail, candidates: [] }] }),
+        "DELETE /v1/me/booking-mail/m1": () => json(204),
+      });
+      await open();
+      await fireEvent.press(
+        await screen.findByRole("button", { name: /^We couldn't read a booking in this one/ }),
+      );
+      expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
+      await fireEvent.press(screen.getByRole("button", { name: "Remove this email" }));
+      expect(await screen.findByRole("button", { name: /^Upload a PDF/ })).toBeTruthy();
+      expect(screen.queryByText("From your email")).toBeNull();
+      expect(calls.some((c) => c.key === "DELETE /v1/me/booking-mail/m1")).toBe(true);
+    });
+
+    it("shows the person's address, and asks before changing it", async () => {
+      const calls = mockApi({
+        "GET /v1/me/booking-mail": () => json(200, { ...box, mails: [] }),
+        "POST /v1/me/booking-mail/address": () =>
+          json(200, { ...box, address: "new1@mail.example", mails: [] }),
+      });
+      await open();
+      await fireEvent.press(await screen.findByRole("button", { name: /^Forward an email/ }));
+      expect(screen.getByText("k7m2@mail.example")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: /^Get a new address/ }));
+      expect(calls.some((c) => c.key.startsWith("POST"))).toBe(false);
+      await fireEvent.press(screen.getByRole("button", { name: /^Yes, change my address/ }));
+      expect(await screen.findByText("new1@mail.example")).toBeTruthy();
+    });
+
+    it("offers no address while there is none", async () => {
+      mockApi({ "GET /v1/me/booking-mail": () => json(200, { name: "k7m2", mails: [] }) });
+      await open();
+      await screen.findByRole("button", { name: /^Upload a PDF/ });
+      expect(screen.queryByRole("button", { name: /^Forward an email/ })).toBeNull();
+    });
+  });
 });

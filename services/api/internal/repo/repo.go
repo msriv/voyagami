@@ -315,6 +315,28 @@ type Bookings interface {
 	Delete(ctx context.Context, tripID, id string) error
 }
 
+// BookingMail keeps each person's address for forwarded emails and the emails
+// that wait for them to check.
+type BookingMail interface {
+	// Address returns the name before the @ of the person's address, making one the first time.
+	Address(ctx context.Context, uid string) (string, error)
+	// NewAddress gives the person another one. The old one stops working.
+	NewAddress(ctx context.Context, uid string) (string, error)
+	// Take counts one more email to an address and says whose it is. It returns
+	// ErrNotFound for an address nobody has, and ErrConflict once
+	// model.BookingMailsPerDay is reached.
+	Take(ctx context.Context, name string, now time.Time) (uid string, err error)
+	// Add keeps an email that was read, and drops the person's old ones.
+	Add(ctx context.Context, uid string, m model.BookingMail) error
+	// List returns the emails that wait, newest first.
+	List(ctx context.Context, uid string, now time.Time) ([]model.BookingMail, error)
+	// Delete removes one. Deleting a missing one is not an error.
+	Delete(ctx context.Context, uid, id string) error
+	// MoveToTrip adds the bookings to the trip and removes the email, both or
+	// neither. It returns ErrNotFound if the email is gone.
+	MoveToTrip(ctx context.Context, uid, id, tripID string, bs []model.Booking) error
+}
+
 // BookingFiles stores the records of files kept with bookings. The bytes are
 // in the media bucket; this only keeps what they are.
 type BookingFiles interface {

@@ -1,0 +1,50 @@
+name: Booking mail (dev)
+
+# Puts the mail worker (infra/booking-mail) on Cloudflare for the domain in
+# infra/envs/dev/booking-mail.json, with a new secret. Only the worker gets the
+# secret. The run prints its SHA-256, which goes into the same file so that the
+# API knows it. docs/booking-mail.md has the steps.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: booking-mail-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Deploy the mail worker
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/booking-mail
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - name: Deploy
+        run: |
+          domain="$(jq -er '.domain | select(. != "")' ../envs/dev/booking-mail.json)" || { echo "::error::Set the domain in infra/envs/dev/booking-mail.json first."; exit 1; }
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret first."; exit 1; }
+          jq -n --arg d "$domain" --arg api "$API" '{
+            name: "voyagami-booking-mail-dev", main: "worker.mjs", compatibility_date: "2026-12-01",
+            workers_dev: false, addresses: ["*@\($d)"], vars: {API: $api}
+          }' > wrangler.json
+          npx --yes wrangler@4.177.0 deploy
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          printf '%s' "$secret" | npx --yes wrangler@4.177.0 secret put SECRET
+          echo "secretSha256 for infra/envs/dev/booking-mail.json: $(printf '%s' "$secret" | sha256sum | cut -d' ' -f1)"

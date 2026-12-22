@@ -205,6 +205,9 @@ jobs:
           done
       - name: Shell scripts parse
         run: for f in infra/scripts/*.sh; do bash -n "$f"; done
+      - name: Mail worker
+        working-directory: infra/booking-mail
+        run: node --test
 
   # The single required status check. It always runs, so path filters never
   # leave a required check pending, and it fails if any needed job failed.

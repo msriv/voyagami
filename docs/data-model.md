@@ -337,6 +337,12 @@ Write: **server**, for any member. Owners and editors can take off any place, vi
 
 API (VOY-131, first part): `GET/POST /v1/trips/{id}/bookings`, `PATCH/DELETE .../{bookingId}` for hand-typed bookings (`source: "manual"`). Owners and editors write; every member reads. The encrypted `reference` is not built yet: it needs Cloud KMS. Times cannot be cleared by an update yet.
 
+Bookings added from a forwarded email have `source: "forward"`. Every other booking is `"manual"` for now, the ones read from a PDF or pasted text too.
+
+### `bookingMailAddresses/{name}` and `users/{uid}/bookingMail/{mailId}`
+
+Forwarding confirmations by email ([booking-mail.md](booking-mail.md)). The first says whose address `name@domain` is (`uid`), and how many emails came to it (`day`, `count`). The second is an email that waits for its owner to check: `from` (what the email says, unproven), `receivedAt` and `found`, a list of `{ booking, confidence }`. The email itself is never stored. **Server** only.
+
 ### `trips/{tripId}/bookings/{bookingId}/files/{fileId}`
 
 Tickets, vouchers and confirmations kept with a booking. The bytes are in the private media bucket at `trips/{tripId}/bookings/{bookingId}/files/{fileId}`; this document only says what they are. **Server** writes; nobody reads it directly.

@@ -1541,6 +1541,27 @@ type BookingList struct {
 	Bookings []Booking `json:"bookings"`
 }
 
+// BookingMail defines model for BookingMail.
+type BookingMail struct {
+	// Candidates Empty when no booking could be read.
+	Candidates []BookingCandidate `json:"candidates"`
+
+	// From What the email says about who sent it. It proves nothing.
+	From       string    `json:"from"`
+	Id         string    `json:"id"`
+	ReceivedAt time.Time `json:"receivedAt"`
+}
+
+// BookingMailbox defines model for BookingMailbox.
+type BookingMailbox struct {
+	// Address Where to forward confirmations. Left out while this environment has no mail domain.
+	Address *string       `json:"address,omitempty"`
+	Mails   []BookingMail `json:"mails"`
+
+	// Name The part of the address before the @.
+	Name string `json:"name"`
+}
+
 // BookingPlace defines model for BookingPlace.
 type BookingPlace struct {
 	// Code Airport or station code, if there is one.
@@ -1566,6 +1587,12 @@ type BookingUpdate struct {
 	StartsAt *time.Time    `json:"startsAt,omitempty"`
 	Title    *string       `json:"title,omitempty"`
 	To       *BookingPlace `json:"to,omitempty"`
+}
+
+// BookingsFromMail defines model for BookingsFromMail.
+type BookingsFromMail struct {
+	Bookings []BookingCreate `json:"bookings"`
+	MailId   string          `json:"mailId"`
 }
 
 // BudgetSummary defines model for BudgetSummary.
@@ -3462,6 +3489,9 @@ type CreateAskDraftJSONRequestBody = AskRequest
 // CreateBookingJSONRequestBody defines body for CreateBooking for application/json ContentType.
 type CreateBookingJSONRequestBody = BookingCreate
 
+// AddBookingsFromMailJSONRequestBody defines body for AddBookingsFromMail for application/json ContentType.
+type AddBookingsFromMailJSONRequestBody = BookingsFromMail
+
 // ImportBookingsJSONRequestBody defines body for ImportBookings for application/json ContentType.
 type ImportBookingsJSONRequestBody = BookingImportRequest
 
@@ -3590,6 +3620,15 @@ type ServerInterface interface {
 	// UnblockPerson Unblock someone
 	// (DELETE /v1/me/blocks/{userId})
 	UnblockPerson(w http.ResponseWriter, r *http.Request, userId string)
+	// GetMyBookingMail The person's address for forwarded emails, and what came in
+	// (GET /v1/me/booking-mail)
+	GetMyBookingMail(w http.ResponseWriter, r *http.Request)
+	// ReplaceMyBookingMailAddress Get another address
+	// (POST /v1/me/booking-mail/address)
+	ReplaceMyBookingMailAddress(w http.ResponseWriter, r *http.Request)
+	// DeleteMyBookingMail Remove an email that waits
+	// (DELETE /v1/me/booking-mail/{mailId})
+	DeleteMyBookingMail(w http.ResponseWriter, r *http.Request, mailId string)
 	// GetMyConsents The signed-in person's consent choices
 	// (GET /v1/me/consents)
 	GetMyConsents(w http.ResponseWriter, r *http.Request)
@@ -3695,6 +3734,9 @@ type ServerInterface interface {
 	// CreateBooking Add a booking
 	// (POST /v1/trips/{tripId}/bookings)
 	CreateBooking(w http.ResponseWriter, r *http.Request, tripId string)
+	// AddBookingsFromMail Add the checked bookings of a forwarded email
+	// (POST /v1/trips/{tripId}/bookings/from-mail)
+	AddBookingsFromMail(w http.ResponseWriter, r *http.Request, tripId string)
 	// ImportBookings Read bookings from a pasted confirmation or a PDF
 	// (POST /v1/trips/{tripId}/bookings/import)
 	ImportBookings(w http.ResponseWriter, r *http.Request, tripId string)
@@ -4180,6 +4222,60 @@ func (siw *ServerInterfaceWrapper) UnblockPerson(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnblockPerson(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyBookingMail operation middleware
+func (siw *ServerInterfaceWrapper) GetMyBookingMail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyBookingMail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceMyBookingMailAddress operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceMyBookingMailAddress(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceMyBookingMailAddress(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMyBookingMail operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMyBookingMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mailId" -------------
+	var mailId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mailId", r.PathValue("mailId"), &mailId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mailId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMyBookingMail(w, r, mailId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5124,6 +5220,32 @@ func (siw *ServerInterfaceWrapper) CreateBooking(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateBooking(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddBookingsFromMail operation middleware
+func (siw *ServerInterfaceWrapper) AddBookingsFromMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", r.PathValue("tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddBookingsFromMail(w, r, tripId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7556,6 +7678,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/posts/{postId}/block", wrapper.BlockPostAuthor)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/blocks", wrapper.ListMyBlocks)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/blocks/{userId}", wrapper.UnblockPerson)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/booking-mail", wrapper.GetMyBookingMail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/booking-mail/address", wrapper.ReplaceMyBookingMailAddress)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/booking-mail/{mailId}", wrapper.DeleteMyBookingMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/export", wrapper.ExportMyData)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/deletion", wrapper.CancelMyDeletion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/deletion", wrapper.GetMyDeletion)
@@ -7604,6 +7729,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/bookings", wrapper.ListBookings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/bookings", wrapper.CreateBooking)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/import", wrapper.ImportBookings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/from-mail", wrapper.AddBookingsFromMail)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}", wrapper.DeleteBooking)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}", wrapper.UpdateBooking)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/trips/{tripId}/bookings/{bookingId}/files", wrapper.ListBookingFiles)
@@ -8468,6 +8594,148 @@ func (response UnblockPerson401JSONResponse) VisitUnblockPersonResponse(w http.R
 type UnblockPerson503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response UnblockPerson503JSONResponse) VisitUnblockPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyBookingMailRequestObject struct {
+}
+
+type GetMyBookingMailResponseObject interface {
+	VisitGetMyBookingMailResponse(w http.ResponseWriter) error
+}
+
+type GetMyBookingMail200JSONResponse BookingMailbox
+
+func (response GetMyBookingMail200JSONResponse) VisitGetMyBookingMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyBookingMail401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMyBookingMail401JSONResponse) VisitGetMyBookingMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyBookingMail503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response GetMyBookingMail503JSONResponse) VisitGetMyBookingMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceMyBookingMailAddressRequestObject struct {
+}
+
+type ReplaceMyBookingMailAddressResponseObject interface {
+	VisitReplaceMyBookingMailAddressResponse(w http.ResponseWriter) error
+}
+
+type ReplaceMyBookingMailAddress200JSONResponse BookingMailbox
+
+func (response ReplaceMyBookingMailAddress200JSONResponse) VisitReplaceMyBookingMailAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceMyBookingMailAddress401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReplaceMyBookingMailAddress401JSONResponse) VisitReplaceMyBookingMailAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceMyBookingMailAddress503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response ReplaceMyBookingMailAddress503JSONResponse) VisitReplaceMyBookingMailAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMyBookingMailRequestObject struct {
+	MailId string `json:"mailId"`
+}
+
+type DeleteMyBookingMailResponseObject interface {
+	VisitDeleteMyBookingMailResponse(w http.ResponseWriter) error
+}
+
+type DeleteMyBookingMail204Response struct {
+}
+
+func (response DeleteMyBookingMail204Response) VisitDeleteMyBookingMailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteMyBookingMail401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteMyBookingMail401JSONResponse) VisitDeleteMyBookingMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMyBookingMail503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response DeleteMyBookingMail503JSONResponse) VisitDeleteMyBookingMailResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -10749,6 +11017,99 @@ func (response CreateBooking404JSONResponse) VisitCreateBookingResponse(w http.R
 type CreateBooking503JSONResponse struct{ UnavailableJSONResponse }
 
 func (response CreateBooking503JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddBookingsFromMailRequestObject struct {
+	TripId string `json:"tripId"`
+	Body   *AddBookingsFromMailJSONRequestBody
+}
+
+type AddBookingsFromMailResponseObject interface {
+	VisitAddBookingsFromMailResponse(w http.ResponseWriter) error
+}
+
+type AddBookingsFromMail201JSONResponse BookingList
+
+func (response AddBookingsFromMail201JSONResponse) VisitAddBookingsFromMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddBookingsFromMail400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AddBookingsFromMail400JSONResponse) VisitAddBookingsFromMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddBookingsFromMail401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AddBookingsFromMail401JSONResponse) VisitAddBookingsFromMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddBookingsFromMail403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AddBookingsFromMail403JSONResponse) VisitAddBookingsFromMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddBookingsFromMail404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AddBookingsFromMail404JSONResponse) VisitAddBookingsFromMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddBookingsFromMail503JSONResponse struct{ UnavailableJSONResponse }
+
+func (response AddBookingsFromMail503JSONResponse) VisitAddBookingsFromMailResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16378,6 +16739,15 @@ type StrictServerInterface interface {
 	// UnblockPerson Unblock someone
 	// (DELETE /v1/me/blocks/{userId})
 	UnblockPerson(ctx context.Context, request UnblockPersonRequestObject) (UnblockPersonResponseObject, error)
+	// GetMyBookingMail The person's address for forwarded emails, and what came in
+	// (GET /v1/me/booking-mail)
+	GetMyBookingMail(ctx context.Context, request GetMyBookingMailRequestObject) (GetMyBookingMailResponseObject, error)
+	// ReplaceMyBookingMailAddress Get another address
+	// (POST /v1/me/booking-mail/address)
+	ReplaceMyBookingMailAddress(ctx context.Context, request ReplaceMyBookingMailAddressRequestObject) (ReplaceMyBookingMailAddressResponseObject, error)
+	// DeleteMyBookingMail Remove an email that waits
+	// (DELETE /v1/me/booking-mail/{mailId})
+	DeleteMyBookingMail(ctx context.Context, request DeleteMyBookingMailRequestObject) (DeleteMyBookingMailResponseObject, error)
 	// GetMyConsents The signed-in person's consent choices
 	// (GET /v1/me/consents)
 	GetMyConsents(ctx context.Context, request GetMyConsentsRequestObject) (GetMyConsentsResponseObject, error)
@@ -16483,6 +16853,9 @@ type StrictServerInterface interface {
 	// CreateBooking Add a booking
 	// (POST /v1/trips/{tripId}/bookings)
 	CreateBooking(ctx context.Context, request CreateBookingRequestObject) (CreateBookingResponseObject, error)
+	// AddBookingsFromMail Add the checked bookings of a forwarded email
+	// (POST /v1/trips/{tripId}/bookings/from-mail)
+	AddBookingsFromMail(ctx context.Context, request AddBookingsFromMailRequestObject) (AddBookingsFromMailResponseObject, error)
 	// ImportBookings Read bookings from a pasted confirmation or a PDF
 	// (POST /v1/trips/{tripId}/bookings/import)
 	ImportBookings(ctx context.Context, request ImportBookingsRequestObject) (ImportBookingsResponseObject, error)
@@ -17135,6 +17508,80 @@ func (sh *strictHandler) UnblockPerson(w http.ResponseWriter, r *http.Request, u
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UnblockPersonResponseObject); ok {
 		if err := validResponse.VisitUnblockPersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyBookingMail operation middleware
+func (sh *strictHandler) GetMyBookingMail(w http.ResponseWriter, r *http.Request) {
+	var request GetMyBookingMailRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyBookingMail(ctx, request.(GetMyBookingMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyBookingMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyBookingMailResponseObject); ok {
+		if err := validResponse.VisitGetMyBookingMailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceMyBookingMailAddress operation middleware
+func (sh *strictHandler) ReplaceMyBookingMailAddress(w http.ResponseWriter, r *http.Request) {
+	var request ReplaceMyBookingMailAddressRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceMyBookingMailAddress(ctx, request.(ReplaceMyBookingMailAddressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceMyBookingMailAddress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceMyBookingMailAddressResponseObject); ok {
+		if err := validResponse.VisitReplaceMyBookingMailAddressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteMyBookingMail operation middleware
+func (sh *strictHandler) DeleteMyBookingMail(w http.ResponseWriter, r *http.Request, mailId string) {
+	var request DeleteMyBookingMailRequestObject
+
+	request.MailId = mailId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteMyBookingMail(ctx, request.(DeleteMyBookingMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteMyBookingMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteMyBookingMailResponseObject); ok {
+		if err := validResponse.VisitDeleteMyBookingMailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -18091,6 +18538,39 @@ func (sh *strictHandler) CreateBooking(w http.ResponseWriter, r *http.Request, t
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateBookingResponseObject); ok {
 		if err := validResponse.VisitCreateBookingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddBookingsFromMail operation middleware
+func (sh *strictHandler) AddBookingsFromMail(w http.ResponseWriter, r *http.Request, tripId string) {
+	var request AddBookingsFromMailRequestObject
+
+	request.TripId = tripId
+
+	var body AddBookingsFromMailJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddBookingsFromMail(ctx, request.(AddBookingsFromMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddBookingsFromMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddBookingsFromMailResponseObject); ok {
+		if err := validResponse.VisitAddBookingsFromMailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

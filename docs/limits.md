@@ -8,7 +8,7 @@ Every limit is checked on the server by the entitlements service. The app only r
 | ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `upcomingTrips`     | create trip                                   | trips the person owns that are planned and not yet ended. Joining a trip is free and not counted |
 | `bestOrder`         | suggest best order                            | `usage.bestOrderRuns` on the trip, raised after each run                                         |
-| `forwardedBookings` | import bookings                               | `usage.forwardedBookings` on the trip, raised by the number of bookings found                    |
+| `forwardedBookings` | import bookings, add from a forwarded email   | `usage.forwardedBookings` on the trip, raised by the bookings found, or added from an email      |
 | `multiCurrency`     | add or change an expense in a second currency | a flag, no counter                                                                               |
 | `receiptScans`      | scan a receipt                                | a flag, no counter                                                                               |
 | `topPicks`          | recommendations list                          | a cap on the list: Free sees the top 5 per category, the response says `hasMore`; no counter     |

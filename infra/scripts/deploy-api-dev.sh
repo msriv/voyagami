@@ -3,7 +3,8 @@
 # Used by `make deploy-dev` and by the "Deploy API (dev)" workflow (VOY-94).
 #
 # Needs: docker, gcloud signed in with access to the dev project. Terraform owns
-# the service's shape; this only changes the image.
+# the service's shape; this changes the image, and the mail domain from the same
+# file that Terraform reads, so that a new domain needs no apply.
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-voyagami-dev-512208}"
@@ -22,10 +23,12 @@ echo "Building ${image}"
 docker build --platform linux/amd64 -t "$image" "$root/services/api"
 docker push "$image"
 
+mail="$(jq -r 'select(.domain != "") | "BOOKING_MAIL_DOMAIN=\(.domain),BOOKING_MAIL_SECRET_SHA256=\(.secretSha256)"' "$root/infra/envs/dev/booking-mail.json")"
+
 echo "Deploying to ${SERVICE}"
 gcloud run deploy "$SERVICE" \
   --project "$PROJECT_ID" --region "$REGION" \
-  --image "$image" --timeout 3600 --memory 1Gi --quiet # the same as infra/modules/cloud-run
+  --image "$image" ${mail:+--update-env-vars "$mail"} --timeout 3600 --memory 1Gi --quiet # the same as infra/modules/cloud-run
 
 url="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format 'value(status.url)')"
 echo "Checking ${url}/health"

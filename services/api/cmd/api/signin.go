@@ -166,6 +166,9 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	if cfg.VertexLocation != "" && cfg.GCPProject != "" {
 		deps.options = append(deps.options, server.WithImporter(&importer.Vertex{
 			Project: cfg.GCPProject, Location: cfg.VertexLocation, Model: cfg.VertexModel,
+		}), server.WithBookingMail(server.BookingMailConfig{
+			Store: firestorerepo.NewBookingMail(client), Push: newPush(cfg, logger, devices),
+			Domain: cfg.BookingMailDomain, SecretSHA256: cfg.BookingMailSecretSHA256, Dev: cfg.Env == "dev",
 		}))
 	} else {
 		logger.Warn("VERTEX_LOCATION or GCP_PROJECT is not set, so reading bookings from text and PDFs is off")

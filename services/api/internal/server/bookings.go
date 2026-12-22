@@ -126,13 +126,7 @@ func (h *handlers) CreateBooking(ctx context.Context, req api.CreateBookingReque
 	case api.ForbiddenJSONResponse:
 		return api.CreateBooking403JSONResponse{ForbiddenJSONResponse: d}, nil
 	}
-	b := req.Body
-	nb := model.Booking{
-		ID: model.NewID(), Kind: string(b.Kind), Title: strings.TrimSpace(b.Title), CreatedBy: uid,
-		From: placeIn(b.From), To: placeIn(b.To),
-	}
-	applyBookingFields(&nb, b.Provider, b.StartsAt, b.EndsAt, b.StartTimeZone, b.EndTimeZone, b.Price)
-	saved, err := h.bookings.Create(ctx, req.TripId, nb)
+	saved, err := h.bookings.Create(ctx, req.TripId, newBooking(uid, *req.Body))
 	if err != nil {
 		if msg, ok := badRequest(err); ok {
 			return api.CreateBooking400JSONResponse{BadRequestJSONResponse: errInvalid(ctx, msg)}, nil
@@ -141,6 +135,15 @@ func (h *handlers) CreateBooking(ctx context.Context, req api.CreateBookingReque
 	}
 	h.record(ctx, req.TripId, model.Activity{Kind: model.ActivityBookingAdded, ActorUID: uid, Subject: saved.Title, TargetID: saved.ID})
 	return api.CreateBooking201JSONResponse(bookingFrom(saved)), nil
+}
+
+func newBooking(uid string, b api.BookingCreate) model.Booking {
+	nb := model.Booking{
+		ID: model.NewID(), Kind: string(b.Kind), Title: strings.TrimSpace(b.Title), CreatedBy: uid,
+		From: placeIn(b.From), To: placeIn(b.To),
+	}
+	applyBookingFields(&nb, b.Provider, b.StartsAt, b.EndsAt, b.StartTimeZone, b.EndTimeZone, b.Price)
+	return nb
 }
 
 // applyBookingFields copies the optional fields that were sent onto b.

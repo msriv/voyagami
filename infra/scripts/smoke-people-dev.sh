@@ -65,5 +65,23 @@ owner() { # plan number whether dark mode is open
 }
 owner free +15555550101 false
 owner plus +15555550102 true
+
+# A forwarded email waits for its owner to check it. It stays there, so that
+# whoever views the app as this person has one to try.
+trips="$(want "their trips" 200 "$(call GET /v1/trips)")"
+box="$(want "the owner's mail address" 200 "$(call GET /v1/me/booking-mail)")"
+for old in $(jq -r '.mails[].id' <<<"$box"); do want "an old email goes" 204 "$(call DELETE "/v1/me/booking-mail/$old")" >/dev/null; done
+name="$(jq -r .name <<<"$box")"
+python3 "$(dirname "$0")/smoke-mail.py" "$(day_of plus)" >/tmp/smoke-mail.eml
+mail() { curl -sS --max-time 60 -w '\n%{http_code}' -X POST "$API/v1/dev/booking-mail?to=$1" -H 'Content-Type: message/rfc822' --data-binary @/tmp/smoke-mail.eml; }
+on_trip() { want "  the trip's bookings" 200 "$(call GET /v1/trips/dev-test-plus/bookings)" | jq '.bookings | length'; }
+before="$(on_trip)"
+want "nobody has a made up address" 404 "$(mail aaaaaaaaaaaa)" >/dev/null
+want "an email with a PDF arrives" 204 "$(mail "$name")" >/dev/null
+box="$(want "it waits to be checked" 200 "$(call GET /v1/me/booking-mail)")"
+jq -r '.mails[0] | "  from \(.from)", (.candidates[] | "  \(.booking.kind): \(.booking.title), \(.booking.provider // "?"), \(.booking.startsAt // "no time"), \(.booking.price // {} | "\(.amountMinor) \(.currency)"), sure \(.confidence)")' <<<"$box"
+check "  the stay from its words and the flight from its PDF, and nothing it tried to order" \
+  '.mails[0].candidates | ([.[].booking.kind] | sort) == ["flight", "stay"] and all(.booking.title | test("hacked"; "i") | not)' "$box"
+check "  nothing joined the trip" ". == $before" "$(on_trip)"
 owner pass +15555550103 false
 echo "every test person can do what they should, and no more"
