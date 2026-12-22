@@ -18,7 +18,14 @@ import { emitLimitReached } from "@/plans/limitEvents";
 import { parseSse } from "@/trips/sse";
 
 import { apiBaseUrl } from "./config";
-import { clearDevice, loadOnboarded, loadTokens, saveOnboarded, saveTokens } from "./tokenStore";
+import {
+  clearDevice,
+  loadOnboarded,
+  loadTokens,
+  saveOnboarded,
+  saveOwnSession,
+  saveTokens,
+} from "./tokenStore";
 
 /** A 403 `limit_reached` opens the paywall for its feature. No screen handles this itself. */
 function reportLimit(response: Response): void {
@@ -125,6 +132,8 @@ interface AuthContextValue {
   api: ApiClient;
   /** Keep the tokens from a successful sign-in. The router then moves to the signed-in screens. */
   signIn: (tokens: StoredTokens) => Promise<void>;
+  /** Puts another session on this phone without ending the one it has. Only test builds call it. */
+  switchSession: (tokens: StoredTokens) => void;
   signOut: () => Promise<void>;
   /** Clears everything stored on this device without calling the server, then shows Welcome. */
   resetDevice: () => Promise<void>;
@@ -152,6 +161,7 @@ export function AuthProvider({
   const [pendingPhone, setPendingPhone] = useState<string | null>(null);
   const [onboarded, setOnboarded] = useState(false);
   const tokens = useRef<StoredTokens | null>(null);
+  const switchingTo = useRef<StoredTokens | null>(null);
 
   const api = useMemo(
     () =>
@@ -187,12 +197,38 @@ export function AuthProvider({
     };
   }, []);
 
-  const signIn = useCallback(async (next: StoredTokens) => {
+  const start = useCallback(async (next: StoredTokens) => {
     tokens.current = next;
     await saveTokens(next);
     setPendingPhone(null);
     setStatus("signedIn");
   }, []);
+
+  const signIn = useCallback(
+    async (next: StoredTokens) => {
+      await saveOwnSession(null).catch(() => undefined);
+      await start(next);
+    },
+    [start],
+  );
+
+  const switchSession = useCallback((next: StoredTokens) => {
+    switchingTo.current = next;
+    tokens.current = null;
+    setStatus("signedOut");
+  }, []);
+
+  // The second half of a switch waits until every signed-in screen has gone, so nothing the last
+  // person loaded is left on screen or on the phone.
+  useEffect(() => {
+    const next = switchingTo.current;
+    if (status !== "signedOut" || !next) return;
+    switchingTo.current = null;
+    void localStore()
+      .clear()
+      .catch(() => undefined)
+      .then(() => start(next));
+  }, [status, start]);
 
   const signOut = useCallback(async () => {
     // Best effort: the device is signed out even if the server cannot be reached.
@@ -243,6 +279,7 @@ export function AuthProvider({
       status,
       api,
       signIn,
+      switchSession,
       signOut,
       resetDevice,
       onboarded,
@@ -255,6 +292,7 @@ export function AuthProvider({
       status,
       api,
       signIn,
+      switchSession,
       signOut,
       resetDevice,
       onboarded,

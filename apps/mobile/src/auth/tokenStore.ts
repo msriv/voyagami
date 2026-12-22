@@ -27,6 +27,25 @@ export async function saveTokens(tokens: StoredTokens | null): Promise<void> {
   ]);
 }
 
+const ownKey = "voyagami.ownSession";
+
+/** The tester's own session, kept while a test build shows the app as a test person. */
+export interface OwnSession {
+  tokens: StoredTokens;
+  /** The test person's number. */
+  viewingAs: string;
+}
+
+export async function loadOwnSession(): Promise<OwnSession | null> {
+  const saved = await SecureStore.getItemAsync(ownKey);
+  return saved ? (JSON.parse(saved) as OwnSession) : null;
+}
+
+export async function saveOwnSession(own: OwnSession | null): Promise<void> {
+  if (own === null) await SecureStore.deleteItemAsync(ownKey);
+  else await SecureStore.setItemAsync(ownKey, JSON.stringify(own));
+}
+
 const onboardedKey = "voyagami.onboarded";
 
 /** Whether first-run onboarding was finished on this device. */
@@ -66,5 +85,11 @@ export async function saveConsents(json: string | null): Promise<void> {
 
 /** Forgets everything kept on this device, so the next launch starts at Welcome. */
 export async function clearDevice(): Promise<void> {
-  await Promise.all([saveTokens(null), saveOnboarded(false), saveTour(null), saveConsents(null)]);
+  await Promise.all([
+    saveTokens(null),
+    saveOwnSession(null),
+    saveOnboarded(false),
+    saveTour(null),
+    saveConsents(null),
+  ]);
 }

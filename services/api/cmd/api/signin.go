@@ -192,6 +192,9 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	}
 	sms := otp.NewLimited(stub, otp.DefaultLimits)
 	svc := signin.NewService(sms, firestorerepo.NewAccounts(client), firestorerepo.NewSessions(client), keys)
-	deps.options = append(deps.options, server.WithSignIn(devPlanSignIn{svc, firestorerepo.NewEntitlements(client)}))
+	deps.options = append(deps.options, server.WithSignIn(devPeopleSignIn{
+		Service: svc, accounts: svc, plans: firestorerepo.NewEntitlements(client),
+		users: users, trips: trips, stops: firestorerepo.NewStops(client),
+	}))
 	return deps, nil
 }

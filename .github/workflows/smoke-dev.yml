@@ -28,3 +28,12 @@ jobs:
       - run: infra/scripts/smoke-feed-dev.sh
         env:
           API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}
+  people:
+    name: Test people
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: infra/scripts/smoke-people-dev.sh
+        env:
+          API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}

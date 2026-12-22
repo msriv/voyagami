@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http/httptest"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/msriv/voyagami/services/api/internal/api"
+	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/model"
 	"github.com/msriv/voyagami/services/api/internal/repo"
 )
@@ -205,6 +207,58 @@ func TestBookingFilesCap(t *testing.T) {
 	}
 	if c := call(h, "POST", path, "owner", `{"name":"a.jpg","contentType":"image/jpeg","size":10}`).Code; c != 400 {
 		t.Fatalf("over the cap: %d", c)
+	}
+}
+
+func TestBookingFilesPlanLimit(t *testing.T) {
+	plans := &livePlans{usage: map[model.UsageCounter]int{}}
+	media := &fakeMedia{objects: map[string]storedObject{}}
+	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner"}, WithTrips(newFakeTrips()),
+		WithBookings(&fakeBookings{byID: map[string]model.Booking{}}),
+		WithBookingFiles(&fakeBookingFiles{byID: map[string]model.BookingFile{}}, media),
+		WithUsage(plans), WithEntitlements(entitlements.New(entitlements.Free()), plans))
+	var trip api.Trip
+	_ = json.Unmarshal(call(h, "POST", "/v1/trips", "owner", newTripBody).Body.Bytes(), &trip)
+	var b api.Booking
+	_ = json.Unmarshal(call(h, "POST", "/v1/trips/"+trip.Id+"/bookings", "owner", `{"kind":"stay","title":"Hotel"}`).Body.Bytes(), &b)
+	path := "/v1/trips/" + trip.Id + "/bookings/" + b.Id + "/files"
+	refused := func(rec *httptest.ResponseRecorder) bool {
+		var e api.Error
+		_ = json.Unmarshal(rec.Body.Bytes(), &e)
+		return rec.Code == 403 && e.Code == "limit_reached" && e.Feature != nil && *e.Feature == "files"
+	}
+
+	// Four uploads start while there is room; only three can finish.
+	ids := make([]string, 4)
+	for i := range ids {
+		var up api.BookingFileUpload
+		_ = json.Unmarshal(call(h, "POST", path, "owner", `{"name":"a.jpg","contentType":"image/jpeg","size":10}`).Body.Bytes(), &up)
+		ids[i] = up.FileId
+		media.objects["trips/"+trip.Id+"/bookings/"+b.Id+"/files/"+up.FileId] = storedObject{10, "image/jpeg"}
+	}
+	for _, id := range ids[:3] {
+		if rec := call(h, "POST", path+"/"+id+"/done", "owner", ""); rec.Code != 200 {
+			t.Fatalf("done: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if rec := call(h, "POST", path+"/"+ids[3]+"/done", "owner", ""); !refused(rec) {
+		t.Fatalf("fourth done: %d %s", rec.Code, rec.Body)
+	}
+	if len(media.objects) != 3 {
+		t.Fatalf("a refused upload must be removed: %+v", media.objects)
+	}
+	if rec := call(h, "POST", path, "owner", `{"name":"a.jpg","contentType":"image/jpeg","size":10}`); !refused(rec) {
+		t.Fatalf("fourth start: %d %s", rec.Code, rec.Body)
+	}
+
+	// Deleting one makes room, and deleting the booking gives all of them back.
+	call(h, "DELETE", path+"/"+ids[0], "owner", "")
+	if rec := call(h, "POST", path, "owner", `{"name":"a.jpg","contentType":"image/jpeg","size":10}`); rec.Code != 201 {
+		t.Fatalf("after a delete: %d %s", rec.Code, rec.Body)
+	}
+	call(h, "DELETE", "/v1/trips/"+trip.Id+"/bookings/"+b.Id, "owner", "")
+	if n := plans.usage[model.UsageFiles]; n != 0 {
+		t.Fatalf("still counted: %d", n)
 	}
 }
 

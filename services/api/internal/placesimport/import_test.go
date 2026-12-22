@@ -331,6 +331,29 @@ func TestHideGone(t *testing.T) {
 	}
 }
 
+func TestOldMap(t *testing.T) {
+	answer := func(at time.Time, name string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, `{"osm3s":{"timestamp_osm_base":%q},"elements":[{"type":"node","id":1,"tags":{"name":%q}}]}`, at.UTC().Format(time.RFC3339), name)
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/old", answer(time.Now().AddDate(0, -4, 0), "old"))
+	mux.HandleFunc("/new", answer(time.Now().Add(-time.Hour), "new"))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	im := New(&memStore{}, memFiles{}, "", slog.New(slog.DiscardHandler))
+	im.Overpass = []string{srv.URL + "/old", srv.URL + "/new"}
+	im.Sleep = func(context.Context, time.Duration) error { return nil }
+	if list, whole, err := im.fetchOSM(context.Background(), cities.City{}); err != nil || !whole || list[0].Tags["name"] != "new" {
+		t.Errorf("%v %v %v: a refresh must pass over the old map", list, whole, err)
+	}
+	im.SaveEarly = true
+	if list, whole, err := im.fetchOSM(context.Background(), cities.City{}); err != nil || whole || list[0].Tags["name"] != "old" {
+		t.Errorf("%v %v %v: a new city takes it, and nothing is hidden for it", list, whole, err)
+	}
+}
+
 func TestChainsAreLeftOut(t *testing.T) {
 	for want, tags := range map[bool]map[string]string{
 		true:  {"name": "Domo Domo", "amenity": "restaurant", "brand": "Domo"},

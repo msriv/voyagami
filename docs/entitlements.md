@@ -34,7 +34,7 @@ Plus monthly, Plus yearly and the free trial open the same features. The store p
 - Whole-trip features (best order, bookings, files, multi-currency, live crew map) unlock for everyone on a trip when any member has Plus or the trip has a Trip Pass.
 - A Trip Pass opens trip features for the crew but never the account ones: upcoming-trip count, Ask drafts, dark mode.
 - Always free, whatever the table says: joining trips, settle-up, meet points, data export, offline plan and tickets.
-- Every environment uses the Free table. In dev, an account with no mock plan gets `User.Unlimited` and skips it; the three mock accounts get Free, Plus and Trip Pass (see `limits.md`).
+- Every environment uses the Free table. In dev, an account with no mock plan gets `User.Unlimited` and skips it; the test people get Free, Plus or a Trip Pass (see `limits.md`).
 - Downgrading never deletes data. When a person or trip is over a cap (for example after Plus ends), `Decision.ReadOnly` is true: the content stays and can be read, but it cannot be changed until the count is back under the cap or Plus returns. Being exactly at the cap is full, not read-only.
 
 ## Endpoints and app hook
