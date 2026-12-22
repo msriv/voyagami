@@ -307,7 +307,8 @@ func (im *Importer) tell(ctx context.Context, city string, ids []string, arts ma
 					im.Log.Warn("story refused", "city", city, "place", names[v.ID], "reason", err.Error(), "hook", v.Hook, "story", v.Story)
 					continue
 				}
-				im.Log.Info("story", "city", city, "place", names[v.ID], "unusual", v.Unusual, "hook", v.Hook, "story", v.Story, "from", a.url())
+				im.Log.Info("story", "city", city, "place", names[v.ID], "unusual", v.Unusual, "hook", v.Hook, "story", v.Story, "from", a.url(),
+					"mayBeGone", goneWords.FindString(a.text))
 				out[v.ID] = told{group: model.PlaceGroup(v.Group), PlaceStory: model.PlaceStory{
 					Hook: v.Hook, Text: v.Story, Unusual: v.Unusual,
 					Source: sourceWikipedia, URL: a.url(), Licence: licenceWikipedia, Revision: a.rev,
@@ -371,9 +372,29 @@ func holdsUp(v verdict, source string) error {
 	return nil
 }
 
+// goneArticles are places that no longer stand although their article, by its
+// title, still reads as if they do. Take one off when the article catches up.
+var goneArticles = []string{
+	"Tòa nhà Hàm Cá Mập", // Hanoi, torn down in 2025
+}
+
 // addStories puts a story on the candidates that have an article worth
 // telling, and adds the places OpenStreetMap does not list when they have a photo.
 func (im *Importer) addStories(ctx context.Context, c cities.City, all []candidate, found map[string]item, arts map[string]article) []candidate {
+	var hide []string
+	for id, a := range arts {
+		if !slices.Contains(goneArticles, a.title) {
+			continue
+		}
+		delete(arts, id)
+		hide = append(hide, "wd-"+id)
+		all = slices.DeleteFunc(all, func(k candidate) bool {
+			if k.wikidata == id {
+				hide = append(hide, k.ID)
+			}
+			return k.wikidata == id
+		})
+	}
 	at := map[string]int{} // the best described candidate of each item
 	for i, k := range all {
 		if j, ok := at[k.wikidata]; k.wikidata != "" && (!ok || k.score > all[j].score) {
@@ -407,10 +428,10 @@ func (im *Importer) addStories(ctx context.Context, c cities.City, all []candida
 	fresh, no := im.tell(ctx, c.ID, unread, arts, names)
 	maps.Copy(stories, fresh)
 	// Places an earlier import added for their story, and that turn out to be gone.
-	for i, id := range no {
-		no[i] = "wd-" + id
+	for _, id := range no {
+		hide = append(hide, "wd-"+id)
 	}
-	if err := im.Store.HidePlaces(ctx, no); err != nil {
+	if err := im.Store.HidePlaces(ctx, hide); err != nil {
 		im.Log.Warn("places not hidden", "city", c.ID, "error", err)
 	}
 	for _, id := range ids {
