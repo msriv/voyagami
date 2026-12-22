@@ -47,7 +47,8 @@ const pick = {
 
 const base = (hasMore: boolean, plan = "free") => ({
   "GET /v1/me": () => json(200, { id: "u1" }),
-  "GET /v1/trips/t1/entitlements": () => json(200, { plan, features: {} }),
+  "GET /v1/trips/t1/entitlements": () =>
+    json(200, { plan, features: { topPicks: { allowed: true, limit: plan === "free" ? 5 : -1 } } }),
   "GET /v1/trips/t1/recommendations": () => json(200, { category: "eat", items: [pick], hasMore }),
 });
 

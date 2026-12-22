@@ -8,8 +8,8 @@ import { ApiError, type components } from "@voyagami/api-client";
 
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { useEntitlement } from "@/entitlements";
 import { usePaywall } from "@/plans/Paywall";
-import { useTripPlan } from "@/plans/useTripPlan";
 import { PhotoStamp, PlacePhoto } from "@/photos/PlacePhoto";
 import type { Photo } from "@/photos/useCityPhotos";
 import { opensOn } from "@/places/hours";
@@ -72,8 +72,8 @@ export default function PicksScreen() {
   const { api } = useAuth();
   const router = useRouter();
   const paywall = usePaywall();
-  const { plan } = useTripPlan(useLocalSearchParams<{ id: string }>().id);
   const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
+  const plan = useEntitlement("topPicks", id);
   const [group, setGroup] = useState<Group>("eat");
   const [limit, setLimit] = useState<number | undefined>();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -166,7 +166,7 @@ export default function PicksScreen() {
     .join(", ");
 
   const seeMore = () => {
-    if (plan === "free") paywall.show("topPicks");
+    if (plan.loaded && plan.limit !== -1) paywall.show("topPicks");
     else setLimit(50);
   };
 

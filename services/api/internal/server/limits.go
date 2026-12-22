@@ -27,7 +27,7 @@ const (
 // the feature to show the right paywall.
 func limitBody(ctx context.Context, f entitlements.Feature, message string) api.Error {
 	e := errBody(ctx, codeLimitReached, message)
-	feature := string(f)
+	feature := api.PlanFeature(f)
 	e.Feature = &feature
 	return e
 }

@@ -1,9 +1,14 @@
 import { renderHook, waitFor } from "@testing-library/react-native";
 
+import { localStore } from "@/local/store";
+
 import { useEntitlement } from "..";
 
 const mockApi = { GET: jest.fn(), unwrap: jest.fn((p: Promise<unknown>) => p) };
 jest.mock("@/auth", () => ({ useAuth: () => ({ api: mockApi, status: "signedIn" }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: jest.requireActual<typeof import("react")>("react").useEffect,
+}));
 
 const answer = {
   plan: "free",
@@ -38,5 +43,15 @@ describe("useEntitlement", () => {
     const { result } = await renderHook(() => useEntitlement("multiCurrency"));
     await waitFor(() => expect(mockApi.GET).toHaveBeenCalled());
     expect(result.current).toMatchObject({ loaded: false, allowed: false });
+  });
+
+  it("keeps the last answer when the phone is offline", async () => {
+    await localStore().put("entitlements:t1", {
+      plan: "plus",
+      features: { offlineMaps: { allowed: true, limit: -1, used: 0, needsPlus: false } },
+    });
+    mockApi.GET.mockRejectedValue(new Error("offline"));
+    const { result } = await renderHook(() => useEntitlement("offlineMaps", "t1"));
+    await waitFor(() => expect(result.current.allowed).toBe(true));
   });
 });

@@ -67,32 +67,58 @@ type scope int
 const (
 	// scopeFree is never limited.
 	scopeFree scope = iota
+	// scopeAccount unlocks only for the person who has Plus. A Trip Pass never opens it.
+	scopeAccount
 	// scopeUser unlocks for the person who has Plus, or anyone on a trip with a pass.
 	scopeUser
 	// scopeTrip unlocks for everyone on the trip when any member has Plus or the trip has a pass.
 	scopeTrip
 )
 
-var scopes = map[Feature]scope{
-	UpcomingTrips:     scopeUser,
-	AskDrafts:         scopeUser,
-	ReceiptScans:      scopeUser,
-	OfflineMaps:       scopeUser,
-	GmailImport:       scopeUser,
-	DarkMode:          scopeUser,
-	BestOrder:         scopeTrip,
-	RecapSeconds:      scopeTrip,
-	ForwardedBookings: scopeTrip,
-	Files:             scopeTrip,
-	JournalPhotos:     scopeUser,
-	TopPicks:          scopeUser,
-	MultiCurrency:     scopeTrip,
-	LiveCrewMap:       scopeTrip,
-	JoinTrip:          scopeFree,
-	SettleUp:          scopeFree,
-	MeetPoints:        scopeFree,
-	DataExport:        scopeFree,
-	OfflinePlan:       scopeFree,
+// kind says how a feature is limited on Free.
+type kind int
+
+const (
+	// flag is on or off: closed on Free when the limit is 0.
+	flag kind = iota
+	// perPerson counts what the person has used (User.Used).
+	perPerson
+	// perTrip counts what the trip has used (Trip.Used).
+	perTrip
+	// size is the longest or largest one may be, so nothing is counted.
+	size
+)
+
+type rule struct {
+	scope scope
+	kind  kind
+	// free is what a person without Plus gets. 0 closes a flag.
+	free int
+}
+
+// rules is the one place that says which plan opens what. A new feature is a
+// constant above, a line here and its name in PlanFeature in api/openapi.yaml.
+// docs/entitlements.md has the steps.
+var rules = map[Feature]rule{
+	UpcomingTrips:     {scopeAccount, perPerson, 2},
+	AskDrafts:         {scopeAccount, perPerson, 3},
+	DarkMode:          {scopeAccount, flag, 0},
+	JournalPhotos:     {scopeUser, perTrip, 30},
+	TopPicks:          {scopeUser, size, 5},
+	ReceiptScans:      {scopeUser, flag, 0},
+	OfflineMaps:       {scopeUser, flag, 0},
+	GmailImport:       {scopeUser, flag, 0},
+	BestOrder:         {scopeTrip, perTrip, 1},
+	ForwardedBookings: {scopeTrip, perTrip, 5},
+	Files:             {scopeTrip, perTrip, 3},
+	RecapSeconds:      {scopeTrip, size, 30},
+	MultiCurrency:     {scopeTrip, flag, 0},
+	LiveCrewMap:       {scopeTrip, flag, 0},
+	JoinTrip:          {scope: scopeFree},
+	SettleUp:          {scope: scopeFree},
+	MeetPoints:        {scope: scopeFree},
+	DataExport:        {scope: scopeFree},
+	OfflinePlan:       {scope: scopeFree},
 }
 
 // Limits holds what a person without Plus gets, per feature.
@@ -100,22 +126,13 @@ type Limits map[Feature]int
 
 // Free returns the Free plan values from the Plans Spec board.
 func Free() Limits {
-	return Limits{
-		UpcomingTrips:     2,
-		BestOrder:         1,
-		ForwardedBookings: 5,
-		Files:             3,
-		JournalPhotos:     30,
-		TopPicks:          5,
-		AskDrafts:         3,
-		RecapSeconds:      30,
-		MultiCurrency:     0,
-		LiveCrewMap:       0,
-		ReceiptScans:      0,
-		OfflineMaps:       0,
-		GmailImport:       0,
-		DarkMode:          0,
+	l := Limits{}
+	for f, r := range rules {
+		if r.scope != scopeFree {
+			l[f] = r.free
+		}
 	}
+	return l
 }
 
 // NoLimits returns a table with every limit off, for dev.
@@ -196,21 +213,21 @@ func New(free Limits) *Service { return &Service{free: free} }
 // Check says whether the user may add one more of a counted feature, or use a
 // flag feature. Unknown features are refused.
 func (s *Service) Check(user User, trip *Trip, f Feature) Decision {
-	sc, known := scopes[f]
+	r, known := rules[f]
 	if !known {
 		return Decision{}
 	}
-	if sc == scopeFree {
+	if r.scope == scopeFree {
 		return Decision{Allowed: true, Limit: Unlimited}
 	}
 	used := user.Used[f]
-	if trip != nil && countedPerTrip(f) {
+	if trip != nil && r.kind == perTrip {
 		used = trip.Used[f]
 	}
 	if user.Unlimited {
 		return Decision{Allowed: true, Limit: Unlimited, Used: used}
 	}
-	if unlocked(f, sc, user, trip) {
+	if unlocked(r.scope, user, trip) {
 		return Decision{Allowed: true, Limit: Unlimited, Used: used}
 	}
 	limit, ok := s.free[f]
@@ -220,7 +237,7 @@ func (s *Service) Check(user User, trip *Trip, f Feature) Decision {
 	switch {
 	case limit == Unlimited:
 		return Decision{Allowed: true, Limit: Unlimited, Used: used}
-	case isFlag(f):
+	case r.kind == flag:
 		return Decision{Allowed: limit != 0, Limit: limit, Used: used, NeedsPlus: limit == 0}
 	default:
 		ok := used < limit
@@ -228,49 +245,23 @@ func (s *Service) Check(user User, trip *Trip, f Feature) Decision {
 	}
 }
 
-func unlocked(f Feature, sc scope, user User, trip *Trip) bool {
+func unlocked(sc scope, user User, trip *Trip) bool {
 	if user.Plus {
 		return true
 	}
 	if trip == nil {
 		return false
 	}
-	if trip.Pass && !accountOnly(f) {
+	if trip.Pass && sc != scopeAccount {
 		return true
 	}
 	return sc == scopeTrip && trip.MemberPlus
 }
 
-// accountOnly is true for features that belong to the person, not to a trip, so a Trip Pass never opens them.
-func accountOnly(f Feature) bool {
-	switch f {
-	case UpcomingTrips, AskDrafts, DarkMode:
-		return true
-	}
-	return false
-}
-
-// countedPerTrip is true for counters kept on the trip rather than the person.
-func countedPerTrip(f Feature) bool {
-	switch f {
-	case BestOrder, ForwardedBookings, Files, JournalPhotos:
-		return true
-	}
-	return false
-}
-
-func isFlag(f Feature) bool {
-	switch f {
-	case MultiCurrency, LiveCrewMap, ReceiptScans, OfflineMaps, GmailImport, DarkMode:
-		return true
-	}
-	return false
-}
-
 // All lists every feature the service knows, in a stable order.
 func All() []Feature {
-	all := make([]Feature, 0, len(scopes))
-	for f := range scopes {
+	all := make([]Feature, 0, len(rules))
+	for f := range rules {
 		all = append(all, f)
 	}
 	sort.Slice(all, func(i, j int) bool { return all[i] < all[j] })

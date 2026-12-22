@@ -56,7 +56,7 @@ func TestCheck(t *testing.T) {
 
 func TestAlwaysFreeCannotBeClosed(t *testing.T) {
 	closed := Limits{}
-	for f := range scopes {
+	for f := range rules {
 		closed[f] = 0 // the harshest table possible
 	}
 	svc := New(closed)
@@ -73,12 +73,6 @@ func TestPlansSpecValues(t *testing.T) {
 		if Free()[f] != n {
 			t.Errorf("Free %s = %d, Plans Spec says %d", f, Free()[f], n)
 		}
-	}
-	for f, n := range Free() {
-		if _, ok := scopes[f]; !ok {
-			t.Errorf("%s has a limit but no scope", f)
-		}
-		_ = n
 	}
 }
 
