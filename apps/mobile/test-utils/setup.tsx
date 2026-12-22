@@ -24,8 +24,11 @@ jest.mock("react-native-purchases", () => ({
 // The native map has no JS implementation; screens only need it to render children.
 jest.mock("react-native-maps", () => {
   const { View, Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
-  const MapView = ({ children }: { children?: unknown }) => (
-    <View testID="map">{children as never}</View>
+  // A test moves it with fireEvent(map, "regionChangeComplete", region).
+  const MapView = ({ children, ...rest }: { children?: unknown }) => (
+    <View testID="map" {...rest}>
+      {children as never}
+    </View>
   );
   return {
     __esModule: true,

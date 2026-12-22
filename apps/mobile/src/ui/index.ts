@@ -3,6 +3,8 @@ export { Button, type ButtonProps } from "./Button";
 export { type ButtonVariant } from "./buttonStyles";
 export { IconButton, type IconButtonProps } from "./IconButton";
 export { Text, type TextProps, type TextVariant } from "./Text";
+export { choiceField, PickerFields, type PickerField } from "./PickerFields";
+export { Wheel } from "./Wheel";
 export { useLargeText } from "./useLargeText";
 export { useReducedMotion } from "./useReducedMotion";
 export { Card, type CardProps } from "./Card";
