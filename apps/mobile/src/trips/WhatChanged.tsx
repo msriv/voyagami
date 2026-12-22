@@ -42,14 +42,13 @@ export function activityHref(tripId: string, a: Activity): string {
 
 /** What the crew did, newest first, one line each. Pressing a line opens the thing. */
 export function WhatChanged({
-  tripId,
   activity,
   crew,
   me,
   locale,
 }: {
-  tripId: string;
-  activity: Activity[];
+  /** With the trip each change is in. A trip without a title is the one on screen. */
+  activity: (Activity & { trip: { id: string; title?: string } })[];
   crew: components["schemas"]["Member"][];
   me: string;
   locale: string;
@@ -73,14 +72,14 @@ export function WhatChanged({
             date: a.date ? formatDate(isoToDate(a.date), locale, { timeZone: "UTC" }) : "",
           },
         );
-        const when = ago(a.at, t, locale);
+        const when = [a.trip.title, ago(a.at, t, locale)].filter(Boolean).join(" · ");
         return (
           <Fragment key={a.id}>
             {i > 0 ? <View style={{ height: 1, backgroundColor: colors.line }} /> : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${name} ${what}, ${when}`}
-              onPress={() => router.push(activityHref(tripId, a) as never)}
+              onPress={() => router.push(activityHref(a.trip.id, a) as never)}
               style={{
                 flexDirection: "row",
                 alignItems: "center",

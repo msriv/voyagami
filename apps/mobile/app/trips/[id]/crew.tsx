@@ -404,8 +404,7 @@ export default function CrewScreen() {
               {t("activity.title")}
             </Text>
             <WhatChanged
-              tripId={id}
-              activity={going.activity.slice(0, 12)}
+              activity={going.activity.slice(0, 12).map((a) => ({ ...a, trip: { id } }))}
               crew={members}
               me={me}
               locale={locale}
