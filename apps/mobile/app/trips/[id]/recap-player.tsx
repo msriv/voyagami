@@ -1,28 +1,27 @@
 import { formatDate, formatDistance, formatMoney } from "@voyagami/locale";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ApiError, type components } from "@voyagami/api-client";
-
-import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
+import { PhotoCredit } from "@/photos/PlacePhoto";
+import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useProfile } from "@/profile";
+import { entryOf, useRecap } from "@/recap/useRecap";
 import { useTheme } from "@/theme";
 import { isoToDate } from "@/trips/dates";
 import { recapCards, type RecapCard } from "@/trips/recapCards";
-import { Button, IconButton, Text, useReducedMotion } from "@/ui";
+import {
+  Button,
+  IconButton,
+  Scene,
+  type SceneName,
+  Text,
+  useLargeText,
+  useReducedMotion,
+} from "@/ui";
 import { Icon } from "@/ui/icons";
-
-type Recap = components["schemas"]["Recap"];
-type Trip = components["schemas"]["Trip"];
-
-type State =
-  | { kind: "loading" }
-  | { kind: "ready"; recap: Recap; trip: Trip; names: Record<string, string> }
-  | { kind: "notFound" }
-  | { kind: "error" };
 
 /** How long each card stays up when nobody is holding or pausing. */
 const CARD_MS = 5000;
@@ -35,42 +34,20 @@ const CARD_MS = 5000;
 export default function RecapPlayerScreen() {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
-  const { api } = useAuth();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
+  const large = useLargeText();
   const { locale, units } = useProfile();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const { state, load } = useRecap(id);
+  const cityPhoto = useCityPhotos();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
 
   useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        const path = { params: { path: { tripId: id } } };
-        const [recap, trip, { members }] = await Promise.all([
-          api.unwrap(api.GET("/v1/trips/{tripId}/recap", path)),
-          api.unwrap(api.GET("/v1/trips/{tripId}", path)),
-          api.unwrap(api.GET("/v1/trips/{tripId}/members", path)),
-        ]);
-        const names = Object.fromEntries(members.map((m) => [m.uid, m.displayName ?? ""]));
-        if (live) setState({ kind: "ready", recap, trip, names });
-      } catch (e) {
-        if (live) {
-          setState(
-            e instanceof ApiError && e.code === "not_found"
-              ? { kind: "notFound" }
-              : { kind: "error" },
-          );
-        }
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [api, id]);
+    void load();
+  }, [load]);
 
   const cards = state.kind === "ready" ? recapCards(state.recap) : [];
   const last = cards.length - 1;
@@ -108,10 +85,39 @@ export default function RecapPlayerScreen() {
     );
   }
 
-  const { recap, trip, names } = state;
+  const { recap, trip, names, journal } = state;
   const day = (iso: string) => formatDate(isoToDate(iso), locale, { timeZone: "UTC" });
   const money = (n: number) => formatMoney(n, recap.currency, locale);
   const card: RecapCard = cards[index] ?? { kind: "cover" };
+
+  // What the crew photographed comes first, then the city. Money and the end are drawn.
+  const highlight = card.kind === "highlight" ? recap.highlights[card.index] : undefined;
+  const entry = highlight ? entryOf(journal, highlight) : undefined;
+  const taken = (
+    entry?.photos ??
+    journal
+      .filter((e) => card.kind !== "day" || e.date === recap.favouriteDay?.date)
+      .flatMap((e) => e.photos)
+  ).map((p) => p.url);
+  const city = cityPhoto(trip.destinations ?? []) ?? undefined;
+  const drawn: { scene: SceneName; ground: string } | undefined =
+    card.kind === "money"
+      ? { scene: "coins", ground: colors.gold }
+      : card.kind === "closing"
+        ? { scene: "balloon", ground: colors.matcha }
+        : undefined;
+  const picture = drawn
+    ? undefined
+    : card.kind === "cover"
+      ? (city?.url ?? taken[0])
+      : (taken[0] ?? city?.url);
+  const second = card.kind === "cover" || drawn || large ? undefined : taken[1];
+  const ink = picture ? "white" : "ink";
+  // Large text needs the whole card: nothing drawn on top, smaller headings, and it scrolls.
+  const heading = large ? "title" : "display";
+
+  const words = { padding: 24, gap: 10 };
+  const panel = picture ? "rgba(20,22,27,0.68)" : undefined;
 
   const body = (() => {
     switch (card.kind) {
@@ -119,12 +125,14 @@ export default function RecapPlayerScreen() {
         const { start, end } = trip.dates;
         return (
           <>
-            <Text variant="caption">{t("recap.stamped")}</Text>
-            <Text variant="display" heading>
+            <Text variant="caption" color={ink}>
+              {t("recap.stamped")}
+            </Text>
+            <Text variant={heading} color={ink} heading>
               {trip.title}
             </Text>
             {start && end ? (
-              <Text color="muted">
+              <Text color={ink}>
                 {t("trip.dateRange", {
                   start: day(start),
                   end: formatDate(isoToDate(end), locale, { timeZone: "UTC", withYear: true }),
@@ -137,13 +145,17 @@ export default function RecapPlayerScreen() {
       case "stats":
         return (
           <>
-            <Text variant="display" heading>
+            <Text variant={heading} color={ink} heading>
               {t("recap.days", { count: recap.days })}
             </Text>
-            <Text variant="title">{t("recap.stops", { count: recap.stops })}</Text>
-            <Text variant="title">{t("recap.friends", { count: recap.crew })}</Text>
+            <Text variant="title" color={ink}>
+              {t("recap.stops", { count: recap.stops })}
+            </Text>
+            <Text variant="title" color={ink}>
+              {t("recap.friends", { count: recap.crew })}
+            </Text>
             {recap.distanceMeters > 0 ? (
-              <Text color="muted">
+              <Text color={ink}>
                 {t("recap.distance", {
                   distance: formatDistance(recap.distanceMeters, units.distance, locale),
                 })}
@@ -154,47 +166,56 @@ export default function RecapPlayerScreen() {
       case "money":
         return (
           <>
-            <Text variant="display" heading>
+            <Text variant={heading} color={ink} heading>
               {t("recap.spent", { amount: money(recap.spentMinor) })}
             </Text>
             {recap.remainingMinor != null ? (
-              <Text variant="title">
+              <Text variant="title" color={ink}>
                 {t(recap.remainingMinor >= 0 ? "recap.underBudget" : "recap.overBudget", {
                   amount: money(Math.abs(recap.remainingMinor)),
                 })}
               </Text>
             ) : null}
             {recap.settledUp != null ? (
-              <Text color="muted">{t(recap.settledUp ? "recap.settled" : "recap.notSettled")}</Text>
+              <Text color={ink}>{t(recap.settledUp ? "recap.settled" : "recap.notSettled")}</Text>
             ) : null}
           </>
         );
       case "day":
         return (
           <>
-            <Text variant="caption">{t("recap.favouriteDay")}</Text>
-            <Text variant="display" heading>
+            <Text variant="caption" color={ink}>
+              {t("recap.favouriteDay")}
+            </Text>
+            <Text variant={heading} color={ink} heading>
               {recap.favouriteDay ? day(recap.favouriteDay.date) : ""}
             </Text>
           </>
         );
       case "highlight": {
-        const h = recap.highlights[card.index];
+        const h = highlight;
         if (!h) return null;
         return (
           <>
-            <Text variant="caption">
+            <Text variant="caption" color={ink}>
               {day(h.date)}
               {` · ${names[h.authorUid] || t("members.former")}`}
             </Text>
-            <Text variant="handwriting">{h.text}</Text>
+            {entry?.title ? (
+              <Text variant={heading} color={ink} heading>
+                {entry.title}
+              </Text>
+            ) : null}
+            <Text variant="handwriting" color={ink}>
+              {h.text}
+            </Text>
           </>
         );
       }
       case "closing":
         return (
           <>
-            <Text variant="display" heading>
+            <Text variant={heading} color={ink} heading>
               {t("recapPlayer.thanks")}
             </Text>
             <Button
@@ -209,7 +230,7 @@ export default function RecapPlayerScreen() {
   })();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.washi }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <View style={{ padding: 20, gap: 12, flex: 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View
@@ -224,7 +245,7 @@ export default function RecapPlayerScreen() {
                   flex: 1,
                   height: 4,
                   borderRadius: 2,
-                  backgroundColor: i <= index ? colors.indigo : colors.line,
+                  backgroundColor: i <= index ? colors.white : "rgba(255,255,255,0.3)",
                 }}
               />
             ))}
@@ -236,15 +257,52 @@ export default function RecapPlayerScreen() {
           style={{
             flex: 1,
             borderRadius: radius.card,
-            backgroundColor: colors.white,
-            borderWidth: 1,
-            borderColor: colors.line,
+            backgroundColor: drawn?.ground ?? colors.matcha,
             overflow: "hidden",
+            justifyContent: picture ? "flex-end" : "center",
           }}
         >
-          <View style={{ flex: 1, padding: 24, gap: 12, justifyContent: "center" }}>{body}</View>
-          {/* Tap zones sit over the card but stay out of the closing card's buttons. */}
-          {card.kind === "closing" ? null : (
+          {picture ? (
+            <Image
+              key={picture}
+              source={{ uri: picture }}
+              accessibilityIgnoresInvertColors
+              style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]}
+            />
+          ) : large ? null : (
+            <Scene
+              name={drawn?.scene ?? "map"}
+              height={180}
+              ground={drawn?.ground ?? colors.matcha}
+            />
+          )}
+          {second ? (
+            <Image
+              key={second}
+              source={{ uri: second }}
+              accessibilityIgnoresInvertColors
+              style={{
+                position: "absolute",
+                top: 24,
+                right: 18,
+                width: 118,
+                height: 118,
+                borderWidth: 7,
+                borderBottomWidth: 20,
+                borderColor: colors.white,
+                transform: [{ rotate: "5deg" }],
+              }}
+            />
+          ) : null}
+          {large ? (
+            <ScrollView style={{ backgroundColor: panel }} contentContainerStyle={words}>
+              {body}
+            </ScrollView>
+          ) : (
+            <View style={[words, { backgroundColor: panel }]}>{body}</View>
+          )}
+          {/* Tap zones sit over the card but stay out of the closing card's buttons, and of text that scrolls. */}
+          {card.kind === "closing" || large ? null : (
             <View
               style={{
                 position: "absolute",
@@ -273,6 +331,14 @@ export default function RecapPlayerScreen() {
               />
             </View>
           )}
+          {city && picture === city.url ? (
+            <View
+              pointerEvents="box-none"
+              style={{ position: "absolute", top: 0, left: 0, right: 0, height: 60 }}
+            >
+              <PhotoCredit photo={city} />
+            </View>
+          ) : null}
         </View>
 
         <View
