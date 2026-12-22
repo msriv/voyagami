@@ -25,6 +25,7 @@ export const hi: Partial_<typeof en> = {
     goodEvening: "शुभ संध्या",
     goodEveningNamed: "शुभ संध्या, {{name}}",
     profileButton: "अपनी प्रोफ़ाइल खोलें",
+    inboxButton: "सूचनाएँ",
     quick: {
       place: "{{trip}} में जगह जोड़ें",
       booking: "{{trip}} में बुकिंग जोड़ें",

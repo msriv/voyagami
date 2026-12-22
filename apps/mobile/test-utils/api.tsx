@@ -4,6 +4,7 @@ import RootLayout from "../app/_layout";
 import AuthLayout from "../app/(auth)/_layout";
 import Code from "../app/(auth)/code";
 import Welcome from "../app/(auth)/index";
+import Inbox from "../app/inbox";
 import Notifications from "../app/notifications";
 import ManageSubscription from "../app/manage-subscription";
 import Plans from "../app/plans";
@@ -55,6 +56,7 @@ export const routes: Record<string, ComponentType> = {
   "(auth)/index": Welcome,
   "(auth)/sign-in": SignIn,
   "onboarding/connect": Connect,
+  inbox: Inbox,
   notifications: Notifications,
   plans: Plans,
   "manage-subscription": ManageSubscription,
