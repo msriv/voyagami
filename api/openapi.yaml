@@ -655,6 +655,37 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/offline-maps:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listOfflineMaps
+      tags: [plans]
+      summary: Maps of the trip's cities to keep on the phone
+      description: |
+        One file per city, made by infra/scripts/render-offline-maps.py, which
+        says how to read it. Cities without a map are left out. Any member;
+        `limit_reached` with `offlineMaps` when the plan does not include it. The
+        maps must be shown with "© OpenStreetMap contributors".
+      responses:
+        "200":
+          description: The maps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineMapList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/trips/{tripId}/stays/links:
     parameters:
       - name: tripId
@@ -5268,6 +5299,32 @@ components:
           description: Send every one of these headers with the upload, exactly.
           additionalProperties:
             type: string
+        expiresAt:
+          type: string
+          format: date-time
+    OfflineMapList:
+      type: object
+      required: [maps]
+      properties:
+        maps:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineMap"
+    OfflineMap:
+      type: object
+      required: [cityId, name, size, url, expiresAt]
+      properties:
+        cityId:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: Bytes.
+        url:
+          type: string
+          description: Signed link to the file. Works until expiresAt.
         expiresAt:
           type: string
           format: date-time

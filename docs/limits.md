@@ -17,7 +17,7 @@ Every limit is checked on the server by the entitlements service. The app only r
 
 - **Ask drafts**: 3 a month on Free. `entitlements/{uid}.usage` holds `periodStart` (the first instant of the month, UTC) and `askDrafts`. A counter from an earlier month reads as zero, and the first draft of a new month starts it again, so nothing has to run at midnight. `AddAskDraft` counts one in a transaction. Ask itself ships in P2.
 - **Recap length** (`recapSeconds`): Free recaps are capped at 30 seconds and carry the watermark. Plus on anyone in the crew, or a Trip Pass, gives full length with no watermark. The recap renderer asks `Service.Recap(user, trip)` for `{ MaxSeconds, Watermark }`. In `GET .../entitlements` the feature's `limit` is the seconds (`-1` for no cap) and `used` is always 0.
-- **Offline maps**: closed on Free, open with the person's own Plus (a crew member's Plus does not open them). The check already existed; the feature ships in P2.
+- **Offline maps**: closed on Free, open with the person's own Plus (a crew member's Plus does not open them). The "Offline maps (dev)" workflow draws one file per built-in city (`infra/scripts/render-offline-maps.py`) and keeps it in the media bucket under `maps/`. `GET /v1/trips/{id}/offline-maps` answers links to the ones a trip can use, and the phone unpacks them (`apps/mobile/src/maps/offline.ts`). A saved map stays on the phone when Plus ends.
 
 **Files** (`files`): 3 per trip on Free, over all its bookings. A deleted file gives its place back. **Journal photos** (`journalPhotos`): 30 per trip on Free.
 

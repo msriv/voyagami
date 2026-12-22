@@ -37,6 +37,9 @@ jest.mock("react-native-maps", () => {
       <Pressable accessibilityRole="button" accessibilityLabel={`pin ${title}`} onPress={onPress} />
     ),
     Polyline: () => null,
+    LocalTile: ({ pathTemplate }: { pathTemplate: string }) => (
+      <View testID={`tiles ${pathTemplate}`} />
+    ),
   };
 });
 
