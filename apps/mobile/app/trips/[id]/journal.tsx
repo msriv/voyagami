@@ -17,7 +17,8 @@ import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useConsent } from "@/privacy/Consent";
 import { useTheme } from "@/theme";
 import { countryName } from "@/trips/destinations";
-import { daysInRange, isoToDate } from "@/trips/dates";
+import { shownDays, isoToDate } from "@/trips/dates";
+import { SetDates } from "@/trips/SetDates";
 import { kindIcon } from "@/trips/kindIcons";
 import { stopsOn, type Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
@@ -83,6 +84,7 @@ function DayHead({
   children,
 }: {
   date: string;
+  /** 0 for a day outside the trip's dates. */
   n: number;
   count: number;
   destination: { name: string; countryCode: string } | undefined;
@@ -100,7 +102,7 @@ function DayHead({
           {[
             formatWeekday(day, locale, { timeZone: "UTC" }),
             short,
-            t("journal.dayOf", { n, count }),
+            n > 0 ? t("journal.dayOf", { n, count }) : t("journal.outside"),
           ]
             .join(" · ")
             .toUpperCase()}
@@ -453,8 +455,16 @@ export default function JournalScreen() {
   );
 
   const { start, end } = state.kind === "ready" ? state.trip.dates : {};
-  const days = useMemo(() => (start && end ? daysInRange(start, end) : []), [start, end]);
-  const current = day && days.includes(day) ? day : days[0];
+  const written = state.kind === "ready" ? state.entries : undefined;
+  const { days, all } = useMemo(
+    () =>
+      shownDays(
+        { ...(start && end ? { start, end } : null) },
+        (written ?? []).map((e) => e.date),
+      ),
+    [start, end, written],
+  );
+  const current = day && all.includes(day) ? day : (days[0] ?? all[0]);
 
   const back = (
     <IconButton
@@ -557,9 +567,10 @@ export default function JournalScreen() {
           scene="memories"
         />
 
-        {days.length === 0 || !current ? (
-          <Text>{t("journal.noDates")}</Text>
-        ) : (
+        {days.length === 0 ? (
+          <SetDates tripId={id} note={t("journal.noDates")} canEdit={trip.role !== "viewer"} />
+        ) : null}
+        {!current ? null : (
           <>
             <ScrollView
               horizontal
@@ -567,11 +578,11 @@ export default function JournalScreen() {
               accessibilityLabel={t("journal.daysLabel")}
               contentContainerStyle={{ gap: 8 }}
             >
-              {days.map((d, i) => (
+              {all.map((d) => (
                 <Chip
                   key={d}
-                  label={t("journal.dayTab", {
-                    n: i + 1,
+                  label={t(days.includes(d) ? "journal.dayTab" : "journal.outsideTab", {
+                    n: days.indexOf(d) + 1,
                     date: formatDate(isoToDate(d), locale, { timeZone: "UTC" }),
                   })}
                   selected={d === current}

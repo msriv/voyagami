@@ -24,6 +24,7 @@ import { kindIcon } from "@/trips/kindIcons";
 import { mapPins } from "@/trips/mapPins";
 import { type LatLng, PinPicker, PinPreview } from "@/trips/PinMap";
 import { loadPlan } from "@/trips/plan";
+import { SetDates } from "@/trips/SetDates";
 import { type SavedPlace, SavedPlaces, useSavedPlaces } from "@/trips/SavedPlaces";
 import { parsePin, type Stop } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
@@ -88,10 +89,11 @@ export default function AddPlaceScreen() {
   const [draft, setDraft] = useState<Draft | undefined>();
   const [byHand, setByHand] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     // Without the trip the day that was asked for still works, so there is nothing to say.
     loadPlan(api, id, setPlan).catch(() => undefined);
   }, [api, id]);
+  useEffect(load, [load]);
 
   const { start, end } = plan?.trip.dates ?? {};
   const days = start && end ? daysInRange(start, end) : date ? [date] : [];
@@ -182,6 +184,7 @@ export default function AddPlaceScreen() {
               byHand={byHand}
               onByHand={() => setByHand(true)}
               onAdded={() => router.back()}
+              onDates={load}
             />
           ) : (
             <>
@@ -313,6 +316,8 @@ interface DetailsProps {
   byHand: boolean;
   onByHand: () => void;
   onAdded: () => void;
+  /** Back from setting the trip's dates. */
+  onDates: () => void;
 }
 
 /** The second step: the place, when to go, and a note. */
@@ -326,6 +331,7 @@ function Details({
   byHand,
   onByHand,
   onAdded,
+  onDates,
 }: DetailsProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -496,7 +502,12 @@ function Details({
         </Text>
       ) : null}
       {plan && days.length === 0 ? (
-        <Text accessibilityLiveRegion="polite">{t("itinerary.noDates")}</Text>
+        <SetDates
+          tripId={tripId}
+          note={t("itinerary.noDates")}
+          canEdit={plan.trip.role !== "viewer"}
+          onReturn={onDates}
+        />
       ) : (
         <Button
           label={t("addPlace.save")}

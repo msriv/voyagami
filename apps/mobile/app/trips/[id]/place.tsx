@@ -16,6 +16,7 @@ import { opensOn, weekdayOf } from "@/places/hours";
 import { SaveButton } from "@/places/SaveButton";
 import { useTheme } from "@/theme";
 import { addCatalogPlace, type CatalogPlaceLike } from "@/trips/addCatalogPlace";
+import { SetDates } from "@/trips/SetDates";
 import { isoToDate } from "@/trips/dates";
 import { useSaves } from "@/trips/useSaves";
 import { Button, Card, IconButton, Text, useLargeText } from "@/ui";
@@ -55,6 +56,7 @@ export default function PlaceScreen() {
   const { saved, toggle } = useSaves(id);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [note, setNote] = useState<string | undefined>();
+  const [noDates, setNoDates] = useState(false);
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -74,8 +76,10 @@ export default function PlaceScreen() {
 
   async function add(p: Place) {
     setNote(undefined);
+    setNoDates(false);
     try {
-      setNote(t((await addCatalogPlace(api, id, p, date)) ? "place.added" : "place.noDay"));
+      if (await addCatalogPlace(api, id, p, date)) setNote(t("place.added"));
+      else setNoDates(true);
     } catch {
       setNote(t("place.addError"));
     }
@@ -200,6 +204,9 @@ export default function PlaceScreen() {
               </IconButton>
             </View>
             {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
+            {noDates ? (
+              <SetDates tripId={id} note={t("place.noDay")} onReturn={() => void add(place)} />
+            ) : null}
             {date && opensOn(place.openingHours, [date]) === false ? (
               <View
                 style={{ borderRadius: radius.card, padding: 16, backgroundColor: colors.gold }}

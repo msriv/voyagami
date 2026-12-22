@@ -70,6 +70,9 @@ func (f *fakeTrips) Update(_ context.Context, id string, p model.TripPatch) (mod
 	if p.Budget != nil {
 		t.Budget = p.Budget
 	}
+	if p.Dates != nil {
+		t.Dates, _ = t.Dates.MoveTo(*p.Dates, "")
+	}
 	f.trips[id] = t
 	return t, nil
 }
@@ -272,5 +275,30 @@ func TestCreateTripNamesOwnerWhenUnnamed(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &trip)
 	if got := store.members[trip.Id]["u-owner"].DisplayName; got != fallbackName {
 		t.Fatalf("owner name %q, want %q", got, fallbackName)
+	}
+}
+
+func TestEditorsChangeDatesAndViewersCannot(t *testing.T) {
+	r := newStopRig(t)
+	patch := func(token, dates string) (int, api.Trip) {
+		rec := call(r.h, "PATCH", "/v1/trips/"+r.tripID, token, `{"dates":`+dates+`}`)
+		var got api.Trip
+		_ = json.Unmarshal(rec.Body.Bytes(), &got)
+		return rec.Code, got
+	}
+	code, got := patch("editor", `{"start":"2027-05-03","end":"2027-05-10"}`)
+	if code != 200 || got.Dates.Start == nil || *got.Dates.Start != "2027-05-03" || got.Dates.PlanStart != nil {
+		t.Fatalf("fixed: %d %+v", code, got.Dates)
+	}
+	// The app needs to know where the plan starts, and cannot choose it.
+	code, got = patch("owner", `{"flexible":{"days":4},"planStart":"2020-01-01"}`)
+	if code != 200 || got.Dates.Start != nil || got.Dates.PlanStart == nil || *got.Dates.PlanStart != "2027-05-03" {
+		t.Fatalf("flexible: %d %+v", code, got.Dates)
+	}
+	if code, _ = patch("viewer", `{"start":"2027-05-03","end":"2027-05-10"}`); code != 403 {
+		t.Errorf("viewer: %d", code)
+	}
+	if code, _ = patch("owner", `{"start":"2027-05-10","end":"2027-05-03"}`); code != 400 {
+		t.Errorf("end before start: %d", code)
 	}
 }

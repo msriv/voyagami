@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { useTranslation } from "@/i18n";
@@ -13,6 +14,7 @@ export function Finds({
   added,
   busy,
   note,
+  fix,
   remaining,
   onAdd,
   onPlan,
@@ -24,6 +26,8 @@ export function Finds({
   added: boolean;
   busy: boolean;
   note?: string | undefined;
+  /** Goes with the note: the way to fix what it says. */
+  fix?: ReactNode;
   /** Drafts left this month, -1 or undefined for no cap. */
   remaining?: number | undefined;
   onAdd: () => void;
@@ -66,6 +70,7 @@ export function Finds({
         </View>
       )}
       {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
+      {fix}
       {added ? (
         <Button label={t("ask.seePlan")} icon="calendar" fullWidth onPress={onPlan} />
       ) : kept.length > 0 ? (

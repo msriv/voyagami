@@ -111,7 +111,8 @@ func (s *Trips) ListForMember(ctx context.Context, uid string) ([]model.Trip, er
 	return trips, nil
 }
 
-// Update changes only the fields set in the patch.
+// Update changes only the fields set in the patch. New dates move the trip's stops with them, all in
+// one step, as model.TripDates.MoveTo says.
 func (s *Trips) Update(ctx context.Context, id string, p model.TripPatch) (model.Trip, error) {
 	if err := p.Validate(); err != nil {
 		return model.Trip{}, err
@@ -125,9 +126,6 @@ func (s *Trips) Update(ctx context.Context, id string, p model.TripPatch) (model
 		add("destinations", destinationsToDoc(*p.Destinations))
 		add("destinationCountries", countriesOf(*p.Destinations))
 	}
-	if p.Dates != nil {
-		add("dates", datesToDoc(*p.Dates))
-	}
 	if p.TimeZone != nil {
 		add("timeZone", *p.TimeZone)
 	}
@@ -137,10 +135,64 @@ func (s *Trips) Update(ctx context.Context, id string, p model.TripPatch) (model
 	if p.Status != nil {
 		add("status", string(*p.Status))
 	}
-	if _, err := s.tripRef(id).Update(ctx, ups); err != nil {
+	var err error
+	if p.Dates != nil {
+		err = s.updateWithDates(ctx, id, *p.Dates, ups)
+	} else {
+		_, err = s.tripRef(id).Update(ctx, ups)
+	}
+	if err != nil {
 		return model.Trip{}, mapErr("update trip", err)
 	}
 	return s.Get(ctx, id)
+}
+
+func (s *Trips) updateWithDates(ctx context.Context, id string, dates model.TripDates, ups []firestore.Update) error {
+	return s.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		snap, err := tx.Get(s.tripRef(id))
+		if err != nil {
+			return err
+		}
+		trip, err := decodeTrip(snap)
+		if err != nil {
+			return err
+		}
+		snaps, err := tx.Documents(s.tripRef(id).Collection(stopsCollection)).GetAll()
+		if err != nil {
+			return err
+		}
+		var stops []model.Stop
+		first := ""
+		for _, sn := range snaps {
+			st, err := stopFromSnap(sn, id)
+			if err != nil {
+				return err
+			}
+			if st.DeletedAt != nil {
+				continue
+			}
+			stops = append(stops, st)
+			if first == "" || st.Date < first {
+				first = st.Date
+			}
+		}
+		next, shift := trip.Dates.MoveTo(dates, first)
+		if err := tx.Update(s.tripRef(id), append(ups[:len(ups):len(ups)], firestore.Update{Path: "dates", Value: datesToDoc(next)})); err != nil {
+			return err
+		}
+		if shift == 0 {
+			return nil
+		}
+		for _, st := range stops {
+			if err := tx.Update(s.tripRef(id).Collection(stopsCollection).Doc(st.ID), []firestore.Update{
+				{Path: "date", Value: model.AddDays(st.Date, shift)},
+				{Path: "updatedAt", Value: firestore.ServerTimestamp},
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Member returns one member, including people who left.

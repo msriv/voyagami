@@ -15,6 +15,7 @@ import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { useTheme } from "@/theme";
 import { daysInRange } from "@/trips/dates";
+import { SetDates } from "@/trips/SetDates";
 import { Button, ScreenHeader, Text } from "@/ui";
 
 type Step = "ideas" | "dealing" | "failed" | "deck" | "finds";
@@ -37,6 +38,7 @@ export default function AskScreen() {
   const [busy, setBusy] = useState(false);
   const [remaining, setRemaining] = useState<number | undefined>();
   const [note, setNote] = useState<string | undefined>();
+  const [noDates, setNoDates] = useState(false);
   const seen = useRef(new Set<string>());
 
   async function ask(words: string) {
@@ -82,13 +84,14 @@ export default function AskScreen() {
   async function add() {
     setBusy(true);
     setNote(undefined);
+    setNoDates(false);
     let count = 0;
     try {
       const trip = await api.unwrap(
         api.GET("/v1/trips/{tripId}", { params: { path: { tripId: id } } }),
       );
       const start = trip.dates?.start;
-      if (!start) return setNote(t("ask.noDates"));
+      if (!start) return setNoDates(true);
       const dates = daysInRange(start, trip.dates?.end ?? start, 366);
       for (const find of kept) {
         // Days past the end of the trip land on its last day.
@@ -181,6 +184,11 @@ export default function AskScreen() {
             added={added}
             busy={busy}
             note={note}
+            fix={
+              noDates ? (
+                <SetDates tripId={id} note={t("ask.noDates")} onReturn={() => void add()} />
+              ) : null
+            }
             remaining={remaining}
             onAdd={() => void add()}
             onPlan={() => router.replace(`/trips/${id}/itinerary`)}

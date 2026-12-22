@@ -18,12 +18,22 @@ export interface EditStopProps {
   stop: Stop;
   stops: Stop[];
   days: string[];
+  /** False when `days` are not the trip's own, on a trip with no fixed dates. */
+  numbered?: boolean;
   onSaved: (stop: Stop) => void;
   onRemoved: () => void;
 }
 
 /** What goes in the sheet for one stop: when, how long, where in the plan, and a note. Save sends it all. */
-export function EditStop({ tripId, stop, stops, days, onSaved, onRemoved }: EditStopProps) {
+export function EditStop({
+  tripId,
+  stop,
+  stops,
+  days,
+  numbered = true,
+  onSaved,
+  onRemoved,
+}: EditStopProps) {
   const { t } = useTranslation();
   const { colors, radius } = useTheme();
   const { api } = useAuth();
@@ -82,6 +92,7 @@ export function EditStop({ tripId, stop, stops, days, onSaved, onRemoved }: Edit
   const fields: PickerField[] = [
     dayField({
       days,
+      numbered,
       value: date,
       onChange: (d) => {
         setDate(d);

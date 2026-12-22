@@ -11,6 +11,7 @@ import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
 import { PlacePhoto } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
+import { SetDates } from "@/trips/SetDates";
 import { usePlanFields } from "@/trips/usePlanFields";
 import { Button, Card, IconButton, ListRow, PickerFields, ScreenHeader, Text } from "@/ui";
 import { track } from "@/analytics/track";
@@ -42,6 +43,8 @@ export default function ExperiencesScreen() {
   const [field, setField] = useState<string | undefined>();
   const { timeField } = usePlanFields();
   const [note, setNote] = useState<string | undefined>();
+  /** What was being added when it turned out the trip has no dates. */
+  const [waiting, setWaiting] = useState<Experience | undefined>();
 
   const load = useCallback(async () => {
     setState((s) => (s.kind === "gathering" ? s : { kind: "loading" }));
@@ -80,12 +83,13 @@ export default function ExperiencesScreen() {
 
   async function add(item: Experience) {
     setNote(undefined);
+    setWaiting(undefined);
     try {
       const trip = await api.unwrap(
         api.GET("/v1/trips/{tripId}", { params: { path: { tripId: id } } }),
       );
       const date = trip.dates?.start;
-      if (!date) return setNote(t("experiences.noDates"));
+      if (!date) return setWaiting(item);
       await api.unwrap(
         api.POST("/v1/trips/{tripId}/stops", {
           params: { path: { tripId: id } },
@@ -120,6 +124,13 @@ export default function ExperiencesScreen() {
         <Text>{t("experiences.note")}</Text>
 
         {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
+        {waiting ? (
+          <SetDates
+            tripId={id}
+            note={t("experiences.noDates")}
+            onReturn={() => void add(waiting)}
+          />
+        ) : null}
         {state.kind === "loading" ? <Text color="muted">{t("experiences.loading")}</Text> : null}
         {state.kind === "off" ? (
           <Text accessibilityLiveRegion="polite">{t("experiences.off")}</Text>

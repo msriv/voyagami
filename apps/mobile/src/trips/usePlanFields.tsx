@@ -43,7 +43,8 @@ export function usePlanFields() {
       label: i < 0 || !numbered ? t("plan.day") : t("plan.dayN", { n: i + 1 }),
       icon: "calendar",
       value: i < 0 ? undefined : dateOf(o.days[i] as string),
-      empty: t("plan.noDay"),
+      // A day that is not one of these, such as a stop left outside the dates, still says which it is.
+      empty: o.value && i < 0 ? dateOf(o.value) : t("plan.noDay"),
       onStart: () => o.days[0] && o.onChange(o.days[0]),
       ...(o.onClear ? { onClear: o.onClear, clearLabel: t("plan.clearDay") } : null),
       picker: (

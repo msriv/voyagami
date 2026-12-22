@@ -140,7 +140,8 @@ type Trips interface {
 	// ListForMember returns the trips an active member is on, soonest first.
 	// Trips without fixed dates come after the dated ones.
 	ListForMember(ctx context.Context, uid string) ([]model.Trip, error)
-	// Update changes only the fields set in the patch.
+	// Update changes only the fields set in the patch. New dates move the
+	// trip's stops in the same step, as model.TripDates.MoveTo says.
 	Update(ctx context.Context, id string, patch model.TripPatch) (model.Trip, error)
 
 	// Member returns one member of the trip, including people who left.

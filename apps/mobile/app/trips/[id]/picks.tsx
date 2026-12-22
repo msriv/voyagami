@@ -18,6 +18,7 @@ import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { SponsoredCard } from "@/sponsored/SponsoredCard";
 import { addCatalogPlace } from "@/trips/addCatalogPlace";
+import { SetDates } from "@/trips/SetDates";
 import { daysInRange } from "@/trips/dates";
 import { useSaves } from "@/trips/useSaves";
 import { Button, Card, Chip, IconButton, ScreenHeader, Text } from "@/ui";
@@ -82,6 +83,8 @@ export default function PicksScreen() {
   const { locale, units } = useProfile();
   const { saved, toggle } = useSaves(id);
   const [note, setNote] = useState<string | undefined>();
+  /** What was being added when it turned out the trip has no dates. */
+  const [waiting, setWaiting] = useState<Pick | undefined>();
 
   const load = useCallback(async () => {
     setState((s) => (s.kind === "gathering" ? s : { kind: "loading" }));
@@ -132,9 +135,11 @@ export default function PicksScreen() {
 
   async function add(p: Pick) {
     setNote(undefined);
+    setWaiting(undefined);
     try {
       const ok = await addCatalogPlace(api, id, p.place, date);
-      setNote(ok ? t("picks.added", { name: p.place.name }) : t("picks.noDay"));
+      if (!ok) return setWaiting(p);
+      setNote(t("picks.added", { name: p.place.name }));
     } catch {
       setNote(t("picks.addError"));
     }
@@ -226,6 +231,9 @@ export default function PicksScreen() {
 
         <SponsoredCard tripId={id} group={group} />
         {note ? <Text accessibilityLiveRegion="polite">{note}</Text> : null}
+        {waiting ? (
+          <SetDates tripId={id} note={t("picks.noDay")} onReturn={() => void add(waiting)} />
+        ) : null}
         {state.kind === "loading" ? <Text color="muted">{t("picks.loading")}</Text> : null}
         {state.kind === "noPosition" ? (
           <Text accessibilityLiveRegion="polite">{t("picks.noPosition")}</Text>
