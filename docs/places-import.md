@@ -54,7 +54,7 @@ When a trip is made or changed, or finds no places, the API looks at its destina
 
 1. The person's own request finds the city: one of ours by name, else Photon. The name, position and size are Photon's and never the caller's, because everyone sees them. A whole country, or a region over 60 km wide, is left alone until the trip names a city.
 2. It claims the city in `cityLoads/{cityId}` and calls the API's own `POST /v1/jobs/load-places`, with the jobs secret. Cloud Run only gives a container processor time while a request is open, so that request stays open until the load ends. It is the reason the service has a one hour timeout and 1 GiB of memory; every other route still stops after `REQUEST_TIMEOUT`.
-3. The places arrive within a minute or so, straight from OpenStreetMap. Photos and stories follow, some minutes a city.
+3. The places arrive within a minute or so, straight from OpenStreetMap. Stories follow after some minutes, and photos last.
 
 While that goes on, picks, things to do and Ask answer `loading: true` in place of an empty list.
 
