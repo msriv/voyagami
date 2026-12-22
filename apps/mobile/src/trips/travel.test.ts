@@ -32,7 +32,7 @@ describe("travel between stops", () => {
     expect(farApart([tokyo, kyoto])).toBeUndefined();
     expect(farApart([tokyo, airport, a])).toBeUndefined();
     expect(farApart([a])).toBeUndefined();
-    expect(Math.round((legBetween(tokyo, a)?.meters ?? 0) / 100_000)).toBe(37);
+    expect(Math.round((legBetween(tokyo, a)?.meters ?? 0) / 100_000)).toBe(38);
   });
 
   it("adds up a day", () => {

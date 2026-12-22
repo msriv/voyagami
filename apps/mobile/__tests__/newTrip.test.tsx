@@ -117,7 +117,9 @@ describe("new trip", () => {
     await renderRouter(routes, { initialUrl: "/trips/new" });
     const box = await screen.findByLabelText("Add a stop");
     await fireEvent.changeText(box, "reyk");
-    await fireEvent.press(await screen.findByRole("button", { name: "Reykjavik, Somewhere" }));
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Reykjavik, Iceland · Somewhere" }),
+    );
     expect(box.props.value).toBe("");
     expect(screen.getByRole("button", { name: "Remove Reykjavik" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Hanoi" }));
