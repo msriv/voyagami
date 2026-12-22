@@ -4,6 +4,7 @@ import { View } from "react-native";
 
 import { useTranslation } from "@/i18n";
 import { useProfile } from "@/profile";
+import type { ColorName } from "@/theme";
 import { Text } from "@/ui";
 
 import { isoToDate } from "./dates";
@@ -56,15 +57,17 @@ export function LiveRate({ from, to }: { from: string; to: string }) {
 export function RateEstimate({
   minor,
   quote,
+  color = "muted",
 }: {
   minor: number;
   quote: ReturnType<typeof useRate>;
+  color?: ColorName;
 }) {
   const { t } = useTranslation();
   const { locale } = useProfile();
   if (!quote || quote === "none") return null;
   return (
-    <Text variant="caption">
+    <Text variant="caption" color={color}>
       {t("rates.home", { amount: formatMoney(convertMinor(minor, quote.rate), quote.to, locale) })}
     </Text>
   );

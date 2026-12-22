@@ -28,11 +28,12 @@ Places with a story are kept on top of that.
 
 ## Stories
 
-What makes Ask more than a list. For up to 160 Wikipedia articles about places within 10 km of a city's centre, longest first, Gemini reads the start of the article once, at import time, and says whether a traveller can visit, how surprising it is, and what the story is. An article with a photo whose place is not in OpenStreetMap becomes a place of its own (`wd-` and its Wikidata ID).
+What makes Ask more than a list. For up to 160 Wikipedia articles about places within 10 km of a city's centre, longest first, Gemini reads the start of the article once, at import time, with any later line that may say the place is gone, and says whether a traveller can visit, how surprising it is, and what the story is. An article with a photo whose place is not in OpenStreetMap becomes a place of its own (`wd-` and its Wikidata ID).
 
 - The model may use only what the article says. A story with a number, a year or a century that is not in the article is refused, and so is one with a link in it. The import's log shows every story told and refused.
 - One story has one source: the English article, or the local one when it says more than twice as much. The app must show the source and link to it.
 - A place keeps its story until its article changes, so running the import again asks the model only about new and changed articles, and about the ones it turned down.
+- A place that was added for its story and turns out to be demolished or closed is hidden from Ask, Nearby and search. Trips that have it keep it. We only know what the article says, so a place that closed last month can still show.
 - The log's `stories told` line has the tokens.
 
 ## Search by name

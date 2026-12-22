@@ -48,6 +48,46 @@ describe("Trip overview", () => {
     expect(screen.getByRole("button", { name: "Journal" })).toBeTruthy();
   });
 
+  it("shows the next bookings as tickets and how far the checklist is", async () => {
+    const booking = (id: string, kind: string, title: string, startsAt?: string) => ({
+      id,
+      kind,
+      title,
+      ...(startsAt ? { startsAt } : null),
+    });
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/trips/t1": () => json(200, trip("owner")),
+      "GET /v1/trips/t1/tasks": () =>
+        json(200, {
+          tasks: [
+            { id: "a", title: "Visa", done: true },
+            { id: "b", title: "SIM", done: false },
+          ],
+        }),
+      "GET /v1/trips/t1/bookings": () =>
+        json(200, {
+          bookings: [
+            booking("1", "activity", "Cooking class"),
+            booking("2", "stay", "Old Quarter stay", "2099-11-19T08:00:00Z"),
+            booking("3", "train", "Night train", "2099-11-20T14:00:00Z"),
+            booking("4", "flight", "Flight home", "2099-11-21T14:00:00Z"),
+          ],
+        }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1" });
+    expect(await screen.findByText("1 of 2 done")).toBeTruthy();
+    const tickets = await screen.findAllByRole("button", {
+      name: /^(Stay|Train|Flight|Activity),/,
+    });
+    expect(tickets.map((b) => b.props.accessibilityLabel)).toEqual([
+      "Stay, Old Quarter stay, Nov 19",
+      "Train, Night train, Nov 20",
+      "Flight, Flight home, Nov 21",
+    ]);
+    expect(screen.getByRole("button", { name: "See all 4 bookings" })).toBeTruthy();
+  });
+
   it("says when content is over the Free limit and read-only", async () => {
     mockApi({
       "GET /v1/me": () => json(200, { id: "u1" }),

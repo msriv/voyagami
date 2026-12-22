@@ -13,7 +13,7 @@ export type Pin = {
 };
 
 /** The API stores 0,0 for "no pin". */
-function hasPin(s: Stop): boolean {
+export function hasPin(s: Stop): boolean {
   const { lat, lng } = s.place;
   return typeof lat === "number" && typeof lng === "number" && !(lat === 0 && lng === 0);
 }

@@ -7,3 +7,4 @@ export { RouteDoodle, type RouteDoodleProps } from "./RouteDoodle";
 export { Scene, sceneNames, WaveEdge, type SceneName, type SceneProps } from "./Scene";
 export { RouteLine } from "./RouteLine";
 export { MoodFace, type Mood } from "./MoodFace";
+export { Dashes } from "./Dashes";

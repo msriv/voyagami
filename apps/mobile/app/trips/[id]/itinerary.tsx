@@ -1,4 +1,4 @@
-import { formatDate } from "@voyagami/locale";
+import { formatDate, formatDistance } from "@voyagami/locale";
 import { getLocales } from "expo-localization";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Fragment, useCallback, useMemo, useState } from "react";
@@ -10,10 +10,12 @@ import { ApiError, NetworkError } from "@voyagami/api-client";
 import { useAuth } from "@/auth";
 import { useTranslation } from "@/i18n";
 import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
+import { useProfile } from "@/profile";
 import { useTheme } from "@/theme";
 import { useTripChanges } from "@/trips/useTripChanges";
 import { daysInRange, isoToDate } from "@/trips/dates";
 import { BestOrder } from "@/trips/BestOrder";
+import { DayTile } from "@/trips/DayTile";
 import { DayMap, PLAN_OVERLAP } from "@/trips/DayMap";
 import { EditStop } from "@/trips/EditStop";
 import { DraggableStop } from "@/trips/DraggableStop";
@@ -30,11 +32,11 @@ import {
   withSaved,
 } from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
+import { dayTravel, legBetween } from "@/trips/travel";
 import { usePlanFields } from "@/trips/usePlanFields";
 import {
   Button,
   Card,
-  Chip,
   Fab,
   FAB_SPACE,
   IconButton,
@@ -57,12 +59,14 @@ export default function ItineraryScreen() {
   const { colors, radius, hitArea } = useTheme();
   const large = useLargeText();
   const { lengthText } = usePlanFields();
+  const { units } = useProfile();
   const { api } = useAuth();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
   const locale = getLocales()[0]?.languageTag ?? "en";
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [day, setDay] = useState<string | undefined>();
+  const [day, setDay] = useState<string | undefined>(date);
+  const [notes, setNotes] = useState<Record<string, number>>({});
   const [editing, setEditing] = useState<Stop | undefined>();
   const [error, setError] = useState<string | undefined>();
 
@@ -76,13 +80,26 @@ export default function ItineraryScreen() {
     }
   }, [api, id]);
 
-  // Also reloads on coming back from adding a place.
+  // How many comments each stop has. The plan works without it.
+  const loadNotes = useCallback(() => {
+    api
+      .unwrap(api.GET("/v1/trips/{tripId}/comments", { params: { path: { tripId: id } } }))
+      .then(({ comments }) => {
+        const counts: Record<string, number> = {};
+        for (const c of comments) counts[c.targetId] = (counts[c.targetId] ?? 0) + 1;
+        setNotes(counts);
+      })
+      .catch(() => undefined);
+  }, [api, id]);
+
+  // Also reloads on coming back from adding a place or a comment.
   useTripChanges(id, () => void load());
 
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load]),
+      loadNotes();
+    }, [load, loadNotes]),
   );
 
   const { start, end } = state.kind === "ready" ? state.trip.dates : {};
@@ -124,6 +141,7 @@ export default function ItineraryScreen() {
   const { trip, stops } = state;
   const canEdit = trip.role !== "viewer";
   const todays = current ? stopsOn(stops, current) : [];
+  const travel = dayTravel(todays);
   function fail(e: unknown) {
     setError(
       t(e instanceof NetworkError ? "itinerary.errors.offline" : "itinerary.errors.generic"),
@@ -174,12 +192,7 @@ export default function ItineraryScreen() {
             gap: 16,
           }}
         >
-          <View>
-            <Text variant="title" heading>
-              {t("itinerary.title")}
-            </Text>
-            <Text variant="caption">{trip.title}</Text>
-          </View>
+          <Text variant="caption">{trip.title}</Text>
 
           {days.length === 0 ? (
             <Text>{t("itinerary.noDates")}</Text>
@@ -192,17 +205,50 @@ export default function ItineraryScreen() {
                 contentContainerStyle={{ gap: 8 }}
               >
                 {days.map((d, i) => (
-                  <Chip
+                  <DayTile
                     key={d}
-                    label={t("itinerary.dayTab", {
-                      n: i + 1,
-                      date: formatDate(isoToDate(d), locale, { timeZone: "UTC" }),
-                    })}
+                    date={d}
+                    n={i + 1}
+                    locale={locale}
                     selected={d === current}
                     onPress={() => setDay(d)}
                   />
                 ))}
               </ScrollView>
+
+              {current ? (
+                <View style={{ gap: 2 }}>
+                  <Text variant="title" heading style={{ fontSize: 24, lineHeight: 30 }}>
+                    {t("itinerary.dayTab", {
+                      n: days.indexOf(current) + 1,
+                      date: formatDate(isoToDate(current), locale, { timeZone: "UTC" }),
+                    })}
+                  </Text>
+                  {todays.length > 0 ? (
+                    <Text variant="caption">
+                      {[
+                        t("itinerary.stops", { count: todays.length }),
+                        travel
+                          ? t("itinerary.about", {
+                              distance: formatDistance(travel.meters, units.distance, locale),
+                            })
+                          : "",
+                        travel?.mostlyWalking ? t("itinerary.mostlyWalking") : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {canEdit && current ? (
+                <BestOrder
+                  tripId={id}
+                  date={current}
+                  stops={stops}
+                  onStops={(next) => setState({ kind: "ready", trip, stops: next })}
+                />
+              ) : null}
 
               {todays.length === 0 ? (
                 <Text color="muted">
@@ -213,11 +259,28 @@ export default function ItineraryScreen() {
                 {todays.map((s, i) => {
                   const placeName = s.place.name ?? "";
                   const when = s.startLocal ? displayTime(s.startLocal, locale) : "";
+                  const before = todays[i - 1];
+                  const leg = before ? legBetween(before, s) : undefined;
+                  const count = notes[s.id] ?? 0;
                   return (
                     <Fragment key={s.id}>
                       {i > 0 ? (
-                        <View style={{ paddingLeft: 34 }}>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 8,
+                            paddingLeft: 34,
+                          }}
+                        >
                           <RouteLine />
+                          {leg ? (
+                            <Text variant="caption" style={{ flex: 1 }}>
+                              {t(leg.walk ? "itinerary.walk" : "itinerary.ride", {
+                                minutes: lengthText(leg.minutes),
+                              })}
+                            </Text>
+                          ) : null}
                         </View>
                       ) : null}
                       <DraggableStop
@@ -266,15 +329,31 @@ export default function ItineraryScreen() {
                             </View>
                             <View style={{ flex: 1, gap: 2 }}>
                               <Text variant="bodyStrong">{placeName}</Text>
-                              {when ? <Text variant="caption">{when}</Text> : null}
-                              {s.durationMin ? (
-                                <Text variant="caption">{lengthText(s.durationMin)}</Text>
+                              {when || s.durationMin ? (
+                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                                  {when ? (
+                                    <Text
+                                      variant="caption"
+                                      color="ink"
+                                      style={{ fontWeight: "800" }}
+                                    >
+                                      {when}
+                                    </Text>
+                                  ) : null}
+                                  {s.durationMin ? (
+                                    <Text variant="caption">{lengthText(s.durationMin)}</Text>
+                                  ) : null}
+                                </View>
                               ) : null}
                               {s.note ? <Text color="muted">{s.note}</Text> : null}
                             </View>
                           </Pressable>
                           <IconButton
-                            accessibilityLabel={t("itinerary.comments", { name: placeName })}
+                            accessibilityLabel={
+                              count > 0
+                                ? t("itinerary.commentsCount", { name: placeName, count })
+                                : t("itinerary.comments", { name: placeName })
+                            }
                             onPress={() =>
                               router.push({
                                 pathname: "/trips/[id]/comments",
@@ -283,6 +362,24 @@ export default function ItineraryScreen() {
                             }
                           >
                             <Icon name="chat" size={20} color={colors.indigo} />
+                            {count > 0 ? (
+                              <View
+                                style={{
+                                  position: "absolute",
+                                  top: -2,
+                                  right: -2,
+                                  minWidth: 18,
+                                  paddingHorizontal: 5,
+                                  borderRadius: 9,
+                                  backgroundColor: colors.gold,
+                                  alignItems: "center",
+                                }}
+                              >
+                                <Text variant="caption" color="ink" style={{ fontSize: 11 }}>
+                                  {count}
+                                </Text>
+                              </View>
+                            ) : null}
                           </IconButton>
                         </Card>
                       </DraggableStop>
@@ -294,14 +391,6 @@ export default function ItineraryScreen() {
                 <Text color="vermilion" accessibilityLiveRegion="polite">
                   {error}
                 </Text>
-              ) : null}
-              {canEdit && current ? (
-                <BestOrder
-                  tripId={id}
-                  date={current}
-                  stops={stops}
-                  onStops={(next) => setState({ kind: "ready", trip, stops: next })}
-                />
               ) : null}
               <PhotoCredits
                 photos={todays.map((s) => ({ name: s.place.name ?? "", photo: s.place.photo }))}

@@ -214,6 +214,23 @@ func (c *Catalog) Places(ctx context.Context, ids []string) ([]model.CatalogPlac
 	return out, nil
 }
 
+// HidePlaces takes the places that exist among ids out of search, Nearby and
+// so out of Ask. They stay readable by ID, because trips may point at them.
+func (c *Catalog) HidePlaces(ctx context.Context, ids []string) error {
+	there, err := c.Places(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, p := range there {
+		if _, err := c.client.Collection(placesCollection).Doc(p.ID).Update(ctx, []firestore.Update{
+			{Path: "geohash", Value: ""}, {Path: "nameTokens", Value: []string{}},
+		}); err != nil {
+			return mapErr("hide place", err)
+		}
+	}
+	return nil
+}
+
 // PutDestination creates or replaces a city's Explore card.
 func (c *Catalog) PutDestination(ctx context.Context, d model.CatalogDestination) error {
 	_, err := c.client.Collection(destinationsCollection).Doc(d.ID).Set(ctx, cityDoc{Name: d.Name, CountryCode: d.CountryCode, Photo: photoDoc(d.Photo)})

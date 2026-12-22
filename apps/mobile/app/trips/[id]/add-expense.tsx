@@ -3,7 +3,7 @@ import { track } from "@/analytics/track";
 import { getLocales } from "expo-localization";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NetworkError, type components } from "@voyagami/api-client";
@@ -24,11 +24,13 @@ import {
   todayIn,
   type RateRatio,
 } from "@/trips/money";
+import { SplitCard, splitBody, type Split } from "@/trips/SplitCard";
 import type { Trip } from "@/trips/summary";
 import { kindIcon } from "@/trips/kindIcons";
 import { usePlanFields } from "@/trips/usePlanFields";
 import { useRate } from "@/trips/useRate";
-import { Button, Chip, choiceField, Input, PickerFields, ScreenHeader, Text } from "@/ui";
+import { Button, choiceField, Input, PickerFields, ScreenHeader, Text } from "@/ui";
+import { Icon } from "@/ui/icons";
 
 /** True when the platform knows the ISO 4217 code. */
 function validCurrency(code: string): boolean {
@@ -47,12 +49,11 @@ type Category = (typeof categories)[number];
 
 /**
  * Add an expense in the trip's currency or another one (a suggested rate converts it, and the person
- * can type their own): who paid, who shares it (split equally).
- * shortcut: equal splits only, until exact, percent and shares splits are built.
+ * can type their own): who paid, and who shares it evenly, by amounts or by shares.
  */
 export default function AddExpenseScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, fontFamily, radius } = useTheme();
   const { dayField } = usePlanFields();
   const { api } = useAuth();
   const router = useRouter();
@@ -63,7 +64,7 @@ export default function AddExpenseScreen() {
   const [crew, setCrew] = useState<Member[]>([]);
   const [me, setMe] = useState<string | undefined>();
   const [payer, setPayer] = useState<string | undefined>();
-  const [sharers, setSharers] = useState<string[] | undefined>();
+  const [split, setSplit] = useState<Split | undefined>();
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState<Category | undefined>();
@@ -91,11 +92,14 @@ export default function AddExpenseScreen() {
   }, [api, id, t]);
 
   const paidBy = payer ?? me;
-  const sharedBy = sharers ?? crew.map((m) => m.uid);
+  const shared: Split = split ?? {
+    method: "equal",
+    uids: crew.map((m) => m.uid),
+    amounts: {},
+    weights: {},
+  };
   const who = (m: Member) =>
     m.uid === me ? t("addExpense.you") : m.displayName || t("members.former");
-  const toggleSharer = (uid: string) =>
-    setSharers(sharedBy.includes(uid) ? sharedBy.filter((u) => u !== uid) : [...sharedBy, uid]);
 
   const { start, end } = trip?.dates ?? {};
   const days = start && end ? daysInRange(start, end) : [];
@@ -133,6 +137,7 @@ export default function AddExpenseScreen() {
   const typed = typedRatio && flip ? flipRate(typedRatio) : typedRatio;
   const rate: RateRatio | undefined = typed ?? live?.rate;
   const minorNow = currency ? parseAmount(amount, currency) : undefined;
+  const total = minorNow && (foreign ? rate && convertMinor(minorNow, rate) : minorNow);
   const locale = getLocales()[0]?.languageTag ?? "en";
 
   async function save() {
@@ -144,7 +149,12 @@ export default function AddExpenseScreen() {
     if (minor === undefined) {
       return setError(t("addExpense.errors.amount", { digits: minorDigits(currency) }));
     }
-    if (sharedBy.length === 0) return setError(t("addExpense.errors.sharers"));
+    const splitting = splitBody(shared, crew, total ?? 0, settlement);
+    if (!splitting) {
+      return setError(
+        t(shared.method === "exact" ? "addExpense.errors.exact" : "addExpense.errors.sharers"),
+      );
+    }
     setBusy(true);
     setError(undefined);
     const body = {
@@ -155,7 +165,7 @@ export default function AddExpenseScreen() {
       date: chosen,
       original: { amountMinor: minor, currency },
       ...(foreign && rate ? { rate } : null),
-      split: { method: "equal" as const, parts: sharedBy.map((uid) => ({ uid })) },
+      split: splitting,
     };
     try {
       await api.unwrap(
@@ -163,8 +173,8 @@ export default function AddExpenseScreen() {
       );
       track("expense_added", {
         tripId: id,
-        split: "equal",
-        participants: sharedBy.length,
+        split: splitting.method,
+        participants: splitting.parts.length,
         foreignCurrency: Boolean(foreign),
       });
       router.back();
@@ -196,61 +206,61 @@ export default function AddExpenseScreen() {
           scene="coins"
         />
 
-        <Input
-          label={t("addExpense.descriptionLabel")}
-          placeholder={t("addExpense.descriptionHint")}
-          value={description}
-          onChangeText={setDescription}
-          maxLength={120}
-        />
-        <Input
-          label={t("addExpense.amountLabel", { currency: currency ?? "" })}
-          value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
-          maxLength={14}
-        />
-
-        <PickerFields
-          open={open}
-          onOpen={setOpen}
-          fields={[
-            choiceField({
-              key: "currency",
-              label: t("addExpense.currencyLabel"),
-              icon: "wallet",
-              options: [...options, "other"].map((c) => ({
-                key: c,
-                label: c === "other" ? t("addExpense.otherCurrency") : c,
-              })),
-              value: currencyPick ?? settlement,
-              onChange: setCurrencyPick,
-            }),
-            choiceField({
-              key: "category",
-              label: t("addExpense.categoryLabel"),
-              icon: kindIcon(category),
-              options: categories.map((c) => ({ key: c, label: t(`addExpense.categories.${c}`) })),
-              value: category,
-              onChange: setCategory,
-              empty: t("addExpense.noCategory"),
-              onClear: () => setCategory(undefined),
-            }),
-            ...(days.length > 1 ? [dayField({ days, value: chosen, onChange: setDate })] : []),
-            ...(crew.length > 1
-              ? [
-                  choiceField({
-                    key: "payer",
-                    label: t("addExpense.paidByLabel"),
-                    icon: "person",
-                    options: crew.map((m) => ({ key: m.uid, label: who(m) })),
-                    value: paidBy,
-                    onChange: setPayer,
-                  }),
-                ]
-              : []),
-          ]}
-        />
+        <View style={{ gap: 2 }}>
+          <Text variant="caption" style={{ textAlign: "center" }}>
+            {t("addExpense.amount")}
+          </Text>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+            }}
+          >
+            {currency ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("addExpense.changeCurrency", { currency })}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setOpen(open === "currency" ? undefined : "currency");
+                }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  minHeight: 44,
+                  paddingHorizontal: 14,
+                  borderRadius: radius.button,
+                  backgroundColor: colors.white,
+                }}
+              >
+                <Text variant="bodyStrong">{currency}</Text>
+                <Icon name="down" size={14} color={colors.ink} />
+              </Pressable>
+            ) : null}
+            <TextInput
+              accessibilityLabel={t("addExpense.amountLabel", { currency: currency ?? "" })}
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              maxLength={14}
+              placeholder="0"
+              placeholderTextColor={colors.muted}
+              style={{
+                flexShrink: 1,
+                minWidth: 90,
+                minHeight: 64,
+                paddingVertical: 0,
+                color: colors.ink,
+                fontFamily: fontFamily.display,
+                fontSize: 44,
+              }}
+            />
+          </View>
+        </View>
         {currencyPick === "other" ? (
           <Input
             label={t("addExpense.otherCurrencyLabel")}
@@ -312,21 +322,64 @@ export default function AddExpenseScreen() {
           </View>
         ) : null}
 
-        {crew.length > 1 ? (
-          <View style={{ gap: 6 }}>
-            <Text variant="bodyStrong">{t("addExpense.sharedByLabel")}</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {crew.map((m) => (
-                <Chip
-                  key={m.uid}
-                  label={who(m)}
-                  selected={sharedBy.includes(m.uid)}
-                  onPress={() => toggleSharer(m.uid)}
-                />
-              ))}
-            </View>
-            <Text variant="caption">{t("addExpense.splitNote")}</Text>
-          </View>
+        <Input
+          label={t("addExpense.descriptionLabel")}
+          placeholder={t("addExpense.descriptionHint")}
+          value={description}
+          onChangeText={setDescription}
+          maxLength={120}
+        />
+
+        <PickerFields
+          open={open}
+          onOpen={setOpen}
+          fields={[
+            choiceField({
+              key: "currency",
+              label: t("addExpense.currencyLabel"),
+              icon: "wallet",
+              options: [...options, "other"].map((c) => ({
+                key: c,
+                label: c === "other" ? t("addExpense.otherCurrency") : c,
+              })),
+              value: currencyPick ?? settlement,
+              onChange: setCurrencyPick,
+            }),
+            choiceField({
+              key: "category",
+              label: t("addExpense.categoryLabel"),
+              icon: kindIcon(category),
+              options: categories.map((c) => ({ key: c, label: t(`addExpense.categories.${c}`) })),
+              value: category,
+              onChange: setCategory,
+              empty: t("addExpense.noCategory"),
+              onClear: () => setCategory(undefined),
+            }),
+            ...(days.length > 1 ? [dayField({ days, value: chosen, onChange: setDate })] : []),
+            ...(crew.length > 1
+              ? [
+                  choiceField({
+                    key: "payer",
+                    label: t("addExpense.paidByLabel"),
+                    icon: "person",
+                    options: crew.map((m) => ({ key: m.uid, label: who(m) })),
+                    value: paidBy,
+                    onChange: setPayer,
+                  }),
+                ]
+              : []),
+          ]}
+        />
+        {crew.length > 1 && settlement ? (
+          <SplitCard
+            crew={crew}
+            who={who}
+            split={shared}
+            onChange={setSplit}
+            total={total}
+            currency={settlement}
+            locale={locale}
+          />
         ) : null}
         {error ? (
           <Text color="vermilion" accessibilityLiveRegion="polite">

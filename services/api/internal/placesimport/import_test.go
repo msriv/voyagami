@@ -28,6 +28,13 @@ func (m *memStore) PutPlaces(_ context.Context, ps []model.CatalogPlace) error {
 	return nil
 }
 
+func (m *memStore) HidePlaces(_ context.Context, ids []string) error {
+	for _, id := range ids {
+		delete(m.places, id)
+	}
+	return nil
+}
+
 func (m *memStore) PutDestination(_ context.Context, d model.CatalogDestination) error {
 	m.dests = append(m.dests, d)
 	return nil

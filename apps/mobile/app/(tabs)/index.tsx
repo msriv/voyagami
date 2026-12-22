@@ -13,8 +13,10 @@ import { useTheme } from "@/theme";
 import { PhotoCredits } from "@/photos/PlacePhoto";
 import { useCityPhotos } from "@/photos/useCityPhotos";
 import { useProfile } from "@/profile";
+import { Passport } from "@/trips/Passport";
 import { partitionTrips, todayIso, type Trip } from "@/trips/summary";
 import { TripCard } from "@/trips/TripCard";
+import { useTripGlance } from "@/trips/useTripGlance";
 import {
   Avatar,
   Button,
@@ -25,10 +27,12 @@ import {
   RiseIn,
   Scene,
   Seal,
+  Sheet,
   Text,
   Tiles,
   type SceneName,
 } from "@/ui";
+import { Icon } from "@/ui/icons";
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -39,6 +43,8 @@ export default function HomeScreen() {
   const [trips, setTrips] = useState<Trip[] | undefined>();
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [quickId, setQuickId] = useState<string | undefined>();
+  const [choosing, setChoosing] = useState(false);
   useTrialEndedOnce();
   const cityPhoto = useCityPhotos();
 
@@ -65,6 +71,9 @@ export default function HomeScreen() {
   const { upcoming, past } = partitionTrips(trips ?? [], today);
   const empty = trips !== undefined && trips.length === 0;
   const [next, ...later] = upcoming;
+  const glance = useTripGlance(next);
+  const quickTrips = upcoming.filter((trip) => trip.role !== "viewer");
+  const quick = quickTrips.find((trip) => trip.id === quickId) ?? quickTrips[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "goodMorning" : hour < 18 ? "goodAfternoon" : "goodEvening";
 
@@ -115,7 +124,11 @@ export default function HomeScreen() {
             {name ? t(`home.${greeting}Named`, { name }) : t(`home.${greeting}`)}
           </Text>
           <Text variant="display" heading style={{ fontSize: 38, lineHeight: 40 }}>
-            {empty ? t("home.emptyTitle") : t("home.whereNext")}
+            {empty
+              ? t("home.emptyTitle")
+              : upcoming.length > 1
+                ? t("home.tripsOnTheGo", { count: upcoming.length })
+                : t("home.whereNext")}
           </Text>
         </RiseIn>
 
@@ -173,6 +186,7 @@ export default function HomeScreen() {
               locale={locale}
               today={today}
               photo={cityPhoto(next.destinations)}
+              glance={glance}
               featured
             />
           </RiseIn>
@@ -182,22 +196,43 @@ export default function HomeScreen() {
             <AskBanner tripId={next.id} tripTitle={next.title} />
           </RiseIn>
         ) : null}
-        {next ? (
+        {quick ? (
           <View style={{ gap: 12 }}>
-            <Text variant="caption">{t("home.quickAdd", { trip: next.title })}</Text>
+            {quickTrips.length > 1 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("home.quickAdd", { trip: quick.title })}
+                accessibilityHint={t("home.quickChoose")}
+                onPress={() => setChoosing(true)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  alignSelf: "flex-start",
+                  gap: 6,
+                  minHeight: hitArea.min,
+                }}
+              >
+                <Text variant="caption" style={{ flexShrink: 1 }}>
+                  {t("home.quickAdd", { trip: quick.title })}
+                </Text>
+                <Icon name="down" size={14} color={colors.muted} />
+              </Pressable>
+            ) : (
+              <Text variant="caption">{t("home.quickAdd", { trip: quick.title })}</Text>
+            )}
             <Tiles
               tiles={(
                 [
-                  ["place", `/trips/${next.id}/add-place`, "pin"],
-                  ["booking", `/trips/${next.id}/add-booking`, "ticket"],
-                  ["todo", `/trips/${next.id}`, "todo"],
-                  ["expense", `/trips/${next.id}/add-expense`, "wallet"],
+                  ["place", `/trips/${quick.id}/add-place`, "pin"],
+                  ["booking", `/trips/${quick.id}/add-booking`, "ticket"],
+                  ["todo", `/trips/${quick.id}`, "todo"],
+                  ["expense", `/trips/${quick.id}/add-expense`, "wallet"],
                 ] as const
               ).map(([key, href, icon]) => ({
                 key,
                 icon,
                 label: t(`home.quick.${key}Short`),
-                accessibilityLabel: t(`home.quick.${key}`, { trip: next.title }),
+                accessibilityLabel: t(`home.quick.${key}`, { trip: quick.title }),
                 onPress: () => router.push(href as never),
               }))}
             />
@@ -222,21 +257,7 @@ export default function HomeScreen() {
           </View>
         ) : null}
         {past.length > 0 ? (
-          <View style={{ gap: 10 }}>
-            <Text variant="title" heading>
-              {t("home.past")}
-            </Text>
-            {past.map((trip, i) => (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                locale={locale}
-                today={today}
-                photo={cityPhoto(trip.destinations)}
-                tilt={i % 2 ? -4 : 4}
-              />
-            ))}
-          </View>
+          <Passport trips={past} locale={locale} photo={(trip) => cityPhoto(trip.destinations)} />
         ) : null}
 
         {trips ? (
@@ -262,6 +283,28 @@ export default function HomeScreen() {
           }))}
         />
       </ScrollView>
+      <Sheet
+        visible={choosing}
+        onClose={() => setChoosing(false)}
+        title={t("home.quickChoose")}
+        closeLabel={t("home.close")}
+        closeIcon={<Icon name="close" color={colors.ink} />}
+      >
+        <ListGroup>
+          {quickTrips.map((trip) => (
+            <ListRow
+              key={trip.id}
+              label={trip.title}
+              icon="flag"
+              selected={trip.id === quick?.id}
+              onPress={() => {
+                setQuickId(trip.id);
+                setChoosing(false);
+              }}
+            />
+          ))}
+        </ListGroup>
+      </Sheet>
     </SafeAreaView>
   );
 }
