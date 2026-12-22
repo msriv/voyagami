@@ -1,0 +1,33 @@
+name: Build visited-together lists
+
+# Works out from Wikivoyage which places people visit on the same trip, with a
+# free photo of each. It changes nothing by itself: download the file it makes
+# and commit it. See docs/places-import.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - run: >
+          curl -sSfL -A "places-import/0.1 (open data import; curl)" -o "$RUNNER_TEMP/dump.bz2"
+          https://dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2
+      - run: go run ./cmd/together-build -dump "$RUNNER_TEMP/dump.bz2" -out "$RUNNER_TEMP/together.json.gz"
+        working-directory: services/api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: together
+          path: ${{ runner.temp }}/together.json.gz
+          retention-days: 7

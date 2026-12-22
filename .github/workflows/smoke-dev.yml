@@ -1,7 +1,8 @@
 name: Smoke test (dev)
 
-# Manual check that the dev API gives a Vietnam trip places, photos and an Ask
-# draft, and that the feed's photo check works. It makes eleven small Gemini calls.
+# Works out from Wikivoyage which places people visit on the same trip, with a
+# free photo of each. It changes nothing by itself: download the file it makes
+# and commit it. See docs/places-import.md.
 
 on:
   workflow_dispatch:
@@ -10,21 +11,23 @@ permissions:
   contents: read
 
 jobs:
-  smoke:
-    name: Places, photos and Ask
+  build:
+    name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - run: infra/scripts/smoke-dev.sh
-        env:
-          API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}
-  feed:
-    name: Feed and photo check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - run: infra/scripts/smoke-feed-dev.sh
-        env:
-          API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - run: >
+          curl -sSfL -A "places-import/0.1 (open data import; curl)" -o "$RUNNER_TEMP/dump.bz2"
+          https://dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2
+      - run: go run ./cmd/together-build -dump "$RUNNER_TEMP/dump.bz2" -out "$RUNNER_TEMP/together.json.gz"
+        working-directory: services/api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: together
+          path: ${{ runner.temp }}/together.json.gz
+          retention-days: 7

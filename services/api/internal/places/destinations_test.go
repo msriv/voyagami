@@ -68,12 +68,12 @@ func TestSearchDestinations(t *testing.T) {
 
 func TestCurrencyOf(t *testing.T) {
 	for country, want := range map[string]string{"VN": "VND", "HR": "EUR", "JP": "JPY", "??": ""} {
-		if got := currencyOf(country); got != want {
+		if got := CurrencyOf(country); got != want {
 			t.Errorf("%s: got %q, want %q", country, got, want)
 		}
 	}
 	for _, c := range cities.All {
-		if _, err := currency.ParseISO(currencyOf(c.CountryCode)); err != nil {
+		if _, err := currency.ParseISO(CurrencyOf(c.CountryCode)); err != nil {
 			t.Errorf("%s: %v", c.Name, err)
 		}
 		if _, err := time.LoadLocation(c.TimeZone); err != nil {

@@ -55,6 +55,8 @@ type Importer struct {
 	// minutes when Wikimedia is slow. It is for new cities: a known one would
 	// be without its photos for that long.
 	SaveEarly bool
+	// Tries is how often a busy server is asked before giving up.
+	Tries int
 
 	Overpass                     []string
 	Wikidata, Wikipedia, Commons string
@@ -65,7 +67,7 @@ type Importer struct {
 // New returns an importer that uses the public servers.
 func New(store Store, files Files, photoBase string, log *slog.Logger) *Importer {
 	return &Importer{
-		Store: store, Files: files, PhotoBase: photoBase, Log: log, Lookups: maxLookups,
+		Store: store, Files: files, PhotoBase: photoBase, Log: log, Lookups: maxLookups, Tries: 4,
 		Overpass:  []string{"https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"},
 		Wikidata:  "https://www.wikidata.org/w/api.php",
 		Wikipedia: "https://en.wikipedia.org/w/api.php",
@@ -328,10 +330,10 @@ func (im *Importer) do(ctx context.Context, method, u, body string, limit int64)
 			return buf.Bytes(), nil
 		}
 		busy := res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500
-		if !busy || try == 4 {
+		if !busy || try >= im.Tries {
 			return nil, fmt.Errorf("HTTP %d", res.StatusCode)
 		}
-		wait := time.Duration(try) * 5 * time.Second
+		wait := time.Duration(min(try, 12)) * 5 * time.Second
 		if s, err := strconv.Atoi(res.Header.Get("Retry-After")); err == nil && s > 0 && s <= 120 {
 			wait = time.Duration(s) * time.Second
 		}
