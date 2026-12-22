@@ -56,7 +56,8 @@ export type IconName =
   | "route"
   | "block"
   | "crown"
-  | "heart";
+  | "heart"
+  | "sun";
 
 // Stroke icons on a 24x24 grid, paths from design/boards/Main.dc.html. Bundled so no icon font is needed.
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color: string }) {
@@ -146,6 +147,12 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
         <>
           <Circle cx={12} cy={12} r={9} />
           <Path d="M12 7v5l3.5 2" />
+        </>
+      ) : null}
+      {name === "sun" ? (
+        <>
+          <Circle cx={12} cy={12} r={4} />
+          <Path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
         </>
       ) : null}
       {name === "bag" ? <Path d="M5 8h14l1 12H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1" /> : null}

@@ -1429,6 +1429,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/climate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How warm it usually is somewhere, month by month
+         * @description Long-term monthly averages for the area around a point, about 50 km
+         *     across. This is not a forecast. The source is NASA POWER, which the app
+         *     must credit. A rounded point is enough. 503 means the source could not
+         *     be read. Any signed-in person can ask.
+         */
+        get: operations["getClimate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/places/search": {
         parameters: {
             query?: never;
@@ -3235,6 +3258,10 @@ export interface components {
              * @description When the rate was last read from the source.
              */
             fetchedAt: string;
+        };
+        Climate: {
+            /** @description Average temperature of each month in Celsius, January first. */
+            averageC: number[];
         };
         PlaceSearchResults: {
             results: components["schemas"]["PlaceSearchResult"][];
@@ -5652,6 +5679,32 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getClimate: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The usual temperatures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Climate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             503: components["responses"]["Unavailable"];
         };
     };

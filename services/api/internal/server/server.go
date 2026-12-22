@@ -13,6 +13,7 @@ import (
 	"github.com/msriv/voyagami/services/api/internal/ask"
 	"github.com/msriv/voyagami/services/api/internal/auth"
 	"github.com/msriv/voyagami/services/api/internal/billing"
+	"github.com/msriv/voyagami/services/api/internal/climate"
 	"github.com/msriv/voyagami/services/api/internal/devlog"
 	"github.com/msriv/voyagami/services/api/internal/entitlements"
 	"github.com/msriv/voyagami/services/api/internal/export"
@@ -124,6 +125,7 @@ type handlers struct {
 	feed          repo.Feed
 	presence      repo.Presence
 	rates         rates.Provider
+	climate       climate.Provider
 	places        places.Searcher
 	destinations  places.DestinationSearcher
 
