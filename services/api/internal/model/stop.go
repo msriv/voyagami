@@ -33,9 +33,9 @@ type PlaceRef struct {
 // Custom reports whether this is a dropped pin rather than a catalogue place.
 func (p PlaceRef) Custom() bool { return p.PlaceID == "" }
 
-// HasPosition reports whether we know where it is. A catalogue place added
-// before stops kept a copy of its position has none.
-func (p PlaceRef) HasPosition() bool { return p.Custom() || p.Lat != 0 || p.Lng != 0 }
+// HasPosition reports whether we know where it is. A place written in without a
+// pin has none, and neither has a catalogue place added before stops kept a copy.
+func (p PlaceRef) HasPosition() bool { return p.Lat != 0 || p.Lng != 0 }
 
 func (p PlaceRef) validate(pr *problems) {
 	if !p.Custom() {

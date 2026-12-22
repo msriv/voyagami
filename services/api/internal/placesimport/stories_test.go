@@ -150,6 +150,12 @@ func TestStories(t *testing.T) {
 	if _, ok := st.places["wd-Q2"]; ok || len(st.places) != 1 {
 		t.Errorf("a place that is gone must go: %+v", st.places)
 	}
+	goneArticles = append(goneArticles, "Lake")
+	defer func() { goneArticles = goneArticles[:len(goneArticles)-1] }()
+	run()
+	if len(st.places) != 0 {
+		t.Errorf("a place on the list of gone ones must go, also when OpenStreetMap has it: %+v", st.places)
+	}
 
 	// A new city shows its stories even while Wikimedia keeps the photos back.
 	gone, st.places, im.SaveEarly, im.Commons = false, map[string]model.CatalogPlace{}, true, srv.URL+"/nowhere"

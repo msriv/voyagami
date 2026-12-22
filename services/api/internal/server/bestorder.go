@@ -70,7 +70,7 @@ func (h *handlers) SuggestBestOrder(ctx context.Context, req api.SuggestBestOrde
 		if s.Place.HasPosition() {
 			points[s.ID] = bestorder.Point{Lat: s.Place.Lat, Lng: s.Place.Lng}
 		} else {
-			points[s.ID] = bestorder.Point{} // pinned, so its position is never used to move it
+			points[s.ID] = bestorder.Point{} // unknown: pinned, and adds no travel time
 		}
 	}
 	res, err := bestorder.Suggest(ctx, in, bestorder.Straight{Points: points, KmPerHour: cityKmPerHour})

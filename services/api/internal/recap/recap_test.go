@@ -18,8 +18,8 @@ func TestBuild(t *testing.T) {
 		Budget: &model.Budget{Scope: "perPerson", Amount: model.Money{AmountMinor: 1000, Currency: "VND"}},
 	}
 	stops := []model.Stop{
-		pin("a", "2026-11-19", "a0", 0, 0),
-		pin("b", "2026-11-19", "a1", 0, 1), // about 111.2 km east of a
+		pin("a", "2026-11-19", "a0", 0, 1),
+		pin("b", "2026-11-19", "a1", 0, 2), // about 111.2 km east of a
 		{ID: "cat", Date: "2026-11-20", Order: "a0", Place: model.PlaceRef{PlaceID: "p1"}},
 	}
 	entries := []model.JournalEntry{
