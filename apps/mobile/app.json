@@ -29,7 +29,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Voyagami opens the photos you pick so you can share them.",
-          "cameraPermission": false,
+          "cameraPermission": "Voyagami uses the camera when you scan a receipt.",
           "microphonePermission": false
         }
       ],

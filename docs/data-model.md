@@ -468,6 +468,8 @@ Usual temperatures (VOY-270): `GET /v1/climate?lat=21&lng=105.9` returns the twe
 
 CSV export (VOY-154): `GET /v1/trips/{id}/expenses/export` returns every live expense as CSV to any member, free on every plan. Amounts are decimals using the currency's own minor digits, the file starts with a byte order mark, and text that starts with `=`, `+`, `-` or `@` gets a leading quote so a spreadsheet cannot run it.
 
+Receipts (VOY-278): `POST /v1/trips/{id}/expenses/receipt` reads one JPEG (up to 4 MB) with Gemini and answers the merchant, day, category, total and lines (`internal/receipt`). Nothing is saved, the photo included. The trip's local currencies go along as a hint, because many receipts print no currency. The model writes plain decimals and the server turns them into minor units, so dong never gains two zeros. Lines rarely add up to the total: tax, service, tips and discounts are not lines, and the app shares them out in proportion to what each person had. The saved expense is an ordinary `exact` split. A Plus feature (`receiptScans`), checked on the server.
+
 Write: editors and owners create and edit. A second currency on a trip is a Plus feature (whole-trip), so an expense whose `original.currency` differs from the settlement currency is created through the API, which checks the entitlements service. Rates come from the rate feed through the API; the app never invents one. Free-plan trips use one currency, so those expenses can be written directly. Editing a settled period is blocked while a `paid` settlement exists for it.
 
 ### `trips/{tripId}/settlements/{settlementId}`

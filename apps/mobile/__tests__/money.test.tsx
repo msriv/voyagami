@@ -4,6 +4,34 @@ import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-li
 import { json, mockApi, routes } from "../test-utils/api";
 import { turn } from "../test-utils/wheel";
 
+const mockLibrary = jest.fn();
+const mockCamera = jest.fn();
+const mockCameraAllowed = jest.fn();
+jest.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: mockLibrary,
+  launchCameraAsync: mockCamera,
+  requestCameraPermissionsAsync: mockCameraAllowed,
+}));
+jest.mock("expo-image-manipulator", () => ({
+  SaveFormat: { JPEG: "jpeg" },
+  ImageManipulator: {
+    manipulate: (uri: string) => ({
+      resize: jest.fn(),
+      renderAsync: () =>
+        Promise.resolve({ saveAsync: () => Promise.resolve({ uri: `${uri}.small` }) }),
+    }),
+  },
+}));
+jest.mock("expo-file-system", () => ({
+  File: class {
+    uri: string;
+    constructor(uri: string) {
+      this.uri = uri;
+    }
+    base64 = () => Promise.resolve(`bytes of ${this.uri}`);
+  },
+}));
+
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn((k: string) => Promise.resolve(mockStore.get(k) ?? null)),
@@ -477,5 +505,94 @@ describe("Add expense", () => {
         rate: { numerator: 250, denominator: 1 },
       }),
     );
+  });
+});
+
+describe("Scan a receipt", () => {
+  const crew = {
+    ...base(),
+    "GET /v1/trips/t1/members": () =>
+      json(200, {
+        members: [
+          { uid: "u1", role: "owner", status: "active", displayName: "Asha" },
+          { uid: "u2", role: "editor", status: "active", displayName: "Ben" },
+        ],
+      }),
+    "POST /v1/trips/t1/expenses": () => json(201, expense("e1", "Bun Cha 34", "2099-11-20", 1)),
+  };
+  const receipt = {
+    merchant: "Bun Cha 34",
+    date: "2099-11-20",
+    category: "food",
+    total: { amountMinor: 220000, currency: "VND" },
+    items: [
+      { name: "2 x Bun cha", amountMinor: 160000 },
+      { name: "Beer", amountMinor: 40000 },
+    ],
+  };
+  const photo = { assets: [{ uri: "file:///r.jpg", width: 3000, height: 4000 }] };
+  const open = async () => {
+    await renderRouter(routes, { initialUrl: "/trips/t1/add-expense" });
+    await fireEvent.press(await screen.findByRole("button", { name: /^Scan a receipt/ }));
+  };
+
+  it("fills in the form and splits by who had what, with the service charge on top", async () => {
+    mockCameraAllowed.mockResolvedValue({ granted: true });
+    mockCamera.mockResolvedValue(photo);
+    const calls = mockApi({
+      ...crew,
+      "POST /v1/trips/t1/expenses/receipt": () => json(200, { receipt }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: /^Take a photo/ }));
+    expect(await screen.findByText("Who had what?")).toBeTruthy();
+    expect(calls.find((c) => c.key.endsWith("/receipt"))?.body).toEqual({
+      jpegBase64: "bytes of file:///r.jpg.small",
+    });
+    expect(screen.getByDisplayValue("Bun Cha 34")).toBeTruthy();
+    expect(screen.getByDisplayValue("220000")).toBeTruthy();
+
+    // Ben did not have the beer.
+    await fireEvent.press(screen.getByRole("button", { name: "Ben shares Beer" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save expense" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === "POST /v1/trips/t1/expenses")?.body).toMatchObject({
+        description: "Bun Cha 34",
+        category: "food",
+        date: "2099-11-20",
+        original: { amountMinor: 220000, currency: "VND" },
+        split: {
+          method: "exact",
+          parts: [
+            { uid: "u1", value: 132000 },
+            { uid: "u2", value: 88000 },
+          ],
+        },
+      }),
+    );
+  });
+
+  it("says so when the photo is not a receipt, and when the camera is off", async () => {
+    mockLibrary.mockResolvedValue(photo);
+    mockCameraAllowed.mockResolvedValue({ granted: false });
+    mockApi({ ...crew, "POST /v1/trips/t1/expenses/receipt": () => json(200, {}) });
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: /^Take a photo/ }));
+    expect(await screen.findByText(/can't use the camera/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: /^Choose a photo/ }));
+    expect(await screen.findByText(/couldn't read a receipt/)).toBeTruthy();
+  });
+
+  it("opens the paywall on Free", async () => {
+    mockLibrary.mockResolvedValue(photo);
+    mockApi({
+      ...crew,
+      "POST /v1/trips/t1/expenses/receipt": () =>
+        json(403, { code: "limit_reached", message: "x", feature: "receiptScans" }),
+    });
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: /^Choose a photo/ }));
+    expect(await screen.findByText("Try Plus free for 7 days")).toBeTruthy();
+    expect(screen.queryByText("Something went wrong. Try again.")).toBeNull();
   });
 });

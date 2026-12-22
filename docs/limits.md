@@ -10,6 +10,7 @@ Every limit is checked on the server by the entitlements service. The app only r
 | `bestOrder`         | suggest best order                            | `usage.bestOrderRuns` on the trip, raised after each run                                         |
 | `forwardedBookings` | import bookings                               | `usage.forwardedBookings` on the trip, raised by the number of bookings found                    |
 | `multiCurrency`     | add or change an expense in a second currency | a flag, no counter                                                                               |
+| `receiptScans`      | scan a receipt                                | a flag, no counter                                                                               |
 | `topPicks`          | recommendations list                          | a cap on the list: Free sees the top 5 per category, the response says `hasMore`; no counter     |
 
 ## Monthly counters and flags (answers ready, features come later)

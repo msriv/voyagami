@@ -1310,6 +1310,55 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /v1/trips/{tripId}/expenses/receipt:
+    parameters:
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: scanReceipt
+      tags: [expenses]
+      summary: Read a photo of a receipt
+      description: |
+        Reads the total, currency, day and lines of a receipt so the app can
+        fill in an expense for the person to check. Nothing is saved and the
+        photo is not kept. The photo is treated as data, never as
+        instructions. `receipt` is left out when the photo holds no receipt
+        with a readable total. Owners and editors only. A Plus feature: 403
+        `limit_reached` with the feature `receiptScans` otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jpegBase64]
+              properties:
+                jpegBase64:
+                  type: string
+                  description: A photo of the receipt as a JPEG up to 4 MB, base64 encoded.
+      responses:
+        "200":
+          description: What the receipt says.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipt:
+                    $ref: "#/components/schemas/Receipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /v1/trips/{tripId}/expenses/export:
     parameters:
       - name: tripId
@@ -4903,6 +4952,37 @@ components:
                 type: integer
                 format: int64
                 description: Ignored for equal. Settlement minor units for exact, basis points (10000 is 100%) for percent, a weight for shares.
+    Receipt:
+      type: object
+      required: [total, items]
+      properties:
+        merchant:
+          type: string
+        date:
+          type: string
+          description: Calendar date, YYYY-MM-DD.
+        category:
+          type: string
+          enum: [food, transport, stay, activity, shopping, other]
+        total:
+          $ref: "#/components/schemas/Money"
+        items:
+          type: array
+          description: |
+            The things bought, in the currency of the total. They rarely add up
+            to it: tax, service, tips and discounts are not lines here.
+          items:
+            $ref: "#/components/schemas/ReceiptItem"
+    ReceiptItem:
+      type: object
+      required: [name, amountMinor]
+      properties:
+        name:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+          description: For the whole line, in minor units.
     ExpenseShare:
       type: object
       required: [uid, amountMinor]
