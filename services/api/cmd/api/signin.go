@@ -184,6 +184,11 @@ func buildSignIn(ctx context.Context, cfg config.Config, logger *slog.Logger) (s
 	} else {
 		deps.options = append(deps.options, server.WithCityLoads(loader, cfg.JobsSecret))
 	}
+	if video, err := recapVideoOptions(ctx, cfg, logger, client, trips, devices); err != nil {
+		logger.Warn("recap videos are off", "reason", err)
+	} else {
+		deps.options = append(deps.options, video...)
+	}
 	if cfg.Env != "dev" {
 		logger.Warn("no SMS provider for this environment yet, so phone sign-in is off")
 		return deps, nil

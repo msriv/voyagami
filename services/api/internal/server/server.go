@@ -116,6 +116,7 @@ type handlers struct {
 	recapVideos   repo.RecapVideos
 	recapRender   recapvideo.Renderer
 	recapJob      TrialReminderJob
+	recapStart    func(context.Context) error
 	expPartners   []stays.Partner
 	expClicks     StayClicks
 	expOn         bool

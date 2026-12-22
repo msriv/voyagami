@@ -395,7 +395,7 @@ export const en = {
     freeFeatures: {
       trips: "A few trips at a time",
       places: "Add places and see them on the map",
-      bestOrder: "Best order, a few times a month",
+      bestOrder: "Best order, once per trip",
       currencies: "Split money in the trip's currency",
     },
     plus: "Voyagami Plus",
@@ -444,7 +444,7 @@ export const en = {
       rows: {
         upcomingTrips: "Upcoming trips",
         bestOrder: "Best order runs per trip",
-        forwardedBookings: "Emailed bookings per trip",
+        forwardedBookings: "Imported bookings per trip",
         files: "Files per trip",
         journalPhotos: "Journal photos",
         topPicks: "Top picks per list",
@@ -830,6 +830,7 @@ export const en = {
     failed: "We couldn't make the video. Try again.",
     startError: "We couldn't start the video. Try again in a moment.",
     share: "Share video",
+    shareError: "We couldn't get the video. Try again.",
   },
   members: {
     former: "Former member",

@@ -12,6 +12,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/api /api
 # Run by the places-import Cloud Run job (infra/scripts/import-places-dev.sh).
 COPY --from=build /out/places-import /places-import
+# Makes the recap videos (internal/recapvideo).
+COPY --from=mwader/static-ffmpeg:9.0.2-1 /ffmpeg /ffmpeg
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/api"]
