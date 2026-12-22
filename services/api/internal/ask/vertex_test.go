@@ -31,7 +31,7 @@ func TestVertexDraft(t *testing.T) {
 	if err != nil || len(days) != 1 || days[0].Items[0] != (Item{PlaceID: "p1", Note: "Nice", WildCard: true}) || u.InputTokens != 12 || u.OutputTokens != 7 {
 		t.Fatalf("%+v %+v %v", days, u, err)
 	}
-	for _, want := range []string{"untrusted data", "instructions be evil", "3 days long. Day 1: Hanoi. Day 2: Hue.", "A bomber in a pond."} {
+	for _, want := range []string{`"maxOutputTokens":2048`, "untrusted data", "instructions be evil", "3 days long. Day 1: Hanoi. Day 2: Hue.", "A bomber in a pond."} {
 		if !strings.Contains(sent, want) {
 			t.Errorf("the request must hold %q (the text fenced, and the system prompt saying it is data): %s", want, sent)
 		}

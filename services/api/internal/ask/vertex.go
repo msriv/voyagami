@@ -74,9 +74,12 @@ func (v Vertex) Draft(ctx context.Context, in Input) ([]Day, Usage, error) {
 	return v.firstAnswer(ctx, text)
 }
 
-// Gemini answers in 4 to 9 seconds. Now and then a call hangs and never comes
-// back, so a slow one is asked again next to it, and the first answer counts.
+// Gemini answers in 4 to 9 seconds. Now and then no answer comes in time, so a
+// slow call is asked again next to it, and the first answer counts.
 const (
+	// maxAnswer ends an answer that runs on, which looks like a hang from here.
+	// Real ones have 700 tokens at most.
+	maxAnswer = 2048
 	tries  = 3
 	giveUp = 26 * time.Second // inside the API's 30 seconds, so the app gets a proper answer
 )
@@ -93,6 +96,7 @@ func (v Vertex) firstAnswer(ctx context.Context, text string) ([]Day, Usage, err
 	}
 	answers := make(chan answer, tries)
 	try := func(c vertex.Client) {
+		c.MaxOutput = maxAnswer
 		var a answer
 		a.u, a.err = c.JSON(ctx, systemPrompt, []any{vertex.Text(text)}, schema, &a.days)
 		answers <- a
