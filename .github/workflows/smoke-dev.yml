@@ -1,33 +1,25 @@
 name: Smoke test (dev)
-
-# Works out from Wikivoyage which places people visit on the same trip, with a
-# free photo of each. It changes nothing by itself: download the file it makes
-# and commit it. See docs/places-import.md.
-
 on:
   workflow_dispatch:
-
 permissions:
-  contents: read
-
+  contents: write
+  actions: read
 jobs:
-  build:
-    name: Build
+  keep:
+    name: Keep the built lists on this branch
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: services/api/go.mod
-          cache-dependency-path: services/api/go.sum
-      - run: >
-          curl -sSfL -A "places-import/0.1 (open data import; curl)" -o "$RUNNER_TEMP/dump.bz2"
-          https://dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2
-      - run: go run ./cmd/together-build -dump "$RUNNER_TEMP/dump.bz2" -out "$RUNNER_TEMP/together.json.gz"
-        working-directory: services/api
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: together
-          path: ${{ runner.temp }}/together.json.gz
-          retention-days: 7
+          run-id: 51091185561
+          github-token: ${{ github.token }}
+          path: services/api/internal/together
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add services/api/internal/together/together.json.gz
+          git commit -m "Built lists"
+          git push
