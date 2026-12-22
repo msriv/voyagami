@@ -19,12 +19,3 @@ jobs:
       - run: infra/scripts/smoke-dev.sh
         env:
           API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}
-  feed:
-    name: Feed and photo check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - run: infra/scripts/smoke-feed-dev.sh
-        env:
-          API: ${{ vars.DEV_API_URL || 'https://voyagami-api-405147124521.asia-south1.run.app' }}

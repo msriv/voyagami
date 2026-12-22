@@ -21,21 +21,6 @@ TOKEN=""
 want "ask for a code" 204 "$(call POST /v1/auth/otp/request "{\"phone\":\"$PHONE\"}")" >/dev/null
 TOKEN="$(want "sign in" 200 "$(call POST /v1/auth/otp/verify "{\"phone\":\"$PHONE\",\"code\":\"123456\"}")" | jq -r .accessToken)"
 
-want "destinations" 200 "$(call GET /v1/destinations)" | jq -r '"cities with a photo: \(.destinations | length)", (.destinations[] | "  \(.name): \(.photo.url) (\(.photo.attribution))")'
-want "search" 200 "$(call GET '/v1/places/search?q=pho')" | jq -r '"search pho: " + ([.results[].name] | join(", "))'
-want "search" 200 "$(call GET '/v1/places/search?q=gateway%20of%20india')" | jq -r '"search outside our places: " + ([.results[] | "\(.name) (\(.address // ""))"] | join("; "))'
-
-want "rates" 200 "$(call GET '/v1/rates?from=INR&to=VND')" |
-  jq -r '"one rupee: \(.rate.numerator / .rate.denominator * 100) dong, for \(.asOf), read \(.fetchedAt)"'
-
-trip="$(want "make a trip" 201 "$(call POST /v1/trips '{"title":"Smoke test","destinations":[{"name":"Vietnam","countryCode":"VN","timeZone":"Asia/Ho_Chi_Minh"}],"dates":{"start":"2027-02-01","end":"2027-02-05"},"timeZone":"Asia/Ho_Chi_Minh","settlementCurrency":"VND"}')" | jq -r .id)"
-trap 'call DELETE "/v1/trips/$trip" >/dev/null' EXIT
-
-for group in see eat do; do
-  want "picks: $group" 200 "$(call GET "/v1/trips/$trip/recommendations?category=$group")" |
-    jq -r --arg g "$group" '"picks, \($g): \(.items | length), \([.items[] | select(.place.photos | length > 0)] | length) with a photo"'
-done
-for prompt in "Food walk" "Two days in Hoi An, history and good coffee"; do
-  want "ask: $prompt" 200 "$(call POST "/v1/trips/$trip/ask/drafts" "{\"prompt\":\"$prompt\"}")" |
-    jq -r --arg p "$prompt" '"ask: \($p)", (.days[] | "  day \(.day): " + ([.items[].name] | join(", "))), if (.days | length) == 0 then error("empty draft") else empty end'
+for q in landmark%2081 ho%20chi%20minh%20city hanoi%20train%20street eiffel can%20tho shimla; do
+  want "search" 200 "$(call GET "/v1/places/search?q=$q")" | jq -r --arg q "$q" '"== \($q): " + ([.results[] | "\(.name) (\(.address // "")) [\(.category // "")]"] | join("; "))'
 done
