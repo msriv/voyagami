@@ -164,9 +164,9 @@ export default function HomeScreen() {
         {empty ? (
           <RiseIn
             delay={140}
-            style={{ backgroundColor: colors.white, borderRadius: 28, overflow: "hidden" }}
+            style={{ backgroundColor: colors.surface, borderRadius: 28, overflow: "hidden" }}
           >
-            <Scene name="bay" height={150} ground={colors.white} />
+            <Scene name="bay" height={150} ground={colors.surface} />
             <View style={{ padding: 20, paddingTop: 8, gap: 6 }}>
               <Text variant="title" heading>
                 {t("home.emptyPlanTitle")}
@@ -347,11 +347,11 @@ function DoorCard({
         flexBasis: 140,
         borderRadius: radius.card,
         overflow: "hidden",
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <Scene name={scene} height={84} ground={colors.white} />
+      <Scene name={scene} height={84} ground={colors.surface} />
       <Text variant="bodyStrong" style={{ textAlign: "center", padding: 12, paddingTop: 6 }}>
         {label}
       </Text>

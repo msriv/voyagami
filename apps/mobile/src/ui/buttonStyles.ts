@@ -33,16 +33,16 @@ export function buttonColors(
     case "primary":
       return { background: c.indigo, text: "white", border: c.indigo, pressedBackground: c.indigo };
     case "dark":
-      return { background: c.ink, text: "white", border: c.ink, pressedBackground: c.ink };
+      return { background: c.night, text: "white", border: c.night, pressedBackground: c.night };
     case "accent":
       return {
         background: c.vermilion,
-        text: "ink",
+        text: "night",
         border: c.vermilion,
         pressedBackground: "#CC3E27",
       };
     case "secondary":
-      return { background: c.white, text: "ink", border: c.line, pressedBackground: c.washi };
+      return { background: c.surface, text: "ink", border: c.line, pressedBackground: c.washi };
     case "onDark":
       return {
         background: "transparent",
@@ -53,7 +53,7 @@ export function buttonColors(
     case "ghost":
       return {
         background: "transparent",
-        text: "indigo",
+        text: "link",
         border: "transparent",
         pressedBackground: c.line,
       };

@@ -47,6 +47,7 @@ Plus monthly, Plus yearly and the free trial open the same features. The store p
 - `GET /v1/me/entitlements` also carries `trialEndedAt` when the person's free trial ended and they have had no Plus of their own since. The app uses it to show the trial-ended screen once.
 - Plan facts come from the server-owned `entitlements/{uid}` Firestore document (`plus.active`, a future `trial.endsAt`, `usage.askDrafts`). No document means Free.
 - Trip Passes and per-trip counters have no storage yet, so they read as none and zero. Dev accounts without a mock plan have no limits anyway.
+- Dark mode lives only on the phone: the choice is kept there (`src/theme/look.ts`) and the tabs tell the theme when the plan does not include it, which turns the app light and keeps the choice.
 - In the app, `useEntitlement(feature, tripId?)` reflects the answer, and asks again each time its screen comes back. It allows nothing until the server has answered once. The last answer is kept on the phone, so a feature that was open stays open without a signal.
 
 `DEV_PLAN=free` or `DEV_PLAN=plus` (dev only) forces every account onto that plan, mock accounts included.

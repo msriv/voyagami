@@ -118,7 +118,7 @@ export default function ExploreScreen() {
                   flexBasis: large ? "100%" : "45%",
                   borderRadius: radius.card,
                   overflow: "hidden",
-                  backgroundColor: colors.white,
+                  backgroundColor: colors.surface,
                 }}
               >
                 <Pressable
@@ -133,7 +133,7 @@ export default function ExploreScreen() {
                     small
                     credit={false}
                     fallback={LANDSCAPES[i % LANDSCAPES.length] ?? "bay"}
-                    ground={colors.white}
+                    ground={colors.surface}
                   />
                   <View style={{ padding: 14, paddingTop: 10 }}>
                     <Text variant="title" style={{ fontSize: 18, lineHeight: 23 }}>

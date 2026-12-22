@@ -188,7 +188,7 @@ export default function PicksScreen() {
           >
             <Text>
               {t(likes ? "picks.basedOn" : "picks.noStyle", { style: likes })}{" "}
-              <Text variant="bodyStrong" color="indigo">
+              <Text variant="bodyStrong" color="link">
                 {t(likes ? "picks.changeStyle" : "picks.setStyle")}
               </Text>
             </Text>
@@ -257,7 +257,7 @@ export default function PicksScreen() {
                   style={{
                     borderRadius: radius.card,
                     overflow: "hidden",
-                    backgroundColor: colors.white,
+                    backgroundColor: colors.surface,
                   }}
                 >
                   {photo ? <PlacePhoto photo={photo} height={170} fallback="market" /> : null}
@@ -289,7 +289,7 @@ export default function PicksScreen() {
                         {p.place.address ? <Text variant="caption">{p.place.address}</Text> : null}
                         {p.place.story ? <Text>{p.place.story.hook}</Text> : null}
                         {p.reasons.map((r) => (
-                          <Text key={r} variant="caption" color="indigo">
+                          <Text key={r} variant="caption" color="link">
                             {r === "distance" && p.place.distanceMeters !== undefined
                               ? t("picks.distance", {
                                   distance: formatDistance(

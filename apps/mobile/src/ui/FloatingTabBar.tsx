@@ -40,7 +40,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: P
           marginBottom: Math.max(insets.bottom, 12) + 8,
           height: 68,
           borderRadius: 24,
-          backgroundColor: colors.ink,
+          backgroundColor: colors.night,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-around",
@@ -73,7 +73,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: P
                 backgroundColor: selected ? colors.white : "transparent",
               }}
             >
-              <Icon name={icons[route.name] ?? "home"} color={selected ? colors.ink : "#C4C8D2"} />
+              <Icon name={icons[route.name] ?? "home"} color={selected ? colors.night : "#C4C8D2"} />
             </Pressable>
           );
         })}

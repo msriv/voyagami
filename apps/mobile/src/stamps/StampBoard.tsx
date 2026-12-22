@@ -73,7 +73,7 @@ export function StampBoard() {
         </View>
         <Text variant="caption">{t("stamps.intro")}</Text>
         {news ? (
-          <Text variant="bodyStrong" accessibilityLiveRegion="polite" color="indigo">
+          <Text variant="bodyStrong" accessibilityLiveRegion="polite" color="link">
             {t("stamps.earnedNow", { name: t(`stamps.kinds.${news}.title`) })}
           </Text>
         ) : null}

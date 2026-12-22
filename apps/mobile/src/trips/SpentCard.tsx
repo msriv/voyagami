@@ -28,11 +28,11 @@ export function SpentCard({
   const large = useLargeText();
   const { currency, spentMinor: total, targetMinor, remainingMinor, overBudget } = budget;
   const money = (minor: number) => formatMoney(minor, currency, locale);
-  const inks = [colors.indigoSoft, colors.gold, colors.vermilion, colors.matcha, colors.white];
+  const inks = [colors.indigoSoft, colors.goldBright, colors.vermilion, colors.matchaBright, colors.white];
   const whole = Math.max(total, targetMinor ?? 0);
   return (
     <View
-      style={{ borderRadius: radius.card + 4, padding: 20, gap: 14, backgroundColor: colors.ink }}
+      style={{ borderRadius: radius.card + 4, padding: 20, gap: 14, backgroundColor: colors.night }}
     >
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 10 }}>
         <View style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}>
@@ -53,7 +53,7 @@ export function SpentCard({
           {targetMinor !== undefined && remainingMinor !== undefined ? (
             <Text
               variant="caption"
-              color={overBudget ? "gold" : "chipOff"}
+              color={overBudget ? "goldBright" : "chipOff"}
               accessibilityLiveRegion="polite"
             >
               {t(overBudget ? "money.budget.over" : "money.budget.left", {

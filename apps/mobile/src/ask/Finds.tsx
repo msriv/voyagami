@@ -49,7 +49,7 @@ export function Finds({
         </View>
       ) : (
         <View
-          style={{ backgroundColor: colors.white, borderRadius: radius.card, padding: 16, gap: 16 }}
+          style={{ backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 16 }}
         >
           {days.map((find, i) => (
             <RiseIn key={find.placeId} delay={i * 60}>

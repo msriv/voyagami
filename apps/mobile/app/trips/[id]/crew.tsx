@@ -276,7 +276,7 @@ export default function CrewScreen() {
                 : t("crew.going.nobody")
             }
             icon="pin"
-            fill="white"
+            fill="surface"
             onPress={() => router.push(`/trips/${id}/live`)}
           />
           <GoingCard
@@ -394,7 +394,7 @@ function GoingCard({
   label: string;
   value: string;
   icon: IconName;
-  fill: "indigo" | "gold" | "white" | "matcha";
+  fill: "indigo" | "gold" | "surface" | "matcha";
   onPress: () => void;
 }) {
   const { colors } = useTheme();

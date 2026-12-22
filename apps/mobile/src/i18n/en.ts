@@ -367,6 +367,14 @@ export const en = {
         title: "Maps that work without a signal",
         body: "Plus saves maps of your cities on your phone so they work anywhere.",
       },
+      darkMode: {
+        title: "Turn the lights down",
+        body: "Dark mode is part of Plus. It is easier on the eyes at night, and you can let it follow your phone.",
+      },
+      receiptScans: {
+        title: "Let the receipt fill itself in",
+        body: "Plus reads a photo of the receipt: the amount, the day, and who had what.",
+      },
       askDrafts: {
         title: "More Ask drafts this month",
         body: "You have used this month's free Ask drafts. Plus has no limit.",
@@ -1915,6 +1923,12 @@ export const en = {
     },
   },
   profile: {
+    look: {
+      title: "Appearance",
+      light: "Light",
+      dark: "Dark",
+      system: "Same as my phone",
+    },
     notifications: "Notifications",
     privacy: "Data and privacy",
     help: "Help",

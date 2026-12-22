@@ -74,7 +74,7 @@ export default function SharePlaceScreen() {
           ))}
         </ListGroup>
         {status === "loading" ? (
-          <ActivityIndicator accessibilityLabel={t("sharePlace.loading")} color={colors.indigo} />
+          <ActivityIndicator accessibilityLabel={t("sharePlace.loading")} color={colors.link} />
         ) : status === "failed" ? (
           <Text color="muted" accessibilityLiveRegion="polite">
             {t("sharePlace.failed")}

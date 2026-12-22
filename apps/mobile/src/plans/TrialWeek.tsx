@@ -1,7 +1,7 @@
 import { View } from "react-native";
 
 import { useTranslation } from "@/i18n";
-import { useTheme } from "@/theme";
+import { useTheme, type ColorName } from "@/theme";
 import { Card, Text } from "@/ui";
 import { Icon, type IconName } from "@/ui/icons";
 
@@ -22,6 +22,10 @@ const STEPS: {
 export function TrialWeek() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const onTint = { accent: "night", gold: "ink", indigo: "white" } as const satisfies Record<
+    string,
+    ColorName
+  >;
   const tints = { accent: colors.vermilion, gold: colors.gold, indigo: colors.indigo };
   return (
     <Card style={{ gap: 0 }}>
@@ -41,7 +45,7 @@ export function TrialWeek() {
                 backgroundColor: tints[tint],
               }}
             >
-              <Icon name={icon} size={20} color={tint === "indigo" ? colors.white : colors.ink} />
+              <Icon name={icon} size={20} color={colors[onTint[tint]]} />
             </View>
             {i < STEPS.length - 1 ? (
               <View style={{ flex: 1, minHeight: 14, width: 2, backgroundColor: colors.line }} />

@@ -28,7 +28,7 @@ export interface DayMapProps {
  */
 export function DayMap({ stops, date, onBack, onOpen }: DayMapProps) {
   const { t } = useTranslation();
-  const { colors, radius } = useTheme();
+  const { colors, radius, scheme } = useTheme();
   const pins = date ? mapPins(stops, [date]) : [];
   return (
     <View style={{ height: HEIGHT, overflow: "hidden" }}>
@@ -42,7 +42,7 @@ export function DayMap({ stops, date, onBack, onOpen }: DayMapProps) {
           >
             <MapView
               style={{ flex: 1 }}
-              userInterfaceStyle="light"
+              userInterfaceStyle={scheme}
               region={regionFor(pins)}
               mapPadding={{ top: 56, right: 12, bottom: PLAN_OVERLAP + 6, left: 12 }}
               scrollEnabled={false}
@@ -71,7 +71,7 @@ export function DayMap({ stops, date, onBack, onOpen }: DayMapProps) {
                 gap: 8,
                 paddingHorizontal: 16,
                 borderRadius: radius.pill,
-                backgroundColor: colors.white,
+                backgroundColor: colors.surface,
               }}
             >
               <Icon name="map" size={18} color={colors.ink} />

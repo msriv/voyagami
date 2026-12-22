@@ -57,7 +57,7 @@ export function LiveToday({
   meets: components["schemas"]["MeetPoint"][];
 }) {
   const { t } = useTranslation();
-  const { colors, radius } = useTheme();
+  const { colors, radius, scheme } = useTheme();
   const { lengthText } = usePlanFields();
   const large = useLargeText();
   const router = useRouter();
@@ -91,7 +91,7 @@ export function LiveToday({
 
   return (
     <View
-      style={{ borderRadius: radius.card + 4, overflow: "hidden", backgroundColor: colors.ink }}
+      style={{ borderRadius: radius.card + 4, overflow: "hidden", backgroundColor: colors.night }}
     >
       <View style={{ padding: 18, gap: 12 }}>
         {pill ? (
@@ -108,9 +108,9 @@ export function LiveToday({
             }}
           >
             {on ? (
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.ink }} />
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.night }} />
             ) : null}
-            <Text variant="caption" color="ink" style={{ fontWeight: "800" }}>
+            <Text variant="caption" color={on ? "night" : "ink"} style={{ fontWeight: "800" }}>
               {pill}
             </Text>
           </View>
@@ -135,7 +135,7 @@ export function LiveToday({
               gap: 12,
               padding: 12,
               borderRadius: 20,
-              backgroundColor: colors.white,
+              backgroundColor: colors.surface,
               opacity: pressed ? 0.85 : 1,
             })}
           >
@@ -180,7 +180,7 @@ export function LiveToday({
         >
           <MapView
             style={{ flex: 1 }}
-            userInterfaceStyle="light"
+            userInterfaceStyle={scheme}
             toolbarEnabled={false}
             initialRegion={regionFor(everything)}
           >
@@ -190,7 +190,7 @@ export function LiveToday({
                 key={m.id}
                 coordinate={{ latitude: m.lat, longitude: m.lng }}
                 title={m.name}
-                pinColor={colors.gold}
+                pinColor={colors.goldBright}
               />
             ))}
             {people.map((p) => (
@@ -200,7 +200,7 @@ export function LiveToday({
                 anchor={{ x: 0.5, y: 0.5 }}
                 title={p.name}
               >
-                <Avatar seed={p.avatar} size={40} ring={colors.ink} />
+                <Avatar seed={p.avatar} size={40} ring={colors.night} />
               </Marker>
             ))}
           </MapView>

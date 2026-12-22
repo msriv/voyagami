@@ -54,6 +54,7 @@ function UnderPin({ children, height }: { children: ReactNode; height?: number }
 
 /** Where a place is, as a small picture. */
 export function PinPreview({ pin }: { pin: LatLng }) {
+  const { scheme } = useTheme();
   return (
     <View
       pointerEvents="none"
@@ -63,7 +64,7 @@ export function PinPreview({ pin }: { pin: LatLng }) {
       <UnderPin height={130}>
         <MapView
           style={{ flex: 1 }}
-          userInterfaceStyle="light"
+          userInterfaceStyle={scheme}
           region={regionFor([pin])}
           scrollEnabled={false}
           zoomEnabled={false}
@@ -86,7 +87,7 @@ export interface PinPickerProps {
 /** A full screen map to move under a pin, so nobody has to know coordinates. */
 export function PinPicker({ around, city, onPick, onClose }: PinPickerProps) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { api } = useAuth();
   const [start, setStart] = useState(around);
   const [looking, setLooking] = useState(around.length === 0 && Boolean(city));
@@ -140,7 +141,7 @@ export function PinPicker({ around, city, onPick, onClose }: PinPickerProps) {
           <UnderPin>
             <MapView
               style={{ flex: 1 }}
-              userInterfaceStyle="light"
+              userInterfaceStyle={scheme}
               toolbarEnabled={false}
               {...(start.length > 0 ? { initialRegion: regionFor(start) } : null)}
               onRegionChangeComplete={(r) => setMiddle({ lat: r.latitude, lng: r.longitude })}

@@ -54,7 +54,7 @@ export function TripDatesField({
         <View
           style={{
             flexDirection: "row",
-            backgroundColor: colors.white,
+            backgroundColor: colors.surface,
             borderRadius: 22,
             padding: 4,
           }}
@@ -71,7 +71,7 @@ export function TripDatesField({
                 paddingHorizontal: 16,
                 borderRadius: 18,
                 justifyContent: "center",
-                backgroundColor: mode === m ? colors.ink : "transparent",
+                backgroundColor: mode === m ? colors.night : "transparent",
               }}
             >
               <Text variant="bodyStrong" color={mode === m ? "white" : "ink"}>
@@ -88,7 +88,7 @@ export function TripDatesField({
           locale={locale}
         />
       ) : (
-        <View style={{ backgroundColor: colors.white, borderRadius: 22, padding: 14, gap: 8 }}>
+        <View style={{ backgroundColor: colors.surface, borderRadius: 22, padding: 14, gap: 8 }}>
           <Text variant="bodyStrong">{t("newTrip.flexibleDays")}</Text>
           <View
             style={{

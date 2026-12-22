@@ -54,7 +54,7 @@ export function DateRangePicker({
 
   return (
     <View
-      style={{ backgroundColor: colors.white, borderRadius: 22, padding: 14, gap: 8 }}
+      style={{ backgroundColor: colors.surface, borderRadius: 22, padding: 14, gap: 8 }}
       accessibilityLabel={t("newTrip.calendar")}
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -72,7 +72,7 @@ export function DateRangePicker({
         <Text
           variant="caption"
           accessibilityLiveRegion="polite"
-          style={{ color: colors.indigo, fontFamily: fontFamily.bodySemiBold }}
+          style={{ color: colors.link, fontFamily: fontFamily.bodySemiBold }}
         >
           {summary}
         </Text>
@@ -118,6 +118,7 @@ export function DateRangePicker({
                 >
                   <Text
                     variant="bodyStrong"
+                    color={selected ? "night" : "ink"}
                     // Seven to a row: at the largest text sizes the numbers would run into each other.
                     style={large ? { fontSize: 12, lineHeight: 18 } : undefined}
                   >

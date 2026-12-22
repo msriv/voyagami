@@ -52,7 +52,7 @@ export function DayTile({
         borderRadius: 18,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: selected ? colors.ink : n ? colors.white : "transparent",
+        backgroundColor: selected ? colors.night : n ? colors.surface : "transparent",
         ...(n ? null : { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.muted }),
         ...pressFeedback(pressed, reduceMotion),
       })}

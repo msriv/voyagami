@@ -171,7 +171,7 @@ export function TripCard({
           </View>
           {c.kind === "in" && c.days > 0 ? (
             <View style={{ alignItems: "flex-end" }}>
-              <Text variant="display" color="gold" style={{ fontSize: 44, lineHeight: 46 }}>
+              <Text variant="display" color="goldBright" style={{ fontSize: 44, lineHeight: 46 }}>
                 {c.days}
               </Text>
               <Text variant="caption" color="white">
@@ -179,7 +179,7 @@ export function TripCard({
               </Text>
             </View>
           ) : when ? (
-            <Text variant="title" color="gold">
+            <Text variant="title" color="goldBright">
               {when}
             </Text>
           ) : null}
@@ -246,7 +246,7 @@ function CountryStamp({ code }: { code: string }) {
         minWidth: 54,
         minHeight: 62,
         paddingHorizontal: 4,
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         borderRadius: 6,
         borderWidth: 3,
         borderColor: colors.vermilion,

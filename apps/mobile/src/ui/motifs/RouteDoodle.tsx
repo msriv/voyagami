@@ -17,7 +17,7 @@ export interface RouteDoodleProps {
 export function RouteDoodle({ width = 280, onDark = false }: RouteDoodleProps) {
   const { colors } = useTheme();
   const height = Math.round(width * 0.36);
-  const line = onDark ? "rgba(255,255,255,0.7)" : colors.indigo;
+  const line = onDark ? "rgba(255,255,255,0.7)" : colors.link;
   return (
     <View
       accessibilityElementsHidden
@@ -36,8 +36,8 @@ export function RouteDoodle({ width = 280, onDark = false }: RouteDoodleProps) {
         {(
           [
             [18, 78, colors.vermilion],
-            [92, 66, colors.gold],
-            [140, 58, colors.matcha],
+            [92, 66, colors.goldBright],
+            [140, 58, colors.matchaBright],
           ] as const
         ).map(([cx, cy, fill]) => (
           <Circle

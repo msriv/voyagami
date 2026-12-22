@@ -47,7 +47,7 @@ export default function WelcomeScreen() {
       <Text
         variant="caption"
         style={{
-          color: key === "keep" ? colors.indigo : colors.ink,
+          color: key === "keep" ? colors.indigo : key === "live" ? colors.night : colors.ink,
           textTransform: "uppercase",
           letterSpacing: 1,
         }}

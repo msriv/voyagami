@@ -106,7 +106,7 @@ export default function ConnectScreen() {
         </View>
         <View
           style={{
-            backgroundColor: colors.white,
+            backgroundColor: colors.surface,
             borderRadius: 22,
             paddingHorizontal: 16,
             paddingVertical: 4,

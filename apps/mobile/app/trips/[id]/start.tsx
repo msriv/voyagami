@@ -124,7 +124,7 @@ export default function StartTripScreen() {
                 justifyContent: "center",
               }}
             >
-              <Text variant="bodyStrong" color="indigo">
+              <Text variant="bodyStrong" color="link">
                 {t("startTrip.skip")}
               </Text>
             </Pressable>
@@ -151,7 +151,7 @@ export default function StartTripScreen() {
                   alignSelf: "flex-start",
                   flexDirection: "row",
                   flexWrap: "wrap",
-                  backgroundColor: colors.white,
+                  backgroundColor: colors.surface,
                   borderRadius: 24,
                   padding: 4,
                 }}
@@ -167,7 +167,7 @@ export default function StartTripScreen() {
                       paddingHorizontal: 16,
                       borderRadius: 20,
                       justifyContent: "center",
-                      backgroundColor: k === scope ? colors.ink : "transparent",
+                      backgroundColor: k === scope ? colors.night : "transparent",
                     }}
                   >
                     <Text variant="bodyStrong" color={k === scope ? "white" : "ink"}>
@@ -182,7 +182,7 @@ export default function StartTripScreen() {
                   gap: 6,
                   padding: 20,
                   borderRadius: 28,
-                  backgroundColor: colors.white,
+                  backgroundColor: colors.surface,
                 }}
               >
                 <Text variant="caption">{t("money.budget.amountLabel", { currency })}</Text>

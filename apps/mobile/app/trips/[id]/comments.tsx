@@ -288,7 +288,7 @@ export default function CommentsScreen() {
                       gap: 8,
                       paddingHorizontal: 14,
                       borderRadius: radius.pill,
-                      backgroundColor: colors.white,
+                      backgroundColor: colors.surface,
                     }}
                   >
                     <Icon name="clock" size={16} color={colors.ink} />
@@ -312,7 +312,7 @@ export default function CommentsScreen() {
                       gap: 8,
                       paddingHorizontal: 14,
                       borderRadius: radius.pill,
-                      backgroundColor: colors.white,
+                      backgroundColor: colors.surface,
                     }}
                   >
                     <Icon name="route" size={16} color={colors.ink} />
@@ -360,7 +360,7 @@ export default function CommentsScreen() {
                     borderRadius: 20,
                     borderBottomLeftRadius: mine ? 20 : 6,
                     borderBottomRightRadius: mine ? 6 : 20,
-                    backgroundColor: mine ? colors.matcha : colors.white,
+                    backgroundColor: mine ? colors.matcha : colors.surface,
                   }}
                 >
                   <Text variant="caption">
@@ -395,7 +395,7 @@ export default function CommentsScreen() {
             gap: 10,
             paddingHorizontal: 16,
             paddingVertical: 10,
-            backgroundColor: colors.white,
+            backgroundColor: colors.surface,
             borderTopWidth: 1,
             borderTopColor: colors.line,
           }}

@@ -222,7 +222,7 @@ export function TripTasks({
                       height: 26,
                       borderRadius: 8,
                       borderWidth: 2,
-                      borderColor: colors.indigo,
+                      borderColor: colors.link,
                       backgroundColor: task.done ? colors.indigo : "transparent",
                       alignItems: "center",
                       justifyContent: "center",

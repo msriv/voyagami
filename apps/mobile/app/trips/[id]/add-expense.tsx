@@ -234,7 +234,7 @@ export default function AddExpenseScreen() {
                   minHeight: 44,
                   paddingHorizontal: 14,
                   borderRadius: radius.button,
-                  backgroundColor: colors.white,
+                  backgroundColor: colors.surface,
                 }}
               >
                 <Text variant="bodyStrong">{currency}</Text>

@@ -41,7 +41,7 @@ export function Polaroids({
             width: pictures.length === 1 ? "72%" : "49%",
             padding: 9,
             paddingBottom: 26,
-            backgroundColor: colors.white,
+            backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.line,
             transform: [{ rotate: `${TILTS[i % TILTS.length]}deg` }],

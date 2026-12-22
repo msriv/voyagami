@@ -20,7 +20,7 @@ export function Card({ children, tone = "plain", style }: CardProps) {
           borderRadius: theme.radius.card,
           borderWidth: 1,
           borderColor: theme.colors.line,
-          backgroundColor: tone === "plain" ? theme.colors.white : theme.colors.washi,
+          backgroundColor: tone === "plain" ? theme.colors.surface : theme.colors.washi,
           padding: 16,
         },
         style,
