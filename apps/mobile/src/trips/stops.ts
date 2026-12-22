@@ -45,6 +45,17 @@ export function placeInDay(stops: Stop[], stop: Stop): number {
   return stopsOn(stops, stop.date).findIndex((s) => s.id === stop.id);
 }
 
+/**
+ * The list with one stop as the server saved it. An answer that names a place only by its ID must
+ * not empty the card, so the place already shown stays.
+ */
+export function withSaved(stops: Stop[], saved: Stop): Stop[] {
+  return stops.map((s) => {
+    if (s.id !== saved.id) return s;
+    return saved.place.name ? saved : { ...saved, place: s.place };
+  });
+}
+
 /** Reads "21.03, 105.85", the way map apps copy a pin. Undefined when the text is anything else. */
 export function parsePin(text: string): { lat: number; lng: number } | undefined {
   const m = /^\s*\(?(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\)?\s*$/.exec(text);

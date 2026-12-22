@@ -1,4 +1,4 @@
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import { json, mockApi, routes } from "../test-utils/api";
 import { turn } from "../test-utils/wheel";
@@ -135,6 +135,37 @@ describe("Itinerary", () => {
     expect(calls.some((c) => c.key.startsWith("DELETE"))).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Remove this stop" }));
     await waitFor(() => expect(screen.queryByText("Old Quarter walk")).toBeNull());
+  });
+
+  it("keeps the place on a card when the answer gives only its ID", async () => {
+    const bare = (date: string, order: string) => ({
+      ...stop("s1", "", date, order),
+      place: { placeId: "p1" },
+    });
+    let answer = bare("2099-11-19", "c");
+    const calls = mockApi({
+      ...base("owner", [
+        stop("s1", "Hoan Kiem Lake", "2099-11-19", "a"),
+        stop("s2", "Egg coffee", "2099-11-19", "b"),
+      ]),
+      "PATCH /v1/trips/t1/stops/s1": () => json(200, answer),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/itinerary" });
+    await fireEvent(
+      await screen.findByLabelText("Reorder Hoan Kiem Lake. Drag up or down."),
+      "accessibilityAction",
+      { nativeEvent: { actionName: "increment" } },
+    );
+    await waitFor(() => expect(calls.some((c) => c.key.startsWith("PATCH"))).toBe(true));
+    await act(async () => {});
+
+    answer = bare("2099-11-20", "a");
+    await fireEvent.press(screen.getByRole("button", { name: "Edit Hoan Kiem Lake" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Day 1: / }));
+    await turn("Day", "increment");
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByText("Egg coffee")).toBeNull());
+    expect(screen.getByRole("button", { name: "Edit Hoan Kiem Lake" })).toBeTruthy();
   });
 
   it("reorders with the drag handle's accessibility action", async () => {

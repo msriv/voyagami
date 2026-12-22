@@ -85,3 +85,53 @@ func TestCatalogueStopsCarryTheirName(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 }
+
+// Every answer with a stop in it carries the place, or the app would show an empty card after a change.
+func TestChangedCatalogueStopsKeepTheirPlace(t *testing.T) {
+	f := &fakeCatalog{places: []model.NearbyPlace{{CatalogPlace: model.CatalogPlace{ID: "p1", Name: map[string]string{"en": "Hoan Kiem Lake"}, Lat: 21, Lng: 105, Group: model.GroupSee, Photos: []model.PlacePhoto{{URL: "https://x/v1/photos/a.jpg", Attribution: "A, CC0"}}}}}}
+	h := NewHandler(slog.New(slog.DiscardHandler), tokenVerifier{"owner": "u-owner"}, WithTrips(newFakeTrips()),
+		WithStops(&fakeStops{stops: map[string]model.Stop{}}), WithCatalog(f), WithPolls(newFakePolls()))
+	send := func(method, path, body string, out any) {
+		t.Helper()
+		rec := call(h, method, path, "owner", body)
+		if err := json.Unmarshal(rec.Body.Bytes(), out); err != nil || rec.Code/100 != 2 {
+			t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
+		}
+	}
+	full := func(what string, s api.Stop) {
+		t.Helper()
+		if p := s.Place; p.PlaceId == nil || p.Name == nil || *p.Name != "Hoan Kiem Lake" || p.Lat == nil || p.Lng == nil || p.Photo == nil {
+			t.Errorf("%s lost the place: %+v", what, p)
+		}
+	}
+	var trip api.Trip
+	send("POST", "/v1/trips", newTripBody, &trip)
+	base := "/v1/trips/" + trip.Id
+	var lake, other, got api.Stop
+	send("POST", base+"/stops", `{"date":"2027-02-02","place":{"placeId":"p1"}}`, &lake)
+	full("adding", lake)
+	send("POST", base+"/stops", `{"date":"2027-02-03","place":{"name":"Pho","lat":21.1,"lng":105.8}}`, &other)
+
+	send("PATCH", base+"/stops/"+lake.Id, `{"date":"2027-02-03"}`, &got)
+	full("changing the day", got)
+	if got.Date != "2027-02-03" {
+		t.Errorf("date %s", got.Date)
+	}
+	send("PATCH", base+"/stops/"+lake.Id, `{"beforeStopId":"`+other.Id+`"}`, &got)
+	full("moving it up", got)
+	send("PATCH", base+"/stops/"+lake.Id, `{"note":"Go early"}`, &got)
+	full("adding a note", got)
+
+	var day api.StopList
+	send("PUT", base+"/days/2027-02-03/order", `{"stopIds":["`+other.Id+`","`+lake.Id+`"]}`, &day)
+	full("ordering the day", day.Stops[1])
+
+	var poll api.Poll
+	send("POST", base+"/polls", `{"question":"Where?","options":[{"label":"Lake","place":{"placeId":"p1"}},{"label":"Rest"}]}`, &poll)
+	var closed api.PollClosed
+	send("POST", base+"/polls/"+poll.Id+"/close", `{"optionId":"`+poll.Options[0].Id+`","addToDate":"2027-02-04"}`, &closed)
+	if closed.Stop == nil {
+		t.Fatal("closing the poll added no stop")
+	}
+	full("closing a poll", *closed.Stop)
+}

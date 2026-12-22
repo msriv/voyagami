@@ -42,3 +42,9 @@ for prompt in "Surprise me with places most visitors walk straight past" "Food w
   jq -r --arg p "$prompt" '"ask: \($p)", (.days[] | "  day \(.day)", (.items[] | "    \(if .wildCard then "WILD " else "" end)\(.name), \(.city // "?"), \(.group // "?")\(if .photo then ", photo" else "" end)", (.story // empty | "      # \(.hook)", "      \(.text) [\(.url)]"), "      > \(.note // "")")), if (.days | length) == 0 then error("empty draft") else empty end' <<<"$answer"
   seen="$(jq -c --argjson x "$seen" '$x + [.days[].items[].placeId]' <<<"$answer")"
 done
+
+# A stop from our own places keeps its name, pin and photo when its day changes.
+place="$(want "a place with a photo" 200 "$(call GET "/v1/trips/$trip/recommendations?category=see")" | jq -r 'first(.items[] | select(.place.photos | length > 0)) | .place.id')"
+stop="$(want "add a stop" 201 "$(call POST "/v1/trips/$trip/stops" "{\"date\":\"2027-02-01\",\"place\":{\"placeId\":\"$place\"}}")" | jq -r .id)"
+want "change its day" 200 "$(call PATCH "/v1/trips/$trip/stops/$stop" '{"date":"2027-02-02"}')" |
+  jq -r 'if .date == "2027-02-02" and .place.name and .place.lat and .place.photo then "moved stop: \(.place.name), now on \(.date), with its photo" else error("the moved stop lost its place") end'

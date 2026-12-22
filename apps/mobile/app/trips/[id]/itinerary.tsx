@@ -20,7 +20,15 @@ import { DraggableStop } from "@/trips/DraggableStop";
 import { kindIcon } from "@/trips/kindIcons";
 import { loadPlan } from "@/trips/plan";
 import { StopNumber } from "@/trips/PlanMap";
-import { applyOrder, displayTime, moveBody, placeInDay, stopsOn, type Stop } from "@/trips/stops";
+import {
+  applyOrder,
+  displayTime,
+  moveBody,
+  placeInDay,
+  stopsOn,
+  type Stop,
+  withSaved,
+} from "@/trips/stops";
 import type { Trip } from "@/trips/summary";
 import { usePlanFields } from "@/trips/usePlanFields";
 import {
@@ -139,11 +147,7 @@ export default function ItineraryScreen() {
         }),
       );
       track("itinerary_reordered", { tripId: id });
-      setState((s) =>
-        s.kind === "ready"
-          ? { ...s, stops: s.stops.map((x) => (x.id === saved.id ? saved : x)) }
-          : s,
-      );
+      setState((s) => (s.kind === "ready" ? { ...s, stops: withSaved(s.stops, saved) } : s));
     } catch (e) {
       setState({ kind: "ready", trip, stops });
       fail(e);
@@ -328,11 +332,7 @@ export default function ItineraryScreen() {
             stops={stops}
             days={days}
             onSaved={(saved) => {
-              setState({
-                kind: "ready",
-                trip,
-                stops: stops.map((s) => (s.id === saved.id ? saved : s)),
-              });
+              setState({ kind: "ready", trip, stops: withSaved(stops, saved) });
               // Follow it, so a stop that moved to another day does not seem to vanish.
               setDay(saved.date);
               setEditing(undefined);
