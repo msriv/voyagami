@@ -29,13 +29,19 @@ jest.mock("@/maps/offline", () => ({
   savedMaps: () => mockSaved(),
 }));
 
-const stop = (id: string, date: string, order: string, name: string, extra = {}) => ({
+const stop = (
+  id: string,
+  date: string,
+  order: string,
+  name: string,
+  { lat = 21, lng = 105, ...extra }: { lat?: number; lng?: number; [key: string]: unknown } = {},
+) => ({
   ...extra,
   id,
   tripId: "t1",
   date,
   order,
-  place: { name, lat: 21, lng: 105 },
+  place: { name, lat, lng },
   timeZone: "UTC",
 });
 
@@ -48,8 +54,8 @@ describe("Trip map", () => {
         json(200, {
           stops: [
             stop("a", "2099-11-19", "a", "Pho Thin", { startLocal: "08:30", note: "Cash only" }),
-            stop("b", "2099-11-19", "b", "Hoan Kiem Lake"),
-            stop("c", "2099-11-20", "a", "Temple of Literature"),
+            stop("b", "2099-11-19", "b", "Hoan Kiem Lake", { lat: 22 }),
+            stop("c", "2099-11-20", "a", "Temple of Literature", { lat: 23 }),
           ],
         }),
     });
@@ -84,6 +90,45 @@ describe("Trip map", () => {
     expect(screen.getByText("Cash only")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Directions" }));
     expect(open.mock.calls[0]?.[0]).toContain("21,105");
+  });
+
+  const openMap = async (stops: unknown[]) => {
+    mockApi({
+      "GET /v1/me": () => json(200, { id: "u1" }),
+      "GET /v1/trips/t1": () => json(200, { id: "t1" }),
+      "GET /v1/trips/t1/stops": () => json(200, { stops }),
+    });
+    await renderRouter(routes, { initialUrl: "/trips/t1/map" });
+    await screen.findByText("Places on the map");
+  };
+  const pin = (name: string) => screen.queryByRole("button", { name: `pin ${name}`, hidden: true });
+
+  it("joins pins that overlap, and a tap zooms in until they come apart", async () => {
+    await openMap([
+      stop("lake", "2099-11-19", "a", "Hoan Kiem Lake", { lat: 21.0287, lng: 105.8524 }),
+      stop("temple", "2099-11-19", "b", "Temple of Literature", { lat: 21.0277, lng: 105.8355 }),
+      stop("bay", "2099-11-20", "a", "Ha Long Bay", { lat: 20.9101, lng: 107.1839 }),
+    ]);
+    expect(pin("1. Hoan Kiem Lake")).toBeNull();
+    expect(pin("3. Ha Long Bay")).toBeTruthy();
+    await fireEvent.press(pin("lake temple") as never);
+    expect(pin("lake temple")).toBeNull();
+    expect(pin("1. Hoan Kiem Lake")).toBeTruthy();
+    expect(pin("2. Temple of Literature")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Directions" })).toBeNull();
+  });
+
+  it("shows places at the same spot one after the other", async () => {
+    await openMap([
+      stop("in", "2099-11-19", "a", "Hotel", { note: "Check in" }),
+      stop("out", "2099-11-20", "a", "Hotel", { note: "Check out" }),
+    ]);
+    await fireEvent.press(pin("in out") as never);
+    expect(screen.getByText("Check in")).toBeTruthy();
+    await fireEvent.press(pin("in out") as never);
+    expect(screen.getByText("Check out")).toBeTruthy();
+    await fireEvent.press(pin("in out") as never);
+    expect(screen.getByText("Check in")).toBeTruthy();
   });
 
   it("never lets a long list squeeze the days or push the callout off the screen", async () => {

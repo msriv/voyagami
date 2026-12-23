@@ -24,17 +24,44 @@ jest.mock("react-native-purchases", () => ({
 // The native map has no JS implementation; screens only need it to render children.
 jest.mock("react-native-maps", () => {
   const { View, Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
-  // A test moves it with fireEvent(map, "regionChangeComplete", region).
-  const MapView = ({ children, ...rest }: { children?: unknown }) => (
-    <View testID="map" {...rest}>
-      {children as never}
-    </View>
-  );
+  const { useImperativeHandle } = jest.requireActual<typeof import("react")>("react");
+  // A test moves it with fireEvent(map, "regionChangeComplete", region). The app's own moves land at once.
+  const MapView = ({
+    children,
+    ref,
+    ...rest
+  }: {
+    children?: unknown;
+    ref?: import("react").Ref<unknown>;
+    onRegionChangeComplete?: (region: unknown) => void;
+  }) => {
+    useImperativeHandle(ref, () => ({
+      animateToRegion: (region: unknown) => rest.onRegionChangeComplete?.(region),
+    }));
+    return (
+      <View testID="map" {...rest}>
+        {children as never}
+      </View>
+    );
+  };
   return {
     __esModule: true,
     default: MapView,
-    Marker: ({ title, onPress }: { title?: string; onPress?: () => void }) => (
-      <Pressable accessibilityRole="button" accessibilityLabel={`pin ${title}`} onPress={onPress} />
+    // A joined pin has no title, so a test finds it by the ids of its stops.
+    Marker: ({
+      title,
+      identifier,
+      onPress,
+    }: {
+      title?: string;
+      identifier?: string;
+      onPress?: () => void;
+    }) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`pin ${title ?? identifier}`}
+        onPress={onPress}
+      />
     ),
     Polyline: () => null,
     LocalTile: ({ pathTemplate }: { pathTemplate: string }) => (

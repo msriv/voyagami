@@ -1,4 +1,12 @@
-import { daysWithStops, directionsUrl, mapPins, regionFor } from "./mapPins";
+import {
+  daysWithStops,
+  directionsUrl,
+  joinPins,
+  mapPins,
+  type Pin,
+  regionFor,
+  scaleOf,
+} from "./mapPins";
 import type { Stop } from "./stops";
 
 const stop = (id: string, date: string, order: string, lat?: number, lng?: number): Stop => ({
@@ -63,5 +71,43 @@ describe("regionFor", () => {
       latitudeDelta: 0.012,
       longitudeDelta: 0.012,
     });
+  });
+});
+
+describe("joinPins", () => {
+  const pin = (number: number, lat: number, lng: number): Pin => ({
+    id: `p${number}`,
+    number,
+    name: "",
+    lat,
+    lng,
+    date: "2099-01-01",
+  });
+  const ids = (pins: Pin[], scale: number, gap = 40) =>
+    joinPins(pins, scale, gap).map((g) => g.pins.map((p) => p.number));
+
+  it("joins only what overlaps at this scale", () => {
+    const pins = [pin(1, 0, 0), pin(2, 0, 5), pin(3, 0, 1)];
+    expect(ids(pins, 10)).toEqual([[1, 3], [2]]);
+    expect(ids(pins, 100)).toEqual([[1], [2], [3]]);
+  });
+  it("puts a joined pin in the middle, and joins it on to one it then meets", () => {
+    // 3 is too far from 1 and from 2, but not from the middle of the two.
+    const pins = [pin(1, 0, 0), pin(2, 0, 3.8), pin(3, 3.6, 1.9)];
+    expect(ids(pins.slice(1), 10)).toEqual([[2], [3]]);
+    expect(ids(pins, 10)).toEqual([[1, 2, 3]]);
+    expect(joinPins(pins.slice(0, 2), 10, 40)[0]).toMatchObject({ lat: 0, lng: 1.9 });
+  });
+  it("counts a degree north as longer than one east, as the map draws it", () => {
+    expect(ids([pin(1, 60, 0), pin(2, 60, 3)], 10)).toEqual([[1, 2]]);
+    expect(ids([pin(1, 60, 0), pin(2, 63, 0)], 10)).toEqual([[1], [2]]);
+  });
+});
+
+describe("scaleOf", () => {
+  it("goes by the side of the region that fits the map tighter", () => {
+    const region = { latitude: 60, longitude: 0, latitudeDelta: 1, longitudeDelta: 1 };
+    expect(scaleOf(region, { width: 360, height: 360 })).toBeCloseTo(180);
+    expect(scaleOf(region, { width: 100, height: 360 })).toBeCloseTo(100);
   });
 });
