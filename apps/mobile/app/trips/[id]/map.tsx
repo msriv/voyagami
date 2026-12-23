@@ -21,21 +21,30 @@ import { PhotoCredits, PhotoStamp } from "@/photos/PlacePhoto";
 import { useTheme } from "@/theme";
 import { isoToDate } from "@/trips/dates";
 import { displayTime } from "@/trips/stops";
-import { daysWithStops, directionsUrl, mapPins, regionFor } from "@/trips/mapPins";
+import {
+  daysWithStops,
+  directionsUrl,
+  joinPins,
+  mapPins,
+  type PinGroup,
+  regionFor,
+  scaleAtZoom,
+  scaleOf,
+} from "@/trips/mapPins";
 import { loadPlan } from "@/trips/plan";
-import { PlanPins } from "@/trips/PlanMap";
+import { PIN, PlanPins } from "@/trips/PlanMap";
 import type { Stop } from "@/trips/stops";
 import { Button, Card, Chip, IconButton, ListGroup, ListRow, Text, useReducedMotion } from "@/ui";
 import { Icon } from "@/ui/icons";
 
-/** Every stop with a pin on a map, numbered by day order, with a day filter and a list for screen readers. */
+/** Every stop with a pin on a map, numbered by day order and joined where they overlap, with a day filter and a list for screen readers. */
 export default function MapScreen() {
   const { t } = useTranslation();
   const { colors, scheme } = useTheme();
   const { api } = useAuth();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
-  const { height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locale = getLocales()[0]?.languageTag ?? "en";
   const [stops, setStops] = useState<Stop[] | undefined>();
@@ -71,6 +80,30 @@ export default function MapScreen() {
   const [first] = offline || useSaved ? mine : [];
   // Two cities do not fit on a saved map, so it opens on the first one with a pin.
   const framed = first ? pins.filter((p) => covers(first, p)) : pins;
+
+  const map = useRef<MapView>(null);
+  // A small phone keeps room for the list under it.
+  const size = { width, height: Math.min(280, height * 0.4) };
+  const view = `${shown.join(",")} ${first ? "saved" : ""}`;
+  const start = framed.length > 0 ? regionFor(framed) : undefined;
+  const maxZoom = first ? Math.min(...mine.map((m) => m.maxZoom)) : 20;
+  /** The scale the map was moved to, for the view it was moved in. */
+  const [moved, setMoved] = useState<{ view: string; scale: number } | undefined>();
+  const scale = moved?.view === view ? moved.scale : start ? scaleOf(start, size) : 0;
+  // A joined pin is wider than one that stands alone, and both grow with the text.
+  const gap = 1.25 * Math.max(PIN, 18 * fontScale + 4);
+  const groups = useMemo(() => joinPins(pins, scale, gap), [pins, scale, gap]);
+  /** Zooms in on a joined pin. Places too close to ever come apart are shown one by one instead. */
+  const open = (group: PinGroup) => {
+    const target = regionFor(group.pins, 0.002);
+    const closest = Math.min(scaleOf(target, size), scaleAtZoom(maxZoom));
+    if (joinPins(group.pins, closest, gap).length > 1) {
+      map.current?.animateToRegion(target, reduceMotion ? 0 : 500);
+      return;
+    }
+    const next = group.pins.findIndex((p) => p.id === picked) + 1;
+    pick((group.pins[next % group.pins.length] as PinGroup["pins"][number]).id);
+  };
   const callout = pins.find((p) => p.id === picked);
   const dayLabel = (iso: string) => formatDate(isoToDate(iso), locale, { timeZone: "UTC" });
 
@@ -120,29 +153,30 @@ export default function MapScreen() {
           </ScrollView>
 
           <View
-            // A small phone keeps room for the list under it.
-            style={{ height: Math.min(280, height * 0.4) }}
+            style={{ height: size.height }}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
             <MapView
-              key={`${shown.join(",")} ${first ? "saved" : ""}`}
+              ref={map}
+              key={view}
               style={{ flex: 1 }}
               userInterfaceStyle={scheme}
-              {...(framed.length > 0 ? { initialRegion: regionFor(framed) } : null)}
+              {...(start ? { initialRegion: start } : null)}
+              onRegionChangeComplete={(r) => setMoved({ view, scale: scaleOf(r, size) })}
               {...(first
                 ? {
                     // Apple's map has no empty one to draw on.
                     mapType: Platform.OS === "android" ? "none" : "standard",
                     minZoomLevel: first.minZoom,
-                    maxZoomLevel: Math.min(...mine.map((m) => m.maxZoom)),
+                    maxZoomLevel: maxZoom,
                   }
                 : null)}
             >
               {first
                 ? mine.map((m) => <LocalTile key={m.cityId} pathTemplate={m.path} tileSize={512} />)
                 : null}
-              <PlanPins pins={pins} onPick={pick} />
+              <PlanPins pins={pins} onPick={pick} groups={groups} onOpen={open} />
             </MapView>
           </View>
 
